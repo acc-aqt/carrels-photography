@@ -6,7 +6,8 @@ One-off migration, run from the repo root:
 
 Reads <slug>/index.html, writes its photo list to _data/photos/<slug>.json and
 replaces the page with front matter only (layout, title, description). A page
-without a heading gets no title or description, so none is shown.
+without a heading gets no title or description, so none is shown; add a
+description to its front matter by hand (it becomes the meta description).
 """
 
 from __future__ import annotations

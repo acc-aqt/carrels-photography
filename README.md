@@ -39,7 +39,7 @@ Gallery pages are built by Jekyll from data:
 
 - `_data/portfolio.json` lists every public gallery in portfolio-menu order. Each entry has a `slug` (folder name and URL), a display `name`, `menu` (whether it appears in the portfolio menu) and an optional `cover` (a file in the gallery's `images/` folder, shown in the home carousel). `carousel` is the ordered list of slugs shown in the home carousel.
 - `_data/photos/<slug>.json` is the gallery's photo list in display order. Each photo has `full` (lightbox image), `grid` (grid image), `width`, `height`, `title` (caption, may be empty) and `alt` (may be empty). File names are relative to the gallery's `images/` folder. The files use two-space indentation, a fixed key order and a trailing newline.
-- `<slug>/index.html` holds only front matter: `layout: gallery`, plus the `title` and `description` shown as the gallery's heading. A gallery without a `title` shows no heading.
+- `<slug>/index.html` holds only front matter: `layout: gallery`, a `description` (the page's meta description) and an optional `title`. With a `title`, the page shows `title` and `description` as its heading and uses `title` in the browser tab. Without one, the page shows no heading and the tab uses the gallery's `name` from `_data/portfolio.json`; the `description` is then only the meta description.
 - The home page (`index.html`, `layout: home`) renders its carousel from `carousel` in `_data/portfolio.json`: one slide per slug, in list order, showing the gallery's `name` and `cover`. To change a cover or the carousel order, edit that file.
 
 ### Adding a gallery
@@ -47,7 +47,7 @@ Gallery pages are built by Jekyll from data:
 1. Put the images in `<slug>/images/`.
 2. Add one entry to `galleries` in `_data/portfolio.json` at the position it should have in the portfolio menu (and its slug to `carousel` if it should appear in the home carousel, with a `cover`).
 3. Add the photo list `_data/photos/<slug>.json`.
-4. Create `<slug>/index.html` containing only the front matter:
+4. Create `<slug>/index.html` containing only the front matter. Every gallery needs its own one-sentence `description`. Add a `title` only if the page should show a heading:
 
    ```yaml
    ---
@@ -57,11 +57,20 @@ Gallery pages are built by Jekyll from data:
    ---
    ```
 
+   Without a heading:
+
+   ```yaml
+   ---
+   layout: gallery
+   description: "Photographs from Jordan in 2022."
+   ---
+   ```
+
 5. Add the gallery to the parity reference `tests/parity/galleries.json` (its photos as site-root paths) and run the tests.
 
 The client pages still use the old markup and load the menu at runtime from `portfolio-menu.html`, so keep that file in sync with `_data/portfolio.json` until every page uses the shared header.
 
-`extract_gallery.py <slug>` converted the hand-written gallery pages: it writes `_data/photos/<slug>.json` and replaces `<slug>/index.html` with front matter taken from the page's heading and description. Every public gallery has been converted with it.
+`extract_gallery.py <slug>` converted the hand-written gallery pages: it writes `_data/photos/<slug>.json` and replaces `<slug>/index.html` with front matter taken from the page's heading and description. A page without a heading gets no `title` or `description`; add a `description` by hand afterwards. Every public gallery has been converted with it.
 
 ## Removing unused images
 
