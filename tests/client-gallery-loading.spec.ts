@@ -70,3 +70,17 @@ test("every photo appears in a browser without built-in lazy loading", async ({ 
   }
   expect(new Set(api.requestedImages())).toHaveProperty("size", 30);
 });
+
+test.describe("image sizes", () => {
+  test("grid tiles request only the grid-sized images, with the session token", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 3 });
+
+    await signIn(page, api);
+    await expect(page.getByRole("button", { name: /^View photo-\d+\.jpg$/ }).getByRole("img")).toHaveCount(3);
+    await page.waitForLoadState("networkidle");
+
+    expect(api.requestedImages("thumb").sort()).toEqual(["photo-01.jpg", "photo-02.jpg", "photo-03.jpg"]);
+    expect(api.requestedImages("full")).toEqual([]);
+    expect(api.imageRequests.map((request) => request.token)).toEqual([api.token, api.token, api.token]);
+  });
+});

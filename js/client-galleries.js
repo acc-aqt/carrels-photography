@@ -98,6 +98,7 @@
     photos = data.images.map((photo) => ({
       ...photo,
       url: addToken(photo.url, token),
+      gridUrl: addToken(photo.thumb, token),
       downloadUrl: addToken(`${api}/download/${encodeURIComponent(slug)}/${encodeURIComponent(photo.name)}`, token)
     }));
     count.textContent = `${photos.length} photographs`;
@@ -126,7 +127,7 @@
       button.setAttribute("aria-label", `View ${photo.name}`);
       const image = document.createElement("img");
       image.loading = "lazy";
-      image.src = photo.url;
+      image.src = photo.gridUrl;
       image.alt = photo.name;
       image.decoding = "async";
       image.addEventListener("load", layOutGrid);
