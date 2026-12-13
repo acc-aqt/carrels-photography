@@ -99,6 +99,43 @@ test.describe("the client gallery with a keyboard", () => {
       await expect.poll(() => focusOutlineContrastOnWhite(control), { message: `${control}` }).toBeGreaterThanOrEqual(3);
     }
   });
+
+  test("a focused photo opens the viewer with Enter, whose controls are reached with Tab and show focus", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 3 });
+    await signIn(page, api);
+    const photo = page.getByRole("button", { name: "View photo-01.jpg" });
+    await expect(photo).toBeVisible();
+    await page.keyboard.press("Shift");
+    await photo.focus();
+
+    await page.keyboard.press("Enter");
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+    await expect(viewer.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
+    await expect(viewer.getByRole("button", { name: "Close" })).toBeFocused();
+    const reached = [];
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Tab");
+      reached.push(await focusedName(page));
+    }
+    expect(reached).toEqual(expect.arrayContaining(["Previous photo", "Next photo", "Close"]));
+
+    for (const name of ["Close", "Previous photo", "Next photo"]) {
+      const { unfocused, focused } = await unfocusedAndFocused(page, viewer.getByRole("button", { name }));
+      expect(focused.equals(unfocused), `${name} shows no focus indicator`).toBe(false);
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(photo).toBeFocused();
+  });
+
+  test("the header links have meaningful names", async ({ page }) => {
+    await fakeGalleryApi(page);
+    await page.goto("/client-gallery/?slug=test-gallery");
+    const header = page.locator("header");
+
+    await expect(header.locator('a:has(img[src*="logo"])')).toHaveAccessibleName("carrels.photography home");
+    await expect(header.locator('a[href*="instagram.com"]')).toHaveAccessibleName("carrels.photography on Instagram");
+  });
 });
 
 test.describe("the client gallery on a phone", () => {
