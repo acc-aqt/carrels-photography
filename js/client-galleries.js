@@ -62,20 +62,9 @@
     target.searchParams.set("token", token);
     return target.href;
   }
-  const lazyImageObserver = "IntersectionObserver" in window
-    ? new IntersectionObserver((entries, observer) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          const image = entry.target;
-          image.addEventListener("load", () => {
-            if (window.jQuery?.fn?.isotope) window.jQuery(grid).isotope("layout");
-          }, { once: true });
-          image.src = image.dataset.src;
-          image.removeAttribute("data-src");
-          observer.unobserve(image);
-        });
-      }, { rootMargin: "800px 0px" })
-    : null;
+
+  const hasIsotope = () => Boolean(window.jQuery?.fn?.isotope);
+  const layOutGrid = () => { if (hasIsotope()) window.jQuery(grid).isotope("layout"); };
 
   function openPhoto(index) {
     current = (index + photos.length) % photos.length;
@@ -123,23 +112,20 @@
       button.className = "client-photo-button";
       button.setAttribute("aria-label", `View ${photo.name}`);
       const image = document.createElement("img");
-      image.src = "../logos/white_square.png";
-      image.dataset.src = photo.url;
-      image.className = "lazy";
+      image.loading = "lazy";
+      image.src = photo.url;
       image.alt = photo.name;
       image.decoding = "async";
+      image.addEventListener("load", layOutGrid);
       if (photo.width && photo.height) image.width = photo.width;
       if (photo.width && photo.height) image.height = photo.height;
       button.append(image);
       button.addEventListener("click", () => openPhoto(index));
       item.append(button);
       grid.append(item);
-      if (lazyImageObserver) lazyImageObserver.observe(image);
-      else image.src = image.dataset.src;
     });
-    if (window.jQuery?.fn?.isotope) {
+    if (hasIsotope()) {
       window.jQuery(grid).isotope({ itemSelector: ".p-item", percentPosition: true, masonry: { columnWidth: ".grid-sizer" } });
-      if (window.jQuery.fn.imagesLoaded) window.jQuery(grid).imagesLoaded().progress(() => window.jQuery(grid).isotope("layout"));
     }
     document.body.classList.add("client-gallery-loaded");
   }
