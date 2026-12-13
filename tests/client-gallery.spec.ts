@@ -160,14 +160,13 @@ test.describe("the gallery link", () => {
     await expect(page.getByLabel("Gallery name")).toBeVisible();
   });
 
-  test("the gallery page with an invalid link asks for a valid link and rejects the password", async ({ page }) => {
+  test("the gallery page with an invalid gallery link sends the visitor to the entry page", async ({ page }) => {
     const api = await fakeGalleryApi(page, { slug: "wedding_2026" });
+
     await page.goto(api.galleryPath);
 
-    await expect(page.getByText("Enter your gallery link and password.")).toBeVisible();
-    await page.getByLabel("Gallery password").fill(api.password);
-    await page.getByRole("button", { name: "Open gallery" }).click();
-
-    await expect(page.getByRole("alert")).toHaveText("Enter a valid gallery link or job name.");
+    await expect(page).toHaveURL(/\/clients\/$/);
+    await expect(page.getByLabel("Gallery name")).toBeVisible();
+    expect(api.galleryRequestCount).toBe(0);
   });
 });
