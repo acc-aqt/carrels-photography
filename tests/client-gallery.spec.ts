@@ -99,6 +99,26 @@ test.describe("the photo viewer", () => {
   });
 });
 
+test.describe("downloading a single photo from the viewer", () => {
+  const downloadAddress = (name: string) =>
+    `http://localhost:10000/download/test-gallery/${name}?token=token-for-test-gallery`;
+
+  test.beforeEach(async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 3 });
+    await signIn(page, api);
+    await page.getByRole("button", { name: "View photo-01.jpg" }).click();
+  });
+
+  test("the viewer links to the download address of the photo being viewed", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+
+    await expect(viewer.getByRole("link", { name: "Download this photo" })).toHaveAttribute(
+      "href",
+      downloadAddress("photo-01.jpg"),
+    );
+  });
+});
+
 test.describe("the gallery link", () => {
   test("a client who enters a valid gallery name and password on the entry page is taken to the gallery", async ({ page }) => {
     const api = await fakeGalleryApi(page, { slug: "wedding-2026", title: "Anna & Ben's wedding" });

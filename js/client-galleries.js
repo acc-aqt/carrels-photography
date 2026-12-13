@@ -84,6 +84,7 @@
     image.src = photo.url;
     image.alt = photo.name;
     viewer.querySelector(".viewer-count").textContent = `${current + 1} / ${photos.length}`;
+    viewer.querySelector(".viewer-download").href = photo.downloadUrl;
     viewer.showModal();
   }
   viewer.querySelector(".viewer-close").addEventListener("click", () => viewer.close());
@@ -101,7 +102,11 @@
     if (!response.ok) throw new Error(response.status === 401 ? "Your gallery session expired. Enter the password again." : "Could not load this gallery.");
     const data = await response.json();
     title.textContent = data.title;
-    photos = data.images.map((photo) => ({ ...photo, url: addToken(photo.url, token) }));
+    photos = data.images.map((photo) => ({
+      ...photo,
+      url: addToken(photo.url, token),
+      downloadUrl: addToken(`${api}/download/${encodeURIComponent(slug)}/${encodeURIComponent(photo.name)}`, token)
+    }));
     count.textContent = `${photos.length} photographs`;
     lowResDownload.href = addToken(`${api}/download-all/${encodeURIComponent(slug)}`, token);
     lowResDownload.hidden = photos.length === 0;
