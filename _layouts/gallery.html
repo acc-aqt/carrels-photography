@@ -15,11 +15,15 @@ scripts:
 ---
 {%- assign slug = page.dir | remove: "/" -%}
 {%- assign image_folder = "/" | append: slug | append: "/images/" | relative_url -%}
+{%- if page.title %}
 <section class="portfolio-heading">
   <h1>{{ page.title | escape }}</h1>
+  {%- if page.description %}
 
   <p>{{ page.description | escape }}</p>
+  {%- endif %}
 </section>
+{%- endif %}
 
 <section class="main-section">
   <div class="p-grid-isotope">

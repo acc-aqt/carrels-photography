@@ -5,7 +5,8 @@ One-off migration, run from the repo root:
     python3 extract_gallery.py <slug>
 
 Reads <slug>/index.html, writes its photo list to _data/photos/<slug>.json and
-replaces the page with front matter only (layout, title, description).
+replaces the page with front matter only (layout, title, description). A page
+without a heading gets no title or description, so none is shown.
 """
 
 from __future__ import annotations
@@ -78,6 +79,16 @@ def front_matter_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def front_matter(title: str, description: str) -> str:
+    lines = ["---", "layout: gallery"]
+    if title:
+        lines.append(f"title: {front_matter_string(title)}")
+    if description:
+        lines.append(f"description: {front_matter_string(description)}")
+    lines.append("---")
+    return "\n".join(lines) + "\n"
+
+
 def convert(slug: str) -> int:
     page = REPO_ROOT / slug / "index.html"
     source = page.read_text(encoding="utf-8")
@@ -94,14 +105,7 @@ def convert(slug: str) -> int:
     photos = [{key: photo[key] for key in PHOTO_KEYS} for photo in parser.photos]
     photo_list.write_text(json.dumps(photos, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    page.write_text(
-        "---\n"
-        "layout: gallery\n"
-        f"title: {front_matter_string(parser.heading)}\n"
-        f"description: {front_matter_string(parser.description)}\n"
-        "---\n",
-        encoding="utf-8",
-    )
+    page.write_text(front_matter(parser.heading, parser.description), encoding="utf-8")
     return len(photos)
 
 
