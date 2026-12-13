@@ -67,13 +67,7 @@
         min-height: 100vh;
         height: auto;
         overflow-y: auto;
-        padding-top: 0;
         padding-bottom: 0;
-    }
-    header {
-        position: relative;
-        margin-left: calc(-1 * var(--page-x));
-        margin-right: calc(-1 * var(--page-x));
     }
     .main-section {
         height: auto;
@@ -195,32 +189,4 @@ body.gallery-header-hidden header {
         margin-left: 0;
         margin-right: 0;
     }
-}
-
-#password-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    margin: 3rem auto;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-#password-container input {
-    width: 140px;
-    box-sizing: border-box;
-}
-
-#password-container button {
-    margin-top: 0.75rem;
-}
-
-#password-container input {
-    width: 160px;
-}
-
-#password-container button {
-    width: 220px;
 }
