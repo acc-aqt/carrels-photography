@@ -1,0 +1,38 @@
+---
+layout: base
+vendor_stylesheets:
+  - /css/swiper.css
+  - /css/aos.css
+stylesheets:
+  - /css/home.css
+scripts:
+  - /js/jquery-3.2.1.min.js
+  - /js/scripts.js
+  - /js/swiper.min.js
+  - /js/aos.js
+  - /js/index.js
+  - /js/menu.js
+---
+<div class="site-wrap">
+  <div class="container-fluid" data-aos="fade" data-aos-delay="500">
+    <div class="swiper-container images-carousel">
+      <div class="swiper-wrapper">
+        {%- for slug in site.data.portfolio.carousel %}
+        {%- assign gallery = site.data.portfolio.galleries | where: "slug", slug | first %}
+        {%- assign gallery_url = slug | prepend: "/" | append: "/" %}
+        <div class="swiper-slide">
+          <div class="image-wrap">
+            <div class="image-info">
+              <h2 class="mb-3">{{ gallery.name | escape }}</h2>
+              <a href="{{ gallery_url | relative_url }}" class="btn btn-outline-white py-2 px-4">view gallery</a>
+            </div>
+            <img src="{{ gallery.cover | uri_escape | prepend: 'images/' | prepend: gallery_url | relative_url }}" alt="{{ gallery.name | escape }}" />
+          </div>
+        </div>
+        {%- endfor %}
+      </div>
+      <div class="swiper-button-prev"></div>
+      <div class="swiper-button-next"></div>
+    </div>
+  </div>
+</div>
