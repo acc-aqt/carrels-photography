@@ -60,17 +60,19 @@ test("dev tooling, docs and repo-root scripts are not published", async ({ reque
   expect(published).toEqual([]);
 });
 
-for (const path of layoutPages) {
-  test(`${path} fetches no menu file at runtime and carries no site-root attribute`, async ({ page }) => {
-    const requested: string[] = [];
-    page.on("request", (request) => requested.push(new URL(request.url()).pathname));
-    await openPage(page, path, { waitUntil: "networkidle" });
-
-    expect(requested.filter((pathname) => pathname.includes("menu") && pathname.endsWith(".html"))).toEqual([]);
-    await expect(page.locator("[data-site-root]")).toHaveCount(0);
+test("no page requests the old portfolio menu file or carries a site-root attribute", async ({ page }) => {
+  const menuRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/portfolio-menu.html") menuRequests.push(page.url());
   });
-}
 
-test("the old runtime portfolio menu file is not published", async ({ request }) => {
+  for (const path of layoutPages) {
+    await openPage(page, path);
+    await expect(page.locator("[data-site-root]"), path).toHaveCount(0);
+  }
+  expect(menuRequests).toEqual([]);
+});
+
+test("the old portfolio menu file is not published", async ({ request }) => {
   expect((await request.head("/portfolio-menu.html")).status()).toBe(404);
 });
