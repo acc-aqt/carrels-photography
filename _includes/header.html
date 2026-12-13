@@ -1,7 +1,9 @@
 <header>
-  <a class="logo" href="{{ '/' | relative_url }}"><img src="{{ '/logos/logo.png' | relative_url }}" alt="Logo" /></a>
+  <a class="logo" href="{{ '/' | relative_url }}"><img src="{{ '/logos/logo.png' | relative_url }}" alt="carrels.photography home" /></a>
 
-  <a class="menu-nav-icon" data-menu="#main-menu"><i class="ion-navicon"></i></a>
+  <button type="button" class="menu-nav-icon" aria-label="Menu" aria-controls="main-menu" aria-expanded="false">
+    <i class="ion-navicon" aria-hidden="true"></i>
+  </button>
 
   <ul class="main-menu" id="main-menu">
     <li><a href="{{ '/' | relative_url }}">Home</a></li>
@@ -21,7 +23,7 @@
     <li data-client-menu-link="true"><a href="{{ '/clients/' | relative_url }}">Clients</a></li>
     <li><a href="mailto:carrelsphotography@icloud.com">Contact</a></li>
     <li>
-      <a href="https://www.instagram.com/carrels.photography/"><i class="ion-social-instagram-outline"></i></a>
+      <a href="https://www.instagram.com/carrels.photography/" aria-label="carrels.photography on Instagram"><i class="ion-social-instagram-outline" aria-hidden="true"></i></a>
     </li>
   </ul>
 </header>
