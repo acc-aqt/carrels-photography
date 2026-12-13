@@ -59,3 +59,7 @@ test("dev tooling, docs and repo-root scripts are not published", async ({ reque
   }
   expect(published).toEqual([]);
 });
+
+test("the old runtime portfolio menu file is not published", async ({ request }) => {
+  expect((await request.head("/portfolio-menu.html")).status()).toBe(404);
+});
