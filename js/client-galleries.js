@@ -65,6 +65,11 @@
     return target.href;
   }
 
+  function downloadUrl(token, kind, photoName) {
+    const segments = photoName ? [kind, slug, photoName] : [kind, slug];
+    return addToken(`${api}/${segments.map(encodeURIComponent).join("/")}`, token);
+  }
+
   const hasIsotope = () => Boolean(window.jQuery?.fn?.isotope);
   const layOutGrid = () => { if (hasIsotope() && !content.hidden) window.jQuery(grid).isotope("layout"); };
 
@@ -105,14 +110,14 @@
       ...photo,
       url: addToken(photo.url, token),
       gridUrl: addToken(photo.thumb || photo.url, token),
-      downloadUrl: addToken(`${api}/download/${encodeURIComponent(slug)}/${encodeURIComponent(photo.name)}`, token)
+      downloadUrl: downloadUrl(token, "download", photo.name)
     }));
     count.textContent = `${photos.length} photographs`;
-    lowResDownload.href = addToken(`${api}/download-all/${encodeURIComponent(slug)}`, token);
+    lowResDownload.href = downloadUrl(token, "download-all");
     lowResDownload.hidden = photos.length === 0;
     const offerHighRes = photos.length > 0 && Boolean(data.hasHighResArchive);
     highResDownload.hidden = !offerHighRes;
-    if (offerHighRes) highResDownload.href = addToken(`${api}/download-highres/${encodeURIComponent(slug)}`, token);
+    if (offerHighRes) highResDownload.href = downloadUrl(token, "download-highres");
     document.body.classList.add("client-gallery-loaded");
     if (!photos.length) {
       const empty = document.createElement("p");
