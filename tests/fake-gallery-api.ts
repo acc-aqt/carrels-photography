@@ -74,6 +74,8 @@ export class FakeGalleryApi {
   loginRequestCount = 0;
   /** When set, every image request gets this status instead of the image. */
   imageStatus: number | null = null;
+  /** Image files (by name) that get this status instead of the image, e.g. `{ "photo-02.jpg": 404 }`. */
+  brokenImages: Record<string, number> = {};
   /** When true, image requests are recorded but never answered, so no photo finishes loading. */
   holdImages = false;
 
@@ -164,7 +166,8 @@ export class FakeGalleryApi {
     const size = kind === "thumbs" ? "thumb" : "full";
     this.imageRequests.push({ url: url.href, name, size, token: url.searchParams.get("token") });
     if (this.holdImages) return;
-    if (this.imageStatus !== null) return route.fulfill({ status: this.imageStatus, headers: CORS_HEADERS });
+    const status = this.brokenImages[name] ?? this.imageStatus;
+    if (status !== null) return route.fulfill({ status, headers: CORS_HEADERS });
     const image = this.images.find((candidate) => candidate.name === name);
     const [fullWidth, fullHeight] = [image?.width ?? 1500, image?.height ?? 1000];
     const [width, height] = size === "thumb" ? [300, Math.round((300 * fullHeight) / fullWidth)] : [fullWidth, fullHeight];

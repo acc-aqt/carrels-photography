@@ -88,3 +88,31 @@ test("a session that expires while scrolling asks for the password again instead
   await expect(page.getByLabel("Gallery password")).toBeVisible();
   await expect(page.getByRole("img", { name: "photo-200.jpg" })).toBeHidden();
 });
+
+test("many photos failing at once check the session only once", async ({ page }) => {
+  const api = await fakeGalleryApi(page, { images: 200 });
+  await openGallery(page, api);
+  await expect(page.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
+
+  api.imageStatus = 401;
+  api.failNextGalleryRequests(401);
+  await page.getByRole("button", { name: "View photo-200.jpg" }).scrollIntoViewIfNeeded();
+
+  await expect(page.getByLabel("Gallery password")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(new Set(api.requestedImages()).size).toBeGreaterThan(10);
+  expect(api.galleryRequestCount).toBe(2);
+});
+
+test("a photo that fails to load does not sign the client out while the session is still valid", async ({ page }) => {
+  const api = await fakeGalleryApi(page, { images: 3 });
+  api.brokenImages = { "photo-02.jpg": 404 };
+
+  await openGallery(page, api);
+
+  await expect.poll(() => api.galleryRequestCount).toBe(2);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
+  await expect(page.getByLabel("Gallery password")).toBeHidden();
+  await expect(page.getByRole("alert")).toBeHidden();
+});
