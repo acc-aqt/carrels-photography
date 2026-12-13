@@ -2,7 +2,16 @@ import { test, expect, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
 import parityReference from "./parity/galleries.json";
 
-const convertedGalleries = ["munich"];
+const convertedGalleries = Object.keys(parityReference);
+
+const galleryHeadings: Record<string, { title: string; description: string }> = {
+  analog: { title: "Selected frames on film", description: "35mm and medium format" },
+  munich: { title: "Glimpses from home", description: "A personal collection of views from my hometown" },
+  others: {
+    title: "Visual loose ends",
+    description: "including fragments from personal projects, client work, and elsewhere",
+  },
+};
 
 const parity = parityReference as Record<string, { grid: string }[]>;
 
@@ -33,6 +42,19 @@ for (const slug of convertedGalleries) {
       const clientsLink = page.locator("header").getByRole("link", { name: "Clients", exact: true, includeHidden: true });
       await expect(clientsLink).toHaveCount(1);
       expect(new URL((await clientsLink.getAttribute("href"))!, page.url()).pathname).toBe("/clients/");
+    });
+
+    test("shows the same gallery heading as before the migration", async ({ page }) => {
+      await page.goto(`/${slug}/`);
+      const main = page.locator("body > :not(header):not(footer)");
+      const heading = galleryHeadings[slug];
+
+      if (heading) {
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText(heading.title);
+        await expect(main.getByText(heading.description, { exact: true })).toBeVisible();
+      } else {
+        await expect(main.getByRole("heading")).toHaveCount(0);
+      }
     });
 
     test("shows the current year in the footer without a script", async ({ page }) => {
@@ -89,7 +111,7 @@ for (const slug of convertedGalleries) {
       const logo = page.locator("header").getByRole("link").first();
       await expect(logo).toBeInViewport();
 
-      await page.mouse.wheel(0, 1500);
+      await page.mouse.wheel(0, 600);
       await expect(logo).not.toBeInViewport();
 
       await page.mouse.wheel(0, -300);
