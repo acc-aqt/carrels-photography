@@ -4,18 +4,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const portfolioNav = document.querySelector(".portfolio-nav");
   const portfolioToggle = document.querySelector(".portfolio-toggle");
   const isGalleryPage = document.querySelector(".p-grid-isotope");
-  const siteRoot = document.body.dataset.siteRoot ?? (isGalleryPage ? "../" : "");
-
-  const contactLink = mainMenu?.querySelector('a[href^="mailto:"]')?.closest("li");
-  if (contactLink && !mainMenu.querySelector('[data-client-menu-link]')) {
-    const clientItem = document.createElement("li");
-    clientItem.dataset.clientMenuLink = "true";
-    const clientLink = document.createElement("a");
-    clientLink.href = `${siteRoot}clients/`;
-    clientLink.textContent = "Clients";
-    clientItem.append(clientLink);
-    contactLink.before(clientItem);
-  }
 
   menuIcon?.addEventListener("click", (e) => {
     e.preventDefault();
