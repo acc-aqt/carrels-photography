@@ -84,25 +84,29 @@ for (const path of layoutPages) {
   });
 }
 
-test("every page has a unique title and every gallery its own description", async ({ page }) => {
-  const titles: Record<string, string> = {};
-  const descriptions: Record<string, string> = {};
-  for (const path of layoutPages) {
-    await page.goto(path, { waitUntil: "domcontentloaded" });
-    titles[path] = await page.title();
-    if (galleryPages.includes(path)) {
-      descriptions[path] = await page
-        .locator('meta[name="description"]')
-        .evaluateAll((metas) => metas[0]?.getAttribute("content")?.trim() ?? "");
+test.describe("as served (JavaScript disabled)", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("every page has a unique title and every gallery its own description", async ({ page }) => {
+    const titles: Record<string, string> = {};
+    const descriptions: Record<string, string> = {};
+    for (const path of layoutPages) {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      titles[path] = await page.title();
+      if (galleryPages.includes(path)) {
+        descriptions[path] = await page
+          .locator('meta[name="description"]')
+          .evaluateAll((metas) => metas[0]?.getAttribute("content")?.trim() ?? "");
+      }
     }
-  }
 
-  const duplicated = (values: Record<string, string>) =>
-    Object.entries(values).filter(([, value]) => Object.values(values).filter((other) => other === value).length > 1);
+    const duplicated = (values: Record<string, string>) =>
+      Object.entries(values).filter(([, value]) => Object.values(values).filter((other) => other === value).length > 1);
 
-  expect(duplicated(titles)).toEqual([]);
-  expect(Object.entries(descriptions).filter(([, description]) => description === "")).toEqual([]);
-  expect(duplicated(descriptions)).toEqual([]);
+    expect(duplicated(titles)).toEqual([]);
+    expect(Object.entries(descriptions).filter(([, description]) => description === "")).toEqual([]);
+    expect(duplicated(descriptions)).toEqual([]);
+  });
 });
 
 test("a gallery without a heading takes its title from its portfolio name", async ({ page }) => {
