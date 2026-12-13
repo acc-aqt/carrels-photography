@@ -12,7 +12,6 @@ export type FakeImage = {
 
 export type FakeImageInput = Partial<FakeImage> & Pick<FakeImage, "name">;
 
-/** How one gallery request should fail instead of answering normally. */
 export type Failure = number | "network" | "invalid-json";
 
 export type ImageRequest = { url: string; name: string; size: "full" | "thumb"; token: string | null };
@@ -65,7 +64,6 @@ export class FakeGalleryApi {
   title: string;
   images: FakeImage[];
   hasHighResArchive: boolean;
-  /** Every image file the page requested, in order. */
   readonly imageRequests: ImageRequest[] = [];
   galleryRequestCount = 0;
   loginRequestCount = 0;
