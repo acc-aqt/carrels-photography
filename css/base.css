@@ -132,8 +132,10 @@
     font: inherit;
   }
   
-  button:focus {
-    outline: none;
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
   }
   
   img {
@@ -197,15 +199,9 @@
     padding: 0 15px;
   }
   
-  header .right-area {
-    float: right;
-    height: 100%;
-    line-height: var(--header-h);
-    margin-left: 20px;
-  }
-  
   .menu-nav-icon {
     display: none;
+    padding: 0;
     font-size: 30px;
     line-height: 40px;
     margin: 10px 0;
@@ -230,11 +226,6 @@
     line-height: var(--header-h);
     padding: 0 15px;
     text-align: left;
-  }
-  
-  .portfolio-toggle:focus {
-    outline: none;
-    box-shadow: none;
   }
   
   .portfolio-menu {
@@ -290,10 +281,6 @@
   /* =========================================================
      Shared layout helpers
      ========================================================= */
-  
-  .site-content {
-    width: 100%;
-  }
   
   .main-section {
     width: 100%;

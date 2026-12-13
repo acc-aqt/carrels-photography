@@ -1,3 +1,85 @@
 # carrels-photography.github.io
 
 This repository hosts my photography portfolio website, which can be accessed at [www.carrels.photography](https://www.carrels.photography)
+
+## Local preview
+
+GitHub Pages builds the site with Jekyll. To preview it the same way locally you need Ruby with Bundler. macOS's system Ruby is too old, so install Ruby 3.3 (the version GitHub Pages uses) with Homebrew:
+
+```sh
+brew install ruby@3.3
+export PATH="$(brew --prefix ruby@3.3)/bin:$PATH"   # add to your shell profile
+bundle install                                     # installs the GitHub Pages gem bundle
+bundle exec jekyll serve                           # preview at http://127.0.0.1:4000
+```
+
+`bundle exec jekyll build` writes the site to `_site/` without serving it.
+
+## Tests
+
+The Playwright tests run against the Jekyll-built site, which they build and serve on port 4123 themselves. They need the Ruby setup above plus Node.js:
+
+```sh
+npm install
+npx playwright install chromium
+npm test
+```
+
+Set `PORT` to use another port than 4123, for example when another preview server is running (`PORT=4124 npm test`).
+
+- `tests/gallery-parity.spec.ts` checks every public gallery against the parity reference `tests/parity/galleries.json`: the ordered photos, each with grid image, full image, width, height and caption. The reference defines each gallery's content; edit it only when you intend to change a gallery.
+- `tests/gallery-page.spec.ts` checks the converted gallery pages: menu and Clients link in the served HTML, footer year, lightbox, lazy loading, header hiding on scroll and the mobile menu button.
+- `tests/home-page.spec.ts` checks the home page: carousel galleries, covers and order, menu and footer in the served HTML, title and description, and carousel and menu behaviour.
+- `tests/impressum.spec.ts` checks the legal notice page: German `lang`, its own title and description, the shared header and footer, and its content.
+- `tests/portfolio-menu.spec.ts` checks that the client pages' runtime-loaded portfolio menu lists the galleries from `_data/portfolio.json`, in order.
+- `tests/test_delete_unreferenced_images.py` checks the image clean-up script (Python standard library only): `python3 -m unittest discover -s tests -p 'test_*.py'`.
+- `tests/site-pages.spec.ts` checks that every public page responds and that no internal link or image on it returns a 404.
+
+## Galleries
+
+Gallery pages are built by Jekyll from data:
+
+- `_data/portfolio.json` lists every public gallery in portfolio-menu order. Each entry has a `slug` (folder name and URL), a display `name`, `menu` (whether it appears in the portfolio menu) an optional `cover` (a file in the gallery's `images/` folder, shown in the home carousel) and an optional `carousel_heading`, a list of lines that replaces `name` as the carousel slide's heading (used to break a long name over two lines). `carousel` is the ordered list of slugs shown in the home carousel.
+- `_data/photos/<slug>.json` is the gallery's photo list in display order. Each photo has `full` (lightbox image), `grid` (grid image), `width`, `height`, `title` (caption, may be empty) and `alt` (may be empty). File names are relative to the gallery's `images/` folder. The files use two-space indentation, a fixed key order and a trailing newline.
+- `<slug>/index.html` holds only front matter: `layout: gallery`, a `description` (the page's meta description) and an optional `title`. With a `title`, the page shows `title` and `description` as its heading and uses `title` in the browser tab. Without one, the page shows no heading and the tab uses the gallery's `name` from `_data/portfolio.json`; the `description` is then only the meta description.
+- The home page (`index.html`, `layout: home`) renders its carousel from `carousel` in `_data/portfolio.json`: one slide per slug, in list order, showing the gallery's `name` and `cover`. To change a cover or the carousel order, edit that file.
+
+### Adding a gallery
+
+1. Put the images in `<slug>/images/`.
+2. Add one entry to `galleries` in `_data/portfolio.json` at the position it should have in the portfolio menu (and its slug to `carousel` if it should appear in the home carousel, with a `cover`).
+3. Add the photo list `_data/photos/<slug>.json`.
+4. Create `<slug>/index.html` containing only the front matter. Every gallery needs its own one-sentence `description`. Add a `title` only if the page should show a heading:
+
+   ```yaml
+   ---
+   layout: gallery
+   title: "Gallery heading"
+   description: "One line under the heading"
+   ---
+   ```
+
+   Without a heading:
+
+   ```yaml
+   ---
+   layout: gallery
+   description: "Photographs from Jordan in 2022."
+   ---
+   ```
+
+5. Add the gallery to the parity reference `tests/parity/galleries.json` (its photos as site-root paths) and run the tests.
+
+The client pages still use the old markup and load the menu at runtime from `portfolio-menu.html`. Jekyll generates that file from `galleries` in `_data/portfolio.json`, so it needs no separate editing.
+
+`extract_gallery.py <slug>` converted the hand-written gallery pages: it writes `_data/photos/<slug>.json` and replaces `<slug>/index.html` with front matter taken from the page's heading and description. A page without a heading gets no `title` or `description`; add a `description` by hand afterwards. Every public gallery has been converted with it.
+
+## Removing unused images
+
+`delete_unreferenced_images.py` lists the files in a folder that nothing in the site references. Gallery pages are generated from data, so run it against the built site, which includes the home page's carousel covers. With `--site` it scans every HTML, CSS and JS file: `src`/`href` attributes, CSS `url(...)` and quoted file paths in CSS and JS. Paths a script builds at runtime are not found, so check the list before deleting:
+
+```sh
+bundle exec jekyll build
+python3 delete_unreferenced_images.py --site _site --target munich/images            # dry run: lists the files
+python3 delete_unreferenced_images.py --site _site --target munich/images --delete   # deletes them from the repo
+```

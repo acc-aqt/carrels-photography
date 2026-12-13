@@ -1,0 +1,11 @@
+{
+  "name": "carrels-photography-tests",
+  "private": true,
+  "description": "Dev-only test tooling. Not part of the published site.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

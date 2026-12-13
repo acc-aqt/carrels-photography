@@ -1,0 +1,61 @@
+import { test, expect, type Page } from "@playwright/test";
+import { layoutPages, publicPages } from "./site";
+
+async function internalResourceUrls(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const urls = [
+      ...[...document.querySelectorAll("a[href]")].map((el) => el.getAttribute("href")!),
+      ...[...document.querySelectorAll("link[href]")].map((el) => el.getAttribute("href")!),
+      ...[...document.querySelectorAll("script[src]")].map((el) => el.getAttribute("src")!),
+      ...[...document.querySelectorAll("img[src]")].map((el) => el.getAttribute("src")!),
+      ...[...document.querySelectorAll("img[data-src]")].map((el) => el.getAttribute("data-src")!),
+    ];
+    return urls
+      .map((url) => new URL(url, document.baseURI))
+      .filter((url) => url.origin === location.origin)
+      .map((url) => url.origin + url.pathname);
+  });
+}
+
+for (const path of publicPages) {
+  test(`${path} responds and has no broken internal links or images`, async ({ page }) => {
+    const response = await page.goto(path, { waitUntil: "networkidle" });
+    expect(response?.status()).toBe(200);
+
+    const urls = [...new Set(await internalResourceUrls(page))];
+    const broken: string[] = [];
+    for (const url of urls) {
+      const resource = await page.request.head(url);
+      if (resource.status() === 404) broken.push(url);
+    }
+    expect(broken).toEqual([]);
+  });
+}
+
+for (const path of layoutPages) {
+  test(`${path} declares its charset before anything else in <head>`, async ({ request }) => {
+    const html = await (await request.get(path)).text();
+    const head = html.slice(html.indexOf("<head>") + "<head>".length);
+    expect(head.trimStart()).toMatch(/^<meta charset="UTF-8" \/>/);
+  });
+}
+
+const unpublishedFiles = [
+  "/package.json",
+  "/playwright.config.ts",
+  "/tests/parity/galleries.json",
+  "/tests/test_delete_unreferenced_images.py",
+  "/node_modules/@playwright/test/package.json",
+  "/delete_unreferenced_images.py",
+  "/extract_gallery.py",
+  "/Gemfile",
+  "/README.md",
+];
+
+test("dev tooling, docs and repo-root scripts are not published", async ({ request }) => {
+  const published: string[] = [];
+  for (const path of unpublishedFiles) {
+    if ((await request.head(path)).status() !== 404) published.push(path);
+  }
+  expect(published).toEqual([]);
+});
