@@ -54,6 +54,7 @@
   const lowResDownload = document.querySelector("#download-all-lowres");
   const highResDownload = document.querySelector("#download-all-highres");
   const viewer = document.querySelector("#client-photo-viewer");
+  const loadError = document.querySelector("#gallery-load-error");
   let photos = [];
   let current = 0;
 
@@ -96,9 +97,12 @@
     if (event.key === "ArrowRight") openPhoto(current + 1);
   });
 
+  class SessionExpiredError extends Error {}
+
   async function loadGallery(token) {
     const response = await fetch(`${api}/api/gallery/${encodeURIComponent(slug)}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new Error(response.status === 401 ? "Your gallery session expired. Enter the password again." : "Could not load this gallery.");
+    if (response.status === 401) throw new SessionExpiredError();
+    if (!response.ok) throw new Error(`Gallery request failed with status ${response.status}`);
     const data = await response.json();
     title.textContent = data.title;
     photos = data.images.map((photo) => ({ ...photo, url: addToken(photo.url, token) }));
@@ -160,13 +164,30 @@
     // treats targets in a display:none subtree as intersecting, which would
     // start every full-size image request at once.
     content.hidden = false;
-    loadGallery(session).then(() => { passwordPanel.hidden = true; }).catch((error) => {
-      sessionStorage.removeItem(tokenKey(slug));
-      passwordPanel.hidden = false;
+    openGallery(session);
+  }
+
+  function openGallery(token) {
+    loadError.hidden = true;
+    content.hidden = false;
+    loadGallery(token).then(() => { passwordPanel.hidden = true; }).catch((error) => {
       content.hidden = true;
-      const message = passwordPanel.querySelector("[role=alert]");
-      message.textContent = error.message;
-      message.hidden = false;
+      if (error instanceof SessionExpiredError) showSessionExpired();
+      else showLoadError(token);
     });
+  }
+
+  function showSessionExpired() {
+    sessionStorage.removeItem(tokenKey(slug));
+    passwordPanel.hidden = false;
+    const message = passwordPanel.querySelector("[role=alert]");
+    message.textContent = "Your gallery session expired. Enter the password again.";
+    message.hidden = false;
+  }
+
+  function showLoadError(token) {
+    loadError.querySelector("[role=alert]").textContent = "We couldn't load your gallery. Please try again.";
+    loadError.querySelector("button").onclick = () => openGallery(token);
+    loadError.hidden = false;
   }
 })();

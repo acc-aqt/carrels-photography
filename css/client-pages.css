@@ -52,6 +52,7 @@
 }
 
 .client-login-form button,
+.client-load-error button,
 .client-download-all {
   justify-self: start;
   margin-top: 10px;
@@ -65,6 +66,7 @@
 }
 
 .client-login-form button:hover,
+.client-load-error button:hover,
 .client-download-all:hover {
   background: #88796f;
   color: white;
@@ -73,6 +75,7 @@
 .client-login-form button:disabled { opacity: .55; cursor: wait; }
 .client-error { margin: 8px 0 0 !important; color: #9b3324 !important; opacity: 1 !important; font-size: 13px !important; }
 [hidden] { display: none !important; }
+.client-load-error { width: min(440px, calc(100% - 32px)); margin: 10vh auto 12vh; text-align: center; }
 
 .client-gallery-heading { text-align: center; padding: 20px 20px 22px; }
 .client-gallery-heading h1 { margin: 0 0 7px; font-size: 28px; font-weight: 400; letter-spacing: 2px; line-height: 1.3; }
