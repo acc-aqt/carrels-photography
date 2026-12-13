@@ -199,13 +199,6 @@
     padding: 0 15px;
   }
   
-  header .right-area {
-    float: right;
-    height: 100%;
-    line-height: var(--header-h);
-    margin-left: 20px;
-  }
-  
   .menu-nav-icon {
     display: none;
     padding: 0;
@@ -288,10 +281,6 @@
   /* =========================================================
      Shared layout helpers
      ========================================================= */
-  
-  .site-content {
-    width: 100%;
-  }
   
   .main-section {
     width: 100%;
