@@ -52,3 +52,21 @@ test("photos keep the proportions from the gallery service before their images l
     expect(box!.width / box!.height, name).toBeCloseTo(proportion, 1);
   }
 });
+
+test("every photo appears in a browser without built-in lazy loading", async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (HTMLImageElement.prototype as { loading?: string }).loading;
+  });
+  const api = await fakeGalleryApi(page, { images: 30 });
+
+  await signIn(page, api);
+  const photos = page.getByRole("button", { name: /^View photo-\d+\.jpg$/ }).getByRole("img");
+  await expect(photos).toHaveCount(30);
+
+  for (const image of await photos.all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  }
+  expect(new Set(api.requestedImages())).toHaveProperty("size", 30);
+});
