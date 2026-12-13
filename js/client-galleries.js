@@ -66,7 +66,7 @@
   }
 
   const hasIsotope = () => Boolean(window.jQuery?.fn?.isotope);
-  const layOutGrid = () => { if (hasIsotope()) window.jQuery(grid).isotope("layout"); };
+  const layOutGrid = () => { if (hasIsotope() && !content.hidden) window.jQuery(grid).isotope("layout"); };
 
   function openPhoto(index) {
     current = (index + photos.length) % photos.length;
