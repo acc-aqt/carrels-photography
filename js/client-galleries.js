@@ -3,6 +3,7 @@
   const params = new URLSearchParams(location.search);
   const slugFromUrl = params.get("slug") || "";
   const tokenKey = (slug) => `client-gallery:${slug}`;
+  const isValidGallerySlug = (slug) => /^[a-z0-9][a-z0-9-]{0,62}$/.test(slug);
 
   async function login(slug, password) {
     const response = await fetch(`${api}/login/${encodeURIComponent(slug)}`, {
@@ -25,7 +26,7 @@
       const button = form.querySelector("button[type=submit]");
       const message = form.querySelector("[role=alert]");
       const slug = (slugInput?.value || slugFromUrl).trim().toLowerCase();
-      if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+      if (!isValidGallerySlug(slug)) {
         message.textContent = "Enter a valid gallery link or job name.";
         message.hidden = false;
         return;
@@ -143,7 +144,7 @@
     document.body.classList.add("client-gallery-loaded");
   }
 
-  if (!slug || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+  if (!isValidGallerySlug(slug)) {
     passwordPanel.hidden = false;
     count.textContent = "Enter your gallery link and password.";
     return;
