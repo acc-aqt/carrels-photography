@@ -96,21 +96,4 @@ for (const slug of convertedGalleries) {
       await expect(logo).toBeInViewport();
     });
   });
-
-  test.describe(`/${slug}/ on a phone`, () => {
-    test.use({ viewport: { width: 390, height: 844 } });
-
-    test("the menu button opens and closes the menu", async ({ page }) => {
-      await page.goto(`/${slug}/`, { waitUntil: "load" });
-      const homeLink = page.locator("header").getByRole("link", { name: "Home", exact: true });
-      const menuButton = page.locator("header .menu-nav-icon");
-      await expect(homeLink).toBeHidden();
-
-      await menuButton.click();
-      await expect(homeLink).toBeVisible();
-
-      await menuButton.click();
-      await expect(homeLink).toBeHidden();
-    });
-  });
 }

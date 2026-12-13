@@ -20,7 +20,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   menuIcon?.addEventListener("click", (e) => {
     e.preventDefault();
-    mainMenu?.classList.toggle("visible-menu");
+    const isOpen = mainMenu?.classList.toggle("visible-menu");
+    menuIcon.setAttribute("aria-expanded", isOpen ? "true" : "false");
   });
 
   portfolioToggle?.addEventListener("click", (e) => {
