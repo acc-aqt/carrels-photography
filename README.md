@@ -74,7 +74,7 @@ Gallery pages are built by Jekyll from data:
 
 5. Add the gallery to the parity reference `tests/parity/galleries.json` (its photos as site-root paths) and run the tests.
 
-The client pages (`clients/` and `client-gallery/`) use the base layout too. Their front matter lists their own `stylesheets` and `scripts`, which the base layout adds after the layout's own, and `robots: noindex,nofollow` to keep them out of search engines.
+The client pages use their own layouts: `clients/` uses `layout: client`, which adds the client stylesheets and scripts to the base layout and `robots: noindex,nofollow` to keep the page out of search engines. `client-gallery/` uses `layout: client-gallery`, which extends `client` and loads jQuery and Isotope before the client scripts.
 
 `extract_gallery.py <slug>` converted the hand-written gallery pages: it writes `_data/photos/<slug>.json` and replaces `<slug>/index.html` with front matter taken from the page's heading and description. A page without a heading gets no `title` or `description`; add a `description` by hand afterwards. Every public gallery has been converted with it.
 
