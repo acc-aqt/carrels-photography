@@ -92,6 +92,7 @@ python3 reorder_gallery.py munich
 This builds the site into `_site/`, serves it at `http://127.0.0.1:4300/munich/` and opens the page in your browser with an edit layer on top. The edit layer is added only to the page this command serves; `_site/` and the published site contain no editing controls.
 
 - Drag a photo onto another one to move it to that position. The grid lays itself out again straight away, and each photo shows its position number in the photo list. Clicking a photo doesn't open the lightbox in this mode.
+- The **5 4 3 2** buttons lay the grid out at that many columns, the way the live site does at its breakpoints, without resizing the window. The highlighted button shows the column count you are looking at. Dragging and Save work the same in every column view.
 - **Save** writes the new order to the photo list and rebuilds the site; reload the page to see the saved order. A save that would drop, add or duplicate a photo is refused, the page shows the error and the file stays unchanged.
 - Stop the server with Ctrl+C.
 
