@@ -117,6 +117,34 @@ test.describe("downloading a single photo from the viewer", () => {
       downloadAddress("photo-01.jpg"),
     );
   });
+
+  test("the download address follows the viewer to the next and previous photo", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+    const download = viewer.getByRole("link", { name: "Download this photo" });
+
+    await viewer.getByRole("button", { name: "Next photo" }).click();
+    await expect(download).toHaveAttribute("href", downloadAddress("photo-02.jpg"));
+
+    await page.keyboard.press("ArrowRight");
+    await expect(download).toHaveAttribute("href", downloadAddress("photo-03.jpg"));
+
+    await viewer.getByRole("button", { name: "Previous photo" }).click();
+    await viewer.getByRole("button", { name: "Previous photo" }).click();
+    await expect(download).toHaveAttribute("href", downloadAddress("photo-01.jpg"));
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(download).toHaveAttribute("href", downloadAddress("photo-03.jpg"));
+  });
+
+  test("the download link can be reached with the keyboard", async ({ page }) => {
+    const download = page.getByRole("dialog", { name: "Photo viewer" }).getByRole("link", { name: "Download this photo" });
+
+    for (let presses = 0; presses < 5 && !(await download.evaluate((link) => link === document.activeElement)); presses++) {
+      await page.keyboard.press("Tab");
+    }
+
+    await expect(download).toBeFocused();
+  });
 });
 
 test.describe("the gallery link", () => {
