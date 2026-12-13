@@ -89,9 +89,14 @@
 
   class SessionExpiredError extends Error {}
 
-  async function loadGallery(token) {
+  async function fetchGallery(token) {
     const response = await fetch(`${api}/api/gallery/${encodeURIComponent(slug)}`, { headers: { Authorization: `Bearer ${token}` } });
     if (response.status === 401) throw new SessionExpiredError();
+    return response;
+  }
+
+  async function loadGallery(token) {
+    const response = await fetchGallery(token);
     if (!response.ok) throw new Error(`Gallery request failed with status ${response.status}`);
     const data = await response.json();
     title.textContent = data.title;
@@ -130,6 +135,7 @@
       image.alt = photo.name;
       image.decoding = "async";
       image.addEventListener("load", layOutGrid);
+      image.addEventListener("error", () => checkSession(token));
       if (photo.width && photo.height) image.width = photo.width;
       if (photo.width && photo.height) image.height = photo.height;
       button.append(image);
@@ -167,6 +173,21 @@
       if (error instanceof SessionExpiredError) showSessionExpired();
       else showLoadError(token);
     });
+  }
+
+  // A grid image that fails to load may mean the session expired while the
+  // client was scrolling. Only a 401 from the gallery signs them out; one
+  // check at a time covers many images failing together.
+  let sessionCheck = null;
+  let sessionExpired = false;
+  function checkSession(token) {
+    if (sessionCheck || sessionExpired) return;
+    sessionCheck = fetchGallery(token).catch((error) => {
+      if (!(error instanceof SessionExpiredError)) return;
+      sessionExpired = true;
+      content.hidden = true;
+      showSessionExpired();
+    }).finally(() => { sessionCheck = null; });
   }
 
   function showSessionExpired() {

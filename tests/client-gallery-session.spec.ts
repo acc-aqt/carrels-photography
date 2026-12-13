@@ -74,3 +74,17 @@ test("an expired session asks for the password again with an explanation", async
   await expect(page.getByLabel("Gallery password")).toBeVisible();
   expect(api.galleryRequestCount).toBe(2);
 });
+
+test("a session that expires while scrolling asks for the password again instead of showing broken photos", async ({ page }) => {
+  const api = await fakeGalleryApi(page, { images: 200 });
+  await openGallery(page, api);
+  await expect(page.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
+
+  api.imageStatus = 401;
+  api.failNextGalleryRequests(401);
+  await page.getByRole("button", { name: "View photo-200.jpg" }).scrollIntoViewIfNeeded();
+
+  await expect(page.getByRole("alert")).toHaveText("Your gallery session expired. Enter the password again.");
+  await expect(page.getByLabel("Gallery password")).toBeVisible();
+  await expect(page.getByRole("img", { name: "photo-200.jpg" })).toBeHidden();
+});
