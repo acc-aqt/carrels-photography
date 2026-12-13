@@ -1,5 +1,17 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { layoutPages } from "./site";
+
+async function focusedControl(page: Page) {
+  return page.evaluate(() => {
+    const element = document.activeElement as HTMLElement;
+    const style = getComputedStyle(element);
+    const hasOutline = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
+    return {
+      control: `${element.tagName.toLowerCase()} ${element.getAttribute("aria-label") ?? element.textContent?.trim()}`,
+      showsFocus: hasOutline || style.boxShadow !== "none",
+    };
+  });
+}
 
 for (const path of layoutPages) {
   test.describe(`${path} accessibility`, () => {
@@ -9,6 +21,20 @@ for (const path of layoutPages) {
 
       await expect(header.locator('a[href="/"]:has(img)')).toHaveAccessibleName("carrels.photography home");
       await expect(header.locator('a[href*="instagram.com"]')).toHaveAccessibleName("carrels.photography on Instagram");
+    });
+
+    test("focusing a link or button shows a visible focus indicator", async ({ page }) => {
+      await page.goto(path, { waitUntil: "load" });
+      const controls = [];
+      for (let i = 0; i < 8; i++) {
+        await page.keyboard.press("Tab");
+        controls.push(await focusedControl(page));
+      }
+
+      expect(controls.map(({ control }) => control)).toEqual(
+        expect.arrayContaining([expect.stringMatching(/^a /), expect.stringMatching(/^button /)]),
+      );
+      expect(controls.filter(({ showsFocus }) => !showsFocus)).toEqual([]);
     });
   });
 

@@ -124,13 +124,6 @@
     transition: transform 0.5s;
 }
 
-.p-grid-isotope a:focus,
-.p-grid-isotope a:active,
-.p-grid-isotope a:focus-visible {
-    outline: none;
-    box-shadow: none;
-}
-
 .p-grid-isotope .p-item img {
     width: 100%;
     height: auto;
