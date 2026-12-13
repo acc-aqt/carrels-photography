@@ -15,7 +15,7 @@
       <ul class="portfolio-menu">
         {%- for gallery in site.data.portfolio.galleries %}
         {%- if gallery.menu %}
-        <li><a href="{{ gallery.slug | prepend: '/' | append: '/' | relative_url }}">{{ gallery.name | escape }}</a></li>
+        <li><a href="{{ gallery.slug | append: '/' | relative_url }}">{{ gallery.name | escape }}</a></li>
         {%- endif %}
         {%- endfor %}
       </ul>

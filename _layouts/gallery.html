@@ -13,8 +13,8 @@ scripts:
   - /js/menu.js
   - /js/lazy-grid.js
 ---
-{%- assign slug = page.dir | remove: "/" -%}
-{%- assign image_folder = "/" | append: slug | append: "/images/" | relative_url -%}
+{%- include page-slug.html -%}
+{%- assign image_folder = page_slug | append: "/images/" | relative_url -%}
 {%- if page.title %}
 <section class="portfolio-heading">
   <h1>{{ page.title | escape }}</h1>
@@ -28,7 +28,7 @@ scripts:
 <section class="main-section">
   <div class="p-grid-isotope">
     <div class="grid-sizer"></div>
-    {%- for photo in site.data.photos[slug] %}
+    {%- for photo in site.data.photos[page_slug] %}
     <div class="p-item">
       <a class="venobox" href="{{ photo.full | uri_escape | prepend: image_folder }}"{% if photo.title and photo.title != "" %} data-title="{{ photo.title | escape }}"{% endif %}>
         <img

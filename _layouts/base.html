@@ -1,4 +1,4 @@
-{%- assign page_slug = page.dir | remove: "/" -%}
+{%- include page-slug.html -%}
 {%- assign portfolio_gallery = site.data.portfolio.galleries | where: "slug", page_slug | first -%}
 {%- assign page_title = page.title | default: portfolio_gallery.name -%}
 <!DOCTYPE html>

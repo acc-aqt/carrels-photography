@@ -19,7 +19,7 @@ scripts:
       <div class="swiper-wrapper">
         {%- for slug in site.data.portfolio.carousel %}
         {%- assign gallery = site.data.portfolio.galleries | where: "slug", slug | first %}
-        {%- assign gallery_url = slug | prepend: "/" | append: "/" %}
+        {%- assign gallery_url = slug | append: "/" %}
         <div class="swiper-slide">
           <div class="image-wrap">
             <div class="image-info">
