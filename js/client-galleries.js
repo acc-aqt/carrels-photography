@@ -142,9 +142,9 @@
     content.hidden = true;
     count.textContent = "Enter the password to open your gallery.";
   } else {
-    // Keep the grid visible while adding observed images. IntersectionObserver
-    // treats targets in a display:none subtree as intersecting, which would
-    // start every full-size image request at once.
+    // Isotope measures the grid when it lays it out, so the grid must be
+    // visible first. Laid out while hidden, every photo would collapse to
+    // the top and sit near the screen, so all of them would load at once.
     content.hidden = false;
     loadGallery(session).then(() => { passwordPanel.hidden = true; }).catch((error) => {
       sessionStorage.removeItem(tokenKey(slug));
