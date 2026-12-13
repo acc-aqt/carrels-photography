@@ -32,6 +32,7 @@ Set `PORT` to use another port than 4123, for example when another preview serve
 - `tests/home-page.spec.ts` checks the home page: carousel galleries, covers and order, menu and footer in the served HTML, title and description, and carousel and menu behaviour.
 - `tests/impressum.spec.ts` checks the legal notice page: German `lang`, its own title and description, the shared header and footer, and its content.
 - `tests/portfolio-menu.spec.ts` checks that the client pages' runtime-loaded portfolio menu lists the galleries from `_data/portfolio.json`, in order.
+- `tests/test_delete_unreferenced_images.py` checks the image clean-up script (Python standard library only): `python3 -m unittest discover -s tests -p 'test_*.py'`.
 - `tests/site-pages.spec.ts` checks that every public page responds and that no internal link or image on it returns a 404.
 
 ## Galleries
@@ -75,7 +76,7 @@ The client pages still use the old markup and load the menu at runtime from `por
 
 ## Removing unused images
 
-`delete_unreferenced_images.py` lists the files in a folder that no page references. Gallery pages are generated from data, so run it against the built site, which includes the home page's carousel covers:
+`delete_unreferenced_images.py` lists the files in a folder that nothing in the site references. Gallery pages are generated from data, so run it against the built site, which includes the home page's carousel covers. With `--site` it scans every HTML, CSS and JS file: `src`/`href` attributes, CSS `url(...)` and quoted file paths in CSS and JS. Paths a script builds at runtime are not found, so check the list before deleting:
 
 ```sh
 bundle exec jekyll build
