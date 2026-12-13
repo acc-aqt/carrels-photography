@@ -31,3 +31,70 @@ test("reloading the page in the same session reopens the gallery without the pas
   await expect(page.getByRole("button", { name: "View photo-01.jpg" })).toBeVisible();
   await expect(page.getByLabel("Gallery password")).toBeHidden();
 });
+
+test.describe("the photo viewer", () => {
+  test.beforeEach(async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 3 });
+    await signIn(page, api);
+    await page.getByRole("button", { name: "View photo-01.jpg" }).click();
+  });
+
+  test("moves between photos with its buttons and wraps from the last photo to the first", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+    await expect(viewer.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
+    await expect(viewer).toContainText("1 / 3");
+
+    await viewer.getByRole("button", { name: "Next photo" }).click();
+    await expect(viewer.getByRole("img", { name: "photo-02.jpg" })).toBeVisible();
+    await expect(viewer).toContainText("2 / 3");
+
+    await viewer.getByRole("button", { name: "Next photo" }).click();
+    await viewer.getByRole("button", { name: "Next photo" }).click();
+    await expect(viewer.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
+    await expect(viewer).toContainText("1 / 3");
+
+    await viewer.getByRole("button", { name: "Previous photo" }).click();
+    await expect(viewer.getByRole("img", { name: "photo-03.jpg" })).toBeVisible();
+    await expect(viewer).toContainText("3 / 3");
+  });
+
+  test("moves between photos with the arrow keys", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+    await expect(viewer).toContainText("1 / 3");
+
+    await page.keyboard.press("ArrowRight");
+    await expect(viewer.getByRole("img", { name: "photo-02.jpg" })).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(viewer.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(viewer.getByRole("img", { name: "photo-03.jpg" })).toBeVisible();
+    await expect(viewer).toContainText("3 / 3");
+  });
+
+  test("closes with Escape", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+    await expect(viewer).toBeVisible();
+
+    await page.keyboard.press("Escape");
+
+    await expect(viewer).toBeHidden();
+  });
+
+  test("closes with a click on the backdrop", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+    await expect(viewer).toBeVisible();
+
+    await page.mouse.click(5, 5);
+
+    await expect(viewer).toBeHidden();
+  });
+
+  test("closes with its close button", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+
+    await viewer.getByRole("button", { name: "Close" }).click();
+
+    await expect(viewer).toBeHidden();
+  });
+});
