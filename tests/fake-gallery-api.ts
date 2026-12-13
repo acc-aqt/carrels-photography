@@ -12,7 +12,7 @@ export type FakeImage = {
 
 export type FakeImageInput = Partial<FakeImage> & Pick<FakeImage, "name">;
 
-/** How one gallery or login request should fail instead of answering normally. */
+/** How one gallery request should fail instead of answering normally. */
 export type Failure = number | "network" | "invalid-json";
 
 export type ImageRequest = { url: string; name: string; size: "full" | "thumb"; token: string | null };
@@ -24,8 +24,6 @@ export type FakeGalleryOptions = {
   /** A number makes that many landscape photos; a list sets each photo's fields. */
   images?: number | FakeImageInput[];
   hasHighResArchive?: boolean;
-  /** Extra fields merged into the gallery response, e.g. to drop or rename one. */
-  galleryResponse?: Record<string, unknown>;
 };
 
 const CORS_HEADERS = {
@@ -67,7 +65,6 @@ export class FakeGalleryApi {
   title: string;
   images: FakeImage[];
   hasHighResArchive: boolean;
-  galleryResponse: Record<string, unknown>;
   /** Every image file the page requested, in order. */
   readonly imageRequests: ImageRequest[] = [];
   galleryRequestCount = 0;
@@ -80,7 +77,6 @@ export class FakeGalleryApi {
   holdImages = false;
 
   private galleryFailures: Failure[] = [];
-  private loginFailures: Failure[] = [];
 
   constructor(options: FakeGalleryOptions = {}) {
     this.slug = options.slug ?? "test-gallery";
@@ -89,7 +85,6 @@ export class FakeGalleryApi {
     this.title = options.title ?? "Anna & Ben's wedding";
     this.images = buildImages(options.images ?? 3, this.slug);
     this.hasHighResArchive = options.hasHighResArchive ?? false;
-    this.galleryResponse = options.galleryResponse ?? {};
   }
 
   get galleryPath() {
@@ -99,10 +94,6 @@ export class FakeGalleryApi {
   /** The next gallery requests fail in the given ways, one per request, then answer normally. */
   failNextGalleryRequests(...failures: Failure[]) {
     this.galleryFailures.push(...failures);
-  }
-
-  failNextLoginRequests(...failures: Failure[]) {
-    this.loginFailures.push(...failures);
   }
 
   requestedImages(size?: ImageRequest["size"]) {
@@ -135,8 +126,6 @@ export class FakeGalleryApi {
 
   private async login(route: Route, slug: string) {
     this.loginRequestCount += 1;
-    const failure = this.loginFailures.shift();
-    if (failure !== undefined) return this.fail(route, failure);
     const { password } = route.request().postDataJSON() ?? {};
     if (slug !== this.slug || password !== this.password) {
       return route.fulfill({ status: 401, headers: CORS_HEADERS, json: { error: "Wrong gallery name or password." } });
@@ -157,7 +146,6 @@ export class FakeGalleryApi {
         title: this.title,
         hasHighResArchive: this.hasHighResArchive,
         images: this.images,
-        ...this.galleryResponse,
       },
     });
   }
