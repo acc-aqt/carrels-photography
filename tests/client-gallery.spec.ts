@@ -151,6 +151,15 @@ test.describe("the gallery link", () => {
     await expect(page.getByRole("heading", { name: "Long name" })).toBeVisible();
   });
 
+  test("the gallery page with no gallery link sends the visitor to the entry page", async ({ page }) => {
+    await fakeGalleryApi(page);
+
+    await page.goto("/client-gallery/");
+
+    await expect(page).toHaveURL(/\/clients\/$/);
+    await expect(page.getByLabel("Gallery name")).toBeVisible();
+  });
+
   test("the gallery page with an invalid link asks for a valid link and rejects the password", async ({ page }) => {
     const api = await fakeGalleryApi(page, { slug: "wedding_2026" });
     await page.goto(api.galleryPath);
