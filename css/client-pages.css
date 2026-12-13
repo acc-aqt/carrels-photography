@@ -90,6 +90,7 @@ body.client-gallery-loaded #client-gallery-count { display: none; }
 .client-photo-button:hover img { opacity: .88; }
 .client-download-all:focus { color: white; }
 .client-download-all:focus-visible,
+.client-load-error button:focus-visible,
 .client-photo-button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .client-gallery-empty { width: 100%; padding: 60px 0; text-align: center; }
 

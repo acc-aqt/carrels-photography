@@ -113,19 +113,38 @@ test.describe("the client gallery with a keyboard", () => {
     await expect(viewer.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
     await expect(viewer.getByRole("button", { name: "Close" })).toBeFocused();
     const reached = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       await page.keyboard.press("Tab");
       reached.push(await focusedName(page));
     }
-    expect(reached).toEqual(expect.arrayContaining(["Previous photo", "Next photo", "Close"]));
+    expect(reached).toEqual(expect.arrayContaining(["Previous photo", "Next photo", "Download this photo", "Close"]));
 
-    for (const name of ["Close", "Previous photo", "Next photo"]) {
-      const { unfocused, focused } = await unfocusedAndFocused(page, viewer.getByRole("button", { name }));
-      expect(focused.equals(unfocused), `${name} shows no focus indicator`).toBe(false);
+    for (const control of [
+      viewer.getByRole("button", { name: "Close" }),
+      viewer.getByRole("button", { name: "Previous photo" }),
+      viewer.getByRole("button", { name: "Next photo" }),
+      viewer.getByRole("link", { name: "Download this photo" }),
+    ]) {
+      const { unfocused, focused } = await unfocusedAndFocused(page, control);
+      expect(focused.equals(unfocused), `${control} shows no focus indicator`).toBe(false);
     }
 
     await page.keyboard.press("Escape");
     await expect(photo).toBeFocused();
+  });
+
+  test("the retry button's focus outline stands out from the white page", async ({ page }) => {
+    const api = await fakeGalleryApi(page);
+    await signIn(page, api);
+    await expect(page.getByRole("heading", { name: api.title })).toBeVisible();
+    api.failNextGalleryRequests(500);
+    await page.reload();
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+
+    const { unfocused, focused } = await unfocusedAndFocused(page, retry);
+    expect(focused.equals(unfocused), "Try again shows no focus indicator").toBe(false);
+    await expect.poll(() => focusOutlineContrastOnWhite(retry)).toBeGreaterThanOrEqual(3);
   });
 
   test("the header links have meaningful names", async ({ page }) => {
