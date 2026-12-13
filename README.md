@@ -36,7 +36,7 @@ Set `PORT` to use another port than 4123, for example when another preview serve
 - `tests/home-page.spec.ts` checks the home page: carousel galleries, covers and order, the shared header and footer in the served HTML, title and description, and carousel and menu behaviour.
 - `tests/impressum.spec.ts` checks the legal notice page: German `lang`, its own title and description, the shared header and footer, and its content.
 - `tests/client-pages.spec.ts` checks the client entry page and client gallery as served: the shared header and footer, their own titles and their `noindex,nofollow` robots meta.
-- `tests/test_delete_unreferenced_images.py` checks the image clean-up script (Python standard library only): `python3 -m unittest discover -s tests -p 'test_*.py'`.
+- `tests/test_delete_unreferenced_images.py` checks the image clean-up script and `tests/test_photo_list.py` the photo-list module's reorder (permutations only, every field moving with its photo, unknown galleries and client pages refused, stable output). Both use only the Python standard library: `python3 -m unittest discover -s tests -p 'test_*.py'`.
 - `tests/site-pages.spec.ts` checks that every public page responds and that no internal link or image on it returns a 404, that every layout page declares its charset first in `<head>`, that dev tooling and repo-root scripts are not published, and that the old runtime menu is gone: `/portfolio-menu.html` is not published, and no page requests it or carries a `data-site-root` attribute.
 - `tests/site.ts` reads the photo lists, lists the public pages and holds the shared checks: `expectSharedHeader` (the portfolio menu in data-file order and one Clients link to `/clients/`), `expectSharedFooter` (current year, Impressum link, no script) and `openPage`, which the browser tests that visit every page use. It opens the client gallery from a gallery link against the fake gallery API, since without one the page sends the visitor to `/clients/`, and fails if a page's scripts send the visitor elsewhere.
 
@@ -78,6 +78,24 @@ Gallery pages are built by Jekyll from data:
 The client pages use their own layouts: `clients/` uses `layout: client`, which adds the client stylesheets and scripts to the base layout and `robots: noindex,nofollow` to keep the page out of search engines. `client-gallery/` uses `layout: client-gallery`, which extends `client` and loads jQuery and Isotope before the client scripts.
 
 `extract_gallery.py <slug>` converted the hand-written gallery pages: it writes `_data/photos/<slug>.json` and replaces `<slug>/index.html` with front matter taken from the page's heading and description. A page without a heading gets no `title` or `description`; add a `description` by hand afterwards. Every public gallery has been converted with it.
+
+## Managing galleries
+
+The gallery scripts need only Python 3 (standard library) and the Jekyll setup from [Local preview](#local-preview). Run them from the repo root. They change only the photo list `_data/photos/<slug>.json` and never commit: review the diff and commit yourself. `photo_list.py` is the shared module that reads and writes photo lists. Every save checks that no photo that was in the list before is missing afterwards, and writes the file in the stable format described under [Galleries](#galleries). Only portfolio galleries with a photo list are accepted, so the client pages can't be edited.
+
+### Reordering a gallery
+
+```sh
+python3 reorder_gallery.py munich
+```
+
+This builds the site into `_site/`, serves it at `http://127.0.0.1:4300/munich/` and opens the page in your browser with an edit layer on top. The edit layer is added only to the page this command serves; `_site/` and the published site contain no editing controls.
+
+- Drag a photo onto another one to move it to that position. The grid lays itself out again straight away, and each photo shows its position number in the photo list. Clicking a photo doesn't open the lightbox in this mode.
+- **Save** writes the new order to the photo list and rebuilds the site; reload the page to see the saved order. A save that would drop, add or duplicate a photo is refused, the page shows the error and the file stays unchanged.
+- Stop the server with Ctrl+C.
+
+`--port <n>` serves on another port, `--no-browser` doesn't open the browser.
 
 ## Removing unused images
 
