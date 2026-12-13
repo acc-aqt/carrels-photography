@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { fakeGalleryApi } from "./fake-gallery-api";
+import portfolio from "../_data/portfolio.json";
 import reference from "./parity/galleries.json";
 
 export const galleryPages = Object.keys(reference).map((slug) => `/${slug}/`);
@@ -29,4 +30,29 @@ export async function openPage(page: Page, path: string, options?: Parameters<Pa
   const response = await page.goto(url, options);
   expect(new URL(page.url()).pathname, `${path} stays open once its scripts have run`).toBe(path);
   return response;
+}
+
+const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
+
+/** Checks the shared header: the portfolio menu in data-file order and a single Clients link. */
+export async function expectSharedHeader(page: Page) {
+  const header = page.locator("header");
+  const portfolioButton = page.getByRole("button", { name: "Portfolio" });
+  const menuLinks = header.locator("li", { has: portfolioButton }).getByRole("link", { includeHidden: true });
+  const entries = await menuLinks.evaluateAll((links) =>
+    links.map((link) => ({ name: link.textContent, path: new URL((link as HTMLAnchorElement).href).pathname })),
+  );
+  expect(entries).toEqual(menuGalleries.map((gallery) => ({ name: gallery.name, path: `/${gallery.slug}/` })));
+
+  const clientsLink = header.getByRole("link", { name: "Clients", exact: true, includeHidden: true });
+  await expect(clientsLink).toHaveCount(1);
+  expect(new URL((await clientsLink.getAttribute("href"))!, page.url()).pathname).toBe("/clients/");
+}
+
+/** Checks the shared footer: the current year, the Impressum link and no script. */
+export async function expectSharedFooter(page: Page) {
+  const footer = page.locator("footer");
+  await expect(footer).toContainText(`© ${new Date().getFullYear()} Alexander Carrels`);
+  await expect(footer.getByRole("link", { name: "Impressum" })).toHaveAttribute("href", "/impressum.html");
+  await expect(footer.locator("script")).toHaveCount(0);
 }

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import portfolio from "../_data/portfolio.json";
+import { expectSharedFooter, expectSharedHeader } from "./site";
 
 const carouselAsBeforeJekyll = [
   { gallery: "/analog/", cover: "/analog/images/L1044063-3_med.jpg" },
@@ -51,18 +51,10 @@ test.describe("home page as served (JavaScript disabled)", () => {
     ]);
   });
 
-  test("has the shared header with the portfolio menu and the footer", async ({ page }) => {
+  test("has the shared header and footer", async ({ page }) => {
     await page.goto("/");
-
-    const portfolioButton = page.getByRole("button", { name: "Portfolio" });
-    const menuLinks = page.locator("header li", { has: portfolioButton }).getByRole("link", { includeHidden: true });
-    const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
-    expect(await menuLinks.allTextContents()).toEqual(menuGalleries.map((gallery) => gallery.name));
-    await expect(page.locator("header").getByRole("link", { name: "Clients", exact: true, includeHidden: true })).toHaveCount(1);
-
-    const footer = page.locator("footer");
-    await expect(footer).toContainText(`© ${new Date().getFullYear()} Alexander Carrels`);
-    await expect(footer.locator("script")).toHaveCount(0);
+    await expectSharedHeader(page);
+    await expectSharedFooter(page);
   });
 
   test("has its own title and description", async ({ page }) => {

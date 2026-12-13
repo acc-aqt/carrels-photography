@@ -1,7 +1,5 @@
 import { test, expect } from "@playwright/test";
-import portfolio from "../_data/portfolio.json";
-
-const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
+import { expectSharedFooter, expectSharedHeader } from "./site";
 
 test.describe("/impressum.html as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });
@@ -17,22 +15,10 @@ test.describe("/impressum.html as served (JavaScript disabled)", () => {
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /Impressum/);
   });
 
-  test("has the shared header with the portfolio menu and the Clients link", async ({ page }) => {
+  test("has the shared header and footer", async ({ page }) => {
     await page.goto("/impressum.html");
-    const header = page.locator("header");
-
-    const menuLinks = header.locator("li", { has: page.getByRole("button", { name: "Portfolio" }) }).getByRole("link", {
-      includeHidden: true,
-    });
-    expect(await menuLinks.allTextContents()).toEqual(menuGalleries.map((gallery) => gallery.name));
-    await expect(header.getByRole("link", { name: "Clients", exact: true, includeHidden: true })).toHaveCount(1);
-  });
-
-  test("has the shared footer with the current year and no script", async ({ page }) => {
-    await page.goto("/impressum.html");
-    const footer = page.locator("footer");
-    await expect(footer).toContainText(`© ${new Date().getFullYear()} Alexander Carrels`);
-    await expect(footer.locator("script")).toHaveCount(0);
+    await expectSharedHeader(page);
+    await expectSharedFooter(page);
   });
 
   test("shows the legal notice in German", async ({ page }) => {
