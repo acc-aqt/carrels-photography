@@ -74,6 +74,8 @@ export class FakeGalleryApi {
   loginRequestCount = 0;
   /** When set, every image request gets this status instead of the image. */
   imageStatus: number | null = null;
+  /** When true, image requests are recorded but never answered, so no photo finishes loading. */
+  holdImages = false;
 
   private galleryFailures: Failure[] = [];
   private loginFailures: Failure[] = [];
@@ -161,6 +163,7 @@ export class FakeGalleryApi {
   private async image(route: Route, url: URL, kind: string, name: string) {
     const size = kind === "thumbs" ? "thumb" : "full";
     this.imageRequests.push({ url: url.href, name, size, token: url.searchParams.get("token") });
+    if (this.holdImages) return;
     if (this.imageStatus !== null) return route.fulfill({ status: this.imageStatus, headers: CORS_HEADERS });
     const image = this.images.find((candidate) => candidate.name === name);
     const [fullWidth, fullHeight] = [image?.width ?? 1500, image?.height ?? 1000];

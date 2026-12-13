@@ -33,3 +33,22 @@ test("the gallery requests no placeholder image", async ({ page }) => {
 
   expect(siteImages.filter((url) => !url.endsWith("/logos/logo.png"))).toEqual([]);
 });
+
+test("photos keep the proportions from the gallery service before their images load", async ({ page }) => {
+  const api = await fakeGalleryApi(page, {
+    images: [
+      { name: "landscape.jpg", width: 1500, height: 1000 },
+      { name: "portrait.jpg", width: 1000, height: 1500 },
+      { name: "panorama.jpg", width: 3000, height: 1000 },
+    ],
+  });
+  api.holdImages = true;
+
+  await signIn(page, api);
+  await expect.poll(() => api.requestedImages()).toHaveLength(3);
+
+  for (const [name, proportion] of [["landscape.jpg", 1.5], ["portrait.jpg", 2 / 3], ["panorama.jpg", 3]] as const) {
+    const box = await page.getByRole("button", { name: `View ${name}` }).boundingBox();
+    expect(box!.width / box!.height, name).toBeCloseTo(proportion, 1);
+  }
+});
