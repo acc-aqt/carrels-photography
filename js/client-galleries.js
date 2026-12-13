@@ -107,14 +107,17 @@
     lowResDownload.hidden = photos.length === 0;
     highResDownload.hidden = !data.hasHighResArchive;
     if (data.hasHighResArchive) highResDownload.href = addToken(`${api}/download-highres/${encodeURIComponent(slug)}`, token);
-    grid.replaceChildren();
-    const sizer = document.createElement("div");
-    sizer.className = "grid-sizer";
-    grid.append(sizer);
+    document.body.classList.add("client-gallery-loaded");
     if (!photos.length) {
-      grid.innerHTML = '<p class="client-gallery-empty">This gallery has no photographs yet.</p>';
+      const empty = document.createElement("p");
+      empty.className = "client-gallery-empty";
+      empty.textContent = "This gallery has no photographs yet.";
+      grid.replaceChildren(empty);
       return;
     }
+    const sizer = document.createElement("div");
+    sizer.className = "grid-sizer";
+    grid.replaceChildren(sizer);
     photos.forEach((photo, index) => {
       const item = document.createElement("div");
       item.className = "p-item client-photo-item";
@@ -141,7 +144,6 @@
       window.jQuery(grid).isotope({ itemSelector: ".p-item", percentPosition: true, masonry: { columnWidth: ".grid-sizer" } });
       if (window.jQuery.fn.imagesLoaded) window.jQuery(grid).imagesLoaded().progress(() => window.jQuery(grid).isotope("layout"));
     }
-    document.body.classList.add("client-gallery-loaded");
   }
 
   if (!isValidGallerySlug(slug)) {

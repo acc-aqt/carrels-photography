@@ -162,3 +162,16 @@ test.describe("the gallery link", () => {
     await expect(page.getByRole("alert")).toHaveText("Enter a valid gallery link or job name.");
   });
 });
+
+test.describe("an empty gallery", () => {
+  test("shows its title and the no-photographs message under the simplified header", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { title: "Anna & Ben's wedding", images: 0 });
+
+    await signIn(page, api);
+
+    await expect(page.getByRole("heading", { name: "Anna & Ben's wedding" })).toBeVisible();
+    await expect(page.getByText("This gallery has no photographs yet.")).toBeVisible();
+    await expect(page.getByText("Private client gallery")).toBeHidden();
+    await expect(page.getByText("0 photographs")).toBeHidden();
+  });
+});
