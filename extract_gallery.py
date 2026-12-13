@@ -28,15 +28,15 @@ class GalleryPageParser(HTMLParser):
         self.photos: list[dict] = []
         self.heading = ""
         self.description = ""
-        self._chrome_depth = 0
+        self._header_footer_depth = 0
         self._open_link: dict | None = None
         self._text_target: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {name: value or "" for name, value in attrs}
         if tag in ("header", "footer"):
-            self._chrome_depth += 1
-        elif self._chrome_depth:
+            self._header_footer_depth += 1
+        elif self._header_footer_depth:
             return
         elif tag == "h1" and not self.heading:
             self._text_target = "heading"
@@ -58,7 +58,7 @@ class GalleryPageParser(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         if tag in ("header", "footer"):
-            self._chrome_depth -= 1
+            self._header_footer_depth -= 1
         elif tag == "a":
             self._open_link = None
         elif tag in ("h1", "p"):
@@ -76,16 +76,12 @@ def image_file_name(url: str) -> str:
     return url[len(IMAGE_FOLDER):]
 
 
-def front_matter_string(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False)
-
-
 def front_matter(title: str, description: str) -> str:
     lines = ["---", "layout: gallery"]
     if title:
-        lines.append(f"title: {front_matter_string(title)}")
+        lines.append(f"title: {json.dumps(title, ensure_ascii=False)}")
     if description:
-        lines.append(f"description: {front_matter_string(description)}")
+        lines.append(f"description: {json.dumps(description, ensure_ascii=False)}")
     lines.append("---")
     return "\n".join(lines) + "\n"
 

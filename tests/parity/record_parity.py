@@ -20,14 +20,14 @@ class GalleryPhotoParser(HTMLParser):
         super().__init__()
         self.page_path = page_path
         self.photos = []
-        self.chrome_depth = 0
+        self.header_footer_depth = 0
         self.open_link = None
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag in ("header", "footer"):
-            self.chrome_depth += 1
-        elif self.chrome_depth:
+            self.header_footer_depth += 1
+        elif self.header_footer_depth:
             return
         elif tag == "a":
             self.open_link = attrs
@@ -44,7 +44,7 @@ class GalleryPhotoParser(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag in ("header", "footer"):
-            self.chrome_depth -= 1
+            self.header_footer_depth -= 1
         elif tag == "a":
             self.open_link = None
 
