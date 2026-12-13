@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { fakeGalleryApi, signIn } from "./fake-gallery-api";
+import { API_ORIGIN, fakeGalleryApi, signIn } from "./fake-gallery-api";
 
 test("a client who enters the right password sees the gallery title and photos", async ({ page }) => {
   const api = await fakeGalleryApi(page, { title: "Anna & Ben's wedding", images: 3 });
@@ -173,5 +173,40 @@ test.describe("an empty gallery", () => {
     await expect(page.getByText("This gallery has no photographs yet.")).toBeVisible();
     await expect(page.getByText("Private client gallery")).toBeHidden();
     await expect(page.getByText("0 photographs")).toBeHidden();
+  });
+
+  test("hides both download-all buttons, even when the service reports a high-res archive", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 0, hasHighResArchive: true });
+
+    await signIn(page, api);
+
+    await expect(page.getByText("This gallery has no photographs yet.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Download all/ })).toHaveCount(0);
+  });
+});
+
+test.describe("the download-all buttons", () => {
+  test("a gallery with photos offers the low-res download but not the high-res one without an archive", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 3, hasHighResArchive: false });
+
+    await signIn(page, api);
+
+    await expect(page.getByRole("link", { name: "Download all (low-res)" })).toHaveAttribute(
+      "href",
+      `${API_ORIGIN}/download-all/${api.slug}?token=${api.token}`,
+    );
+    await expect(page.getByRole("link", { name: "Download all (high-res)" })).toHaveCount(0);
+  });
+
+  test("a gallery with a high-res archive offers both downloads", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 3, hasHighResArchive: true });
+
+    await signIn(page, api);
+
+    await expect(page.getByRole("link", { name: "Download all (low-res)" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Download all (high-res)" })).toHaveAttribute(
+      "href",
+      `${API_ORIGIN}/download-highres/${api.slug}?token=${api.token}`,
+    );
   });
 });

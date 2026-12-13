@@ -105,8 +105,9 @@
     count.textContent = `${photos.length} photographs`;
     lowResDownload.href = addToken(`${api}/download-all/${encodeURIComponent(slug)}`, token);
     lowResDownload.hidden = photos.length === 0;
-    highResDownload.hidden = !data.hasHighResArchive;
-    if (data.hasHighResArchive) highResDownload.href = addToken(`${api}/download-highres/${encodeURIComponent(slug)}`, token);
+    const offerHighRes = photos.length > 0 && Boolean(data.hasHighResArchive);
+    highResDownload.hidden = !offerHighRes;
+    if (offerHighRes) highResDownload.href = addToken(`${api}/download-highres/${encodeURIComponent(slug)}`, token);
     document.body.classList.add("client-gallery-loaded");
     if (!photos.length) {
       const empty = document.createElement("p");
