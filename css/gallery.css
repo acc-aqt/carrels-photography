@@ -119,7 +119,7 @@
 
 /* Existing styles */
 
-.main-section .grid-sizer a {
+.p-grid-isotope .p-item a {
     display: block;
     transition: transform 0.5s;
 }

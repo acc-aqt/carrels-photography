@@ -1,0 +1,107 @@
+{
+  "galleries": [
+    {
+      "slug": "analog",
+      "name": "Analog",
+      "menu": true,
+      "cover": "L1044063-3_med.jpg"
+    },
+    {
+      "slug": "munich",
+      "name": "Munich",
+      "menu": true
+    },
+    {
+      "slug": "wiesn",
+      "name": "Wiesn",
+      "menu": true
+    },
+    {
+      "slug": "slovenia",
+      "name": "Slovenia",
+      "menu": true
+    },
+    {
+      "slug": "outdoor",
+      "name": "Outdoor",
+      "menu": true
+    },
+    {
+      "slug": "rome",
+      "name": "Rome '26",
+      "menu": true
+    },
+    {
+      "slug": "peru",
+      "name": "Peru '25",
+      "menu": true,
+      "cover": "L1012145-Bearbeitet-4_med.jpg"
+    },
+    {
+      "slug": "eastern_adriatic",
+      "name": "Eastern Adriatic '25",
+      "menu": true,
+      "cover": "L1002335-Bearbeitet_med.jpg"
+    },
+    {
+      "slug": "lisbon",
+      "name": "Lisbon '25",
+      "menu": true,
+      "cover": "DSC3308-Bearbeitet_med.jpg"
+    },
+    {
+      "slug": "nepal",
+      "name": "Nepal '24",
+      "menu": true,
+      "cover": "DSC0113-Bearbeitet-2_med.jpg"
+    },
+    {
+      "slug": "newyork",
+      "name": "New York '24",
+      "menu": true,
+      "cover": "DSC7977_med.jpg"
+    },
+    {
+      "slug": "norway-skitouring",
+      "name": "Skitouring Norway '23 & '24",
+      "menu": true,
+      "cover": "DSC1932-Bearbeitet-2-3_med.jpg"
+    },
+    {
+      "slug": "brandenburg-houseboat",
+      "name": "Houseboat Brandenburg '23",
+      "menu": true
+    },
+    {
+      "slug": "norddeutschland",
+      "name": "Northern Germany '23",
+      "menu": true
+    },
+    {
+      "slug": "jordan",
+      "name": "Jordan '22",
+      "menu": true,
+      "cover": "DSC7979-Bearbeitet-7_med.jpg"
+    },
+    {
+      "slug": "morocco",
+      "name": "Morocco '19",
+      "menu": true
+    },
+    {
+      "slug": "others",
+      "name": "Odds & Ends",
+      "menu": true
+    }
+  ],
+  "carousel": [
+    "analog",
+    "peru",
+    "eastern_adriatic",
+    "lisbon",
+    "nepal",
+    "newyork",
+    "norway-skitouring",
+    "jordan"
+  ]
+}

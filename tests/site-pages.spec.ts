@@ -46,6 +46,7 @@ const unpublishedFiles = [
   "/tests/parity/galleries.json",
   "/node_modules/@playwright/test/package.json",
   "/delete_unreferenced_images.py",
+  "/extract_gallery.py",
   "/Gemfile",
   "/README.md",
 ];
