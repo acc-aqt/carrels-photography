@@ -4957,3 +4957,14 @@ images/street/.DS_Store
 common-js/lazysizes.min.js
 .idea/workspace.xml
 .DS_Store
+
+# Jekyll build and local tooling
+_site/
+.jekyll-cache/
+.jekyll-metadata
+.bundle/
+vendor/
+node_modules/
+test-results/
+playwright-report/
+__pycache__/
