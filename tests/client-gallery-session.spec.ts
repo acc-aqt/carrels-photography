@@ -10,6 +10,7 @@ async function expectRetryableError(page: Page) {
   await expect(page.getByRole("alert")).toHaveText("We couldn't load your gallery. Please try again.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByLabel("Gallery password")).toBeHidden();
+  await expect(page.getByText("Loading gallery…")).toBeHidden();
 }
 
 const temporaryFailures: [string, Failure][] = [

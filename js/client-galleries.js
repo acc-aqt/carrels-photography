@@ -166,6 +166,7 @@
 
   function openGallery(token) {
     loadError.hidden = true;
+    count.hidden = false;
     // Isotope measures the grid when it lays it out, so the grid must be
     // visible first. Laid out while hidden, every photo would collapse to
     // the top and sit near the screen, so all of them would load at once.
@@ -210,6 +211,7 @@
   }
 
   function showLoadError(token) {
+    count.hidden = true;
     loadError.querySelector("[role=alert]").textContent = "We couldn't load your gallery. Please try again.";
     loadError.querySelector("button").onclick = () => openGallery(token);
     loadError.hidden = false;
