@@ -98,3 +98,67 @@ test.describe("the photo viewer", () => {
     await expect(viewer).toBeHidden();
   });
 });
+
+test.describe("the gallery link", () => {
+  test("a client who enters a valid gallery name and password on the entry page is taken to the gallery", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { slug: "wedding-2026", title: "Anna & Ben's wedding" });
+    await page.goto("/clients/");
+
+    await page.getByLabel("Gallery name").fill("wedding-2026");
+    await page.getByLabel("Password").fill(api.password);
+    await page.getByRole("button", { name: "Open gallery" }).click();
+
+    await expect(page).toHaveURL(/\/client-gallery\/\?slug=wedding-2026$/);
+    await expect(page.getByRole("heading", { name: "Anna & Ben's wedding" })).toBeVisible();
+  });
+
+  for (const name of ["-wedding", "wedding_2026", `a${"b".repeat(63)}`]) {
+    test(`the entry page rejects "${name.slice(0, 20)}" as a gallery name`, async ({ page }) => {
+      const api = await fakeGalleryApi(page);
+      await page.goto("/clients/");
+
+      await page.getByLabel("Gallery name").fill(name);
+      await page.getByLabel("Password").fill(api.password);
+      await page.getByRole("button", { name: "Open gallery" }).click();
+
+      await expect(page.getByRole("alert")).toHaveText("Enter a valid gallery link or job name.");
+      await expect(page).toHaveURL(/\/clients\/$/);
+      expect(api.loginRequestCount).toBe(0);
+    });
+  }
+
+  test("the entry page treats a gallery name in capitals as the lowercase name", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { slug: "wedding-2026", title: "Anna & Ben's wedding" });
+    await page.goto("/clients/");
+
+    await page.getByLabel("Gallery name").fill("Wedding-2026");
+    await page.getByLabel("Password").fill(api.password);
+    await page.getByRole("button", { name: "Open gallery" }).click();
+
+    await expect(page).toHaveURL(/\/client-gallery\/\?slug=wedding-2026$/);
+    await expect(page.getByRole("heading", { name: "Anna & Ben's wedding" })).toBeVisible();
+  });
+
+  test(`the entry page accepts a 63-character gallery name`, async ({ page }) => {
+    const slug = `a${"b".repeat(62)}`;
+    const api = await fakeGalleryApi(page, { slug, title: "Long name" });
+    await page.goto("/clients/");
+
+    await page.getByLabel("Gallery name").fill(slug);
+    await page.getByLabel("Password").fill(api.password);
+    await page.getByRole("button", { name: "Open gallery" }).click();
+
+    await expect(page.getByRole("heading", { name: "Long name" })).toBeVisible();
+  });
+
+  test("the gallery page with an invalid link asks for a valid link and rejects the password", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { slug: "wedding_2026" });
+    await page.goto(api.galleryPath);
+
+    await expect(page.getByText("Enter your gallery link and password.")).toBeVisible();
+    await page.getByLabel("Gallery password").fill(api.password);
+    await page.getByRole("button", { name: "Open gallery" }).click();
+
+    await expect(page.getByRole("alert")).toHaveText("Enter a valid gallery link or job name.");
+  });
+});

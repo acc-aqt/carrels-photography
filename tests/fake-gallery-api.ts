@@ -71,6 +71,7 @@ export class FakeGalleryApi {
   /** Every image file the page requested, in order. */
   readonly imageRequests: ImageRequest[] = [];
   galleryRequestCount = 0;
+  loginRequestCount = 0;
   /** When set, every image request gets this status instead of the image. */
   imageStatus: number | null = null;
 
@@ -129,6 +130,7 @@ export class FakeGalleryApi {
   }
 
   private async login(route: Route, slug: string) {
+    this.loginRequestCount += 1;
     const failure = this.loginFailures.shift();
     if (failure !== undefined) return this.fail(route, failure);
     const { password } = route.request().postDataJSON() ?? {};
