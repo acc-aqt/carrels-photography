@@ -43,7 +43,7 @@ for (const path of layoutPages) {
 const unpublishedFiles = [
   "/package.json",
   "/playwright.config.ts",
-  "/tests/parity/galleries.json",
+  "/tests/site.ts",
   "/tests/test_delete_unreferenced_images.py",
   "/node_modules/@playwright/test/package.json",
   "/delete_unreferenced_images.py",

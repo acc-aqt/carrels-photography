@@ -1,11 +1,28 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { fakeGalleryApi } from "./fake-gallery-api";
 import portfolio from "../_data/portfolio.json";
-import reference from "./parity/galleries.json";
 
-export const galleryPages = Object.keys(reference).map((slug) => `/${slug}/`);
+export type Photo = {
+  full: string;
+  grid: string;
+  width: number;
+  height: number;
+  title: string;
+  alt: string;
+};
+
+const photoListsDir = join(__dirname, "..", "_data", "photos");
+
+/** Each public gallery's photo list (`_data/photos/<slug>.json`), keyed by slug. */
+export const photoLists: Record<string, Photo[]> = Object.fromEntries(
+  readdirSync(photoListsDir)
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => [basename(file, ".json"), JSON.parse(readFileSync(join(photoListsDir, file), "utf8"))]),
+);
+
+export const galleryPages = Object.keys(photoLists).map((slug) => `/${slug}/`);
 
 export const publicPages = ["/", "/impressum.html", "/clients/", "/client-gallery/", ...galleryPages];
 
