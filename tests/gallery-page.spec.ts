@@ -54,6 +54,8 @@ for (const slug of convertedGalleries) {
         await expect(main.getByText(heading.description, { exact: true })).toBeVisible();
       } else {
         await expect(main.getByRole("heading")).toHaveCount(0);
+        const description = await page.locator('meta[name="description"]').getAttribute("content");
+        if (description) await expect(main.getByText(description)).toHaveCount(0);
       }
     });
 

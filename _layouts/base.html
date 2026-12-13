@@ -1,7 +1,10 @@
+{%- assign page_slug = page.dir | remove: "/" -%}
+{%- assign portfolio_gallery = site.data.portfolio.galleries | where: "slug", page_slug | first -%}
+{%- assign page_title = page.title | default: portfolio_gallery.name -%}
 <!DOCTYPE html>
 <html lang="{{ page.lang | default: 'en' }}">
   <head>
-    <title>{% if page.title %}{{ page.title | escape }} | {% endif %}carrels.photography</title>
+    <title>{% if page_title %}{{ page_title | escape }} | {% endif %}carrels.photography</title>
     {%- if page.description %}
     <meta name="description" content="{{ page.description | escape }}" />
     {%- endif %}

@@ -104,3 +104,8 @@ test("every page has a unique title and every gallery its own description", asyn
   expect(Object.entries(descriptions).filter(([, description]) => description === "")).toEqual([]);
   expect(duplicated(descriptions)).toEqual([]);
 });
+
+test("a gallery without a heading takes its title from its portfolio name", async ({ page }) => {
+  await page.goto("/jordan/", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveTitle("Jordan '22 | carrels.photography");
+});
