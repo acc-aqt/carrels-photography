@@ -19,6 +19,8 @@ exclude:
   - test-results
   - playwright-report
   - "*.py"
+  - reorder_gallery.js
+  - reorder_gallery.css
   - .idea
   - .vscode
   - .claude
