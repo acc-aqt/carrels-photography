@@ -1,13 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import reference from "./parity/galleries.json";
-
-const publicPages = [
-  "/",
-  "/impressum.html",
-  "/clients/",
-  "/client-gallery/",
-  ...Object.keys(reference).map((slug) => `/${slug}/`),
-];
+import { publicPages } from "./site";
 
 async function internalResourceUrls(page: Page): Promise<string[]> {
   return page.evaluate(() => {
