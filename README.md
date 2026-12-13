@@ -35,7 +35,7 @@ Set `PORT` to use another port than 4123, for example when another preview serve
 - `tests/client-gallery-loading.spec.ts` checks how the client gallery loads its photos: only those near the screen at first and more on scrolling, no placeholder image, each photo's proportions before its image loads, every photo in a browser without built-in lazy loading, and which image sizes are requested: grid tiles load the grid-sized (`thumb`) image, falling back to the full image when a photo has none, and the viewer loads the full image. It uses the same fake gallery API.
 - `tests/home-page.spec.ts` checks the home page: carousel galleries, covers and order, menu and footer in the served HTML, title and description, and carousel and menu behaviour.
 - `tests/impressum.spec.ts` checks the legal notice page: German `lang`, its own title and description, the shared header and footer, and its content.
-- `tests/portfolio-menu.spec.ts` checks that the client pages' runtime-loaded portfolio menu lists the galleries from `_data/portfolio.json`, in order.
+- `tests/client-pages.spec.ts` checks the client entry page and client gallery as served: the shared header with the portfolio menu in data-file order and the Clients link, the shared footer, their own titles and their no-index setting.
 - `tests/test_delete_unreferenced_images.py` checks the image clean-up script (Python standard library only): `python3 -m unittest discover -s tests -p 'test_*.py'`.
 - `tests/site-pages.spec.ts` checks that every public page responds and that no internal link or image on it returns a 404.
 
@@ -74,7 +74,7 @@ Gallery pages are built by Jekyll from data:
 
 5. Add the gallery to the parity reference `tests/parity/galleries.json` (its photos as site-root paths) and run the tests.
 
-The client pages still use the old markup and load the menu at runtime from `portfolio-menu.html`. Jekyll generates that file from `galleries` in `_data/portfolio.json`, so it needs no separate editing.
+The client pages (`clients/` and `client-gallery/`) use the base layout too. Their front matter lists their own `stylesheets` and `scripts`, which the base layout adds after the layout's own, and `robots: noindex,nofollow` to keep them out of search engines. No page loads the menu at runtime any more; `portfolio-menu.html` and the menu-loading code in `js/menu.js` are left for a later clean-up.
 
 `extract_gallery.py <slug>` converted the hand-written gallery pages: it writes `_data/photos/<slug>.json` and replaces `<slug>/index.html` with front matter taken from the page's heading and description. A page without a heading gets no `title` or `description`; add a `description` by hand afterwards. Every public gallery has been converted with it.
 
