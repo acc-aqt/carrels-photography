@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { publicPages } from "./site";
+import { layoutPages, publicPages } from "./site";
 
 async function internalResourceUrls(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -29,6 +29,14 @@ for (const path of publicPages) {
       if (resource.status() === 404) broken.push(url);
     }
     expect(broken).toEqual([]);
+  });
+}
+
+for (const path of layoutPages) {
+  test(`${path} declares its charset before anything else in <head>`, async ({ request }) => {
+    const html = await (await request.get(path)).text();
+    const head = html.slice(html.indexOf("<head>") + "<head>".length);
+    expect(head.trimStart()).toMatch(/^<meta charset="UTF-8" \/>/);
   });
 }
 
