@@ -29,6 +29,7 @@ Set `PORT` to use another port than 4123, for example when another preview serve
 
 - `tests/gallery-parity.spec.ts` checks every public gallery against the parity reference `tests/parity/galleries.json`: the ordered photos, each with grid image, full image, width, height and caption. The reference defines each gallery's content; edit it only when you intend to change a gallery.
 - `tests/gallery-page.spec.ts` checks the converted gallery pages: menu and Clients link in the served HTML, footer year, lightbox, lazy loading, header hiding on scroll and the mobile menu button.
+- `tests/impressum.spec.ts` checks the legal notice page: German `lang`, its own title and description, the shared header and footer, and its content.
 - `tests/site-pages.spec.ts` checks that every public page responds and that no internal link or image on it returns a 404.
 
 ## Galleries
