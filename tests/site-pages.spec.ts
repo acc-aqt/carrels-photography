@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { layoutPages, publicPages } from "./site";
+import { layoutPages, openPage, publicPages } from "./site";
 
 async function internalResourceUrls(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -19,7 +19,7 @@ async function internalResourceUrls(page: Page): Promise<string[]> {
 
 for (const path of publicPages) {
   test(`${path} responds and has no broken internal links or images`, async ({ page }) => {
-    const response = await page.goto(path, { waitUntil: "networkidle" });
+    const response = await openPage(page, path, { waitUntil: "networkidle" });
     expect(response?.status()).toBe(200);
 
     const urls = [...new Set(await internalResourceUrls(page))];
@@ -64,7 +64,7 @@ for (const path of layoutPages) {
   test(`${path} fetches no menu file at runtime and carries no site-root attribute`, async ({ page }) => {
     const requested: string[] = [];
     page.on("request", (request) => requested.push(new URL(request.url()).pathname));
-    await page.goto(path, { waitUntil: "networkidle" });
+    await openPage(page, path, { waitUntil: "networkidle" });
 
     expect(requested.filter((pathname) => pathname.includes("menu") && pathname.endsWith(".html"))).toEqual([]);
     await expect(page.locator("[data-site-root]")).toHaveCount(0);
