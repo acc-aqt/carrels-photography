@@ -148,8 +148,7 @@
   }
 
   if (!isValidGallerySlug(slug)) {
-    passwordPanel.hidden = false;
-    count.textContent = "Enter your gallery link and password.";
+    location.replace("../clients/");
     return;
   }
   document.querySelectorAll("[data-gallery-login] [name=slug]").forEach((input) => { input.value = slug; });
