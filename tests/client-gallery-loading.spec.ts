@@ -94,4 +94,17 @@ test.describe("image sizes", () => {
     expect(api.requestedImages("full")).toEqual(["photo-02.jpg"]);
     expect(api.imageRequests.find((request) => request.size === "full")?.token).toBe(api.token);
   });
+
+  test("a photo without a grid-sized image falls back to its full image in the grid", async ({ page }) => {
+    const api = await fakeGalleryApi(page, {
+      images: [{ name: "with-thumb.jpg" }, { name: "no-thumb.jpg", thumb: undefined }],
+    });
+
+    await signIn(page, api);
+    await expect(page.getByRole("button", { name: "View no-thumb.jpg" }).getByRole("img")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    expect(api.requestedImages("thumb")).toEqual(["with-thumb.jpg"]);
+    expect(api.requestedImages("full")).toEqual(["no-thumb.jpg"]);
+  });
 });

@@ -98,7 +98,7 @@
     photos = data.images.map((photo) => ({
       ...photo,
       url: addToken(photo.url, token),
-      gridUrl: addToken(photo.thumb, token),
+      gridUrl: addToken(photo.thumb || photo.url, token),
       downloadUrl: addToken(`${api}/download/${encodeURIComponent(slug)}/${encodeURIComponent(photo.name)}`, token)
     }));
     count.textContent = `${photos.length} photographs`;
