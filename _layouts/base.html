@@ -9,8 +9,8 @@
     {%- if page.description %}
     <meta name="description" content="{{ page.description | escape }}" />
     {%- endif %}
-    {%- if page.robots %}
-    <meta name="robots" content="{{ page.robots }}" />
+    {%- if layout.robots %}
+    <meta name="robots" content="{{ layout.robots | escape }}" />
     {%- endif %}
     <link rel="icon" type="image/png" sizes="32x32" href="{{ '/logos/favicon-32x32.png' | relative_url }}" />
     <link rel="icon" type="image/png" sizes="16x16" href="{{ '/logos/favicon-16x16.png' | relative_url }}" />
@@ -29,9 +29,6 @@
     {%- for stylesheet in layout.stylesheets %}
     <link rel="stylesheet" href="{{ stylesheet | relative_url }}" />
     {%- endfor %}
-    {%- for stylesheet in page.stylesheets %}
-    <link rel="stylesheet" href="{{ stylesheet | relative_url }}" />
-    {%- endfor %}
   </head>
   <body>
     {% include header.html %}
@@ -44,11 +41,11 @@
         <a href="{{ '/impressum.html' | relative_url }}" target="_blank">Impressum</a>
       </p>
     </footer>
-    {%- for script in layout.scripts %}
+    {%- for script in layout.vendor_scripts %}
     <script src="{% if script contains '://' %}{{ script }}{% else %}{{ script | relative_url }}{% endif %}"></script>
     {%- endfor %}
-    {%- for script in page.scripts %}
-    <script src="{{ script | relative_url }}"></script>
+    {%- for script in layout.scripts %}
+    <script src="{% if script contains '://' %}{{ script }}{% else %}{{ script | relative_url }}{% endif %}"></script>
     {%- endfor %}
   </body>
 </html>
