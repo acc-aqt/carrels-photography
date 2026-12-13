@@ -99,6 +99,54 @@ test.describe("the photo viewer", () => {
   });
 });
 
+test.describe("downloading a single photo from the viewer", () => {
+  const downloadAddress = (name: string) =>
+    `http://localhost:10000/download/test-gallery/${name}?token=token-for-test-gallery`;
+
+  test.beforeEach(async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 3 });
+    await signIn(page, api);
+    await page.getByRole("button", { name: "View photo-01.jpg" }).click();
+  });
+
+  test("the viewer links to the download address of the photo being viewed", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+
+    await expect(viewer.getByRole("link", { name: "Download this photo" })).toHaveAttribute(
+      "href",
+      downloadAddress("photo-01.jpg"),
+    );
+  });
+
+  test("the download address follows the viewer to the next and previous photo", async ({ page }) => {
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+    const download = viewer.getByRole("link", { name: "Download this photo" });
+
+    await viewer.getByRole("button", { name: "Next photo" }).click();
+    await expect(download).toHaveAttribute("href", downloadAddress("photo-02.jpg"));
+
+    await page.keyboard.press("ArrowRight");
+    await expect(download).toHaveAttribute("href", downloadAddress("photo-03.jpg"));
+
+    await viewer.getByRole("button", { name: "Previous photo" }).click();
+    await viewer.getByRole("button", { name: "Previous photo" }).click();
+    await expect(download).toHaveAttribute("href", downloadAddress("photo-01.jpg"));
+
+    await page.keyboard.press("ArrowLeft");
+    await expect(download).toHaveAttribute("href", downloadAddress("photo-03.jpg"));
+  });
+
+  test("the download link can be reached with the keyboard", async ({ page }) => {
+    const download = page.getByRole("dialog", { name: "Photo viewer" }).getByRole("link", { name: "Download this photo" });
+
+    for (let presses = 0; presses < 5 && !(await download.evaluate((link) => link === document.activeElement)); presses++) {
+      await page.keyboard.press("Tab");
+    }
+
+    await expect(download).toBeFocused();
+  });
+});
+
 test.describe("the gallery link", () => {
   test("a client who enters a valid gallery name and password on the entry page is taken to the gallery", async ({ page }) => {
     const api = await fakeGalleryApi(page, { slug: "wedding-2026", title: "Anna & Ben's wedding" });
