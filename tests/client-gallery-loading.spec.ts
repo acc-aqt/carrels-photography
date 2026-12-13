@@ -83,4 +83,15 @@ test.describe("image sizes", () => {
     expect(api.requestedImages("full")).toEqual([]);
     expect(api.imageRequests.map((request) => request.token)).toEqual([api.token, api.token, api.token]);
   });
+
+  test("opening a photo in the viewer requests its full-quality image, with the session token", async ({ page }) => {
+    const api = await fakeGalleryApi(page, { images: 3 });
+
+    await signIn(page, api);
+    await page.getByRole("button", { name: "View photo-02.jpg" }).click();
+    await expect(page.getByRole("dialog", { name: "Photo viewer" }).getByRole("img", { name: "photo-02.jpg" })).toBeVisible();
+
+    expect(api.requestedImages("full")).toEqual(["photo-02.jpg"]);
+    expect(api.imageRequests.find((request) => request.size === "full")?.token).toBe(api.token);
+  });
 });
