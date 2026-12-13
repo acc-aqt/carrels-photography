@@ -14,13 +14,13 @@
   </head>
   <body data-site-root="../">
     <header>
-      <a class="logo" href="../index.html"><img src="../logos/logo.png" alt="Logo" /></a>
-      <a class="menu-nav-icon" data-menu="#main-menu" aria-label="Open menu"><i class="ion-navicon"></i></a>
+      <a class="logo" href="../index.html"><img src="../logos/logo.png" alt="carrels.photography home" /></a>
+      <button type="button" class="menu-nav-icon" aria-label="Menu" aria-controls="main-menu" aria-expanded="false"><i class="ion-navicon" aria-hidden="true"></i></button>
       <ul class="main-menu" id="main-menu">
         <li><a href="../index.html">Home</a></li>
         <li class="portfolio-nav"><button type="button" class="portfolio-toggle" aria-expanded="false">Portfolio <i class="ion-arrow-down-b"></i></button><ul id="portfolio-menu-placeholder" class="portfolio-menu"></ul></li>
         <li><a href="mailto:carrelsphotography@icloud.com">Contact</a></li>
-        <li><a href="https://www.instagram.com/carrels.photography/" aria-label="Instagram"><i class="ion-social-instagram-outline"></i></a></li>
+        <li><a href="https://www.instagram.com/carrels.photography/" aria-label="carrels.photography on Instagram"><i class="ion-social-instagram-outline" aria-hidden="true"></i></a></li>
       </ul>
     </header>
     <section class="client-gallery-heading">
@@ -43,6 +43,10 @@
           <button type="submit">Open gallery <span aria-hidden="true">→</span></button>
         </form>
       </section>
+      <section class="client-load-error" id="gallery-load-error" hidden>
+        <p class="client-error" role="alert"></p>
+        <button type="button">Try again</button>
+      </section>
       <section class="main-section" id="gallery-content" hidden>
         <div class="p-grid-isotope" id="client-gallery-grid"></div>
       </section>
@@ -52,11 +56,10 @@
       <button type="button" class="viewer-previous" aria-label="Previous photo">‹</button>
       <img alt="" />
       <button type="button" class="viewer-next" aria-label="Next photo">›</button>
-      <div class="client-viewer-caption"><span class="viewer-count"></span></div>
+      <div class="client-viewer-caption"><span class="viewer-count"></span><a class="viewer-download" href="#">Download this photo</a></div>
     </dialog>
     <script src="../js/jquery-3.2.1.min.js"></script>
     <script src="../js/isotope.pkgd.min.js"></script>
-    <script src="https://unpkg.com/imagesloaded@5/imagesloaded.pkgd.min.js"></script>
     <script src="../js/menu.js"></script>
     <script src="../js/client-gallery-config.js"></script>
     <script src="../js/client-galleries.js"></script>

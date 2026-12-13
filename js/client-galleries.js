@@ -3,6 +3,7 @@
   const params = new URLSearchParams(location.search);
   const slugFromUrl = params.get("slug") || "";
   const tokenKey = (slug) => `client-gallery:${slug}`;
+  const isValidGallerySlug = (slug) => /^[a-z0-9][a-z0-9-]{0,62}$/.test(slug);
 
   async function login(slug, password) {
     const response = await fetch(`${api}/login/${encodeURIComponent(slug)}`, {
@@ -25,7 +26,7 @@
       const button = form.querySelector("button[type=submit]");
       const message = form.querySelector("[role=alert]");
       const slug = (slugInput?.value || slugFromUrl).trim().toLowerCase();
-      if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+      if (!isValidGallerySlug(slug)) {
         message.textContent = "Enter a valid gallery link or job name.";
         message.hidden = false;
         return;
@@ -53,6 +54,8 @@
   const lowResDownload = document.querySelector("#download-all-lowres");
   const highResDownload = document.querySelector("#download-all-highres");
   const viewer = document.querySelector("#client-photo-viewer");
+  const loadError = document.querySelector("#gallery-load-error");
+  const defaultTitle = title.textContent;
   let photos = [];
   let current = 0;
 
@@ -61,20 +64,14 @@
     target.searchParams.set("token", token);
     return target.href;
   }
-  const lazyImageObserver = "IntersectionObserver" in window
-    ? new IntersectionObserver((entries, observer) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          const image = entry.target;
-          image.addEventListener("load", () => {
-            if (window.jQuery?.fn?.isotope) window.jQuery(grid).isotope("layout");
-          }, { once: true });
-          image.src = image.dataset.src;
-          image.removeAttribute("data-src");
-          observer.unobserve(image);
-        });
-      }, { rootMargin: "800px 0px" })
-    : null;
+
+  function downloadUrl(token, kind, photoName) {
+    const segments = photoName ? [kind, slug, photoName] : [kind, slug];
+    return addToken(`${api}/${segments.map(encodeURIComponent).join("/")}`, token);
+  }
+
+  const hasIsotope = () => Boolean(window.jQuery?.fn?.isotope);
+  const layOutGrid = () => { if (hasIsotope() && !content.hidden) window.jQuery(grid).isotope("layout"); };
 
   function openPhoto(index) {
     current = (index + photos.length) % photos.length;
@@ -83,6 +80,7 @@
     image.src = photo.url;
     image.alt = photo.name;
     viewer.querySelector(".viewer-count").textContent = `${current + 1} / ${photos.length}`;
+    viewer.querySelector(".viewer-download").href = photo.downloadUrl;
     viewer.showModal();
   }
   viewer.querySelector(".viewer-close").addEventListener("click", () => viewer.close());
@@ -95,25 +93,42 @@
     if (event.key === "ArrowRight") openPhoto(current + 1);
   });
 
-  async function loadGallery(token) {
+  class SessionExpiredError extends Error {}
+
+  async function fetchGallery(token) {
     const response = await fetch(`${api}/api/gallery/${encodeURIComponent(slug)}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new Error(response.status === 401 ? "Your gallery session expired. Enter the password again." : "Could not load this gallery.");
+    if (response.status === 401) throw new SessionExpiredError();
+    return response;
+  }
+
+  async function loadGallery(token) {
+    const response = await fetchGallery(token);
+    if (!response.ok) throw new Error(`Gallery request failed with status ${response.status}`);
     const data = await response.json();
     title.textContent = data.title;
-    photos = data.images.map((photo) => ({ ...photo, url: addToken(photo.url, token) }));
+    photos = data.images.map((photo) => ({
+      ...photo,
+      url: addToken(photo.url, token),
+      gridUrl: addToken(photo.thumb || photo.url, token),
+      downloadUrl: downloadUrl(token, "download", photo.name)
+    }));
     count.textContent = `${photos.length} photographs`;
-    lowResDownload.href = addToken(`${api}/download-all/${encodeURIComponent(slug)}`, token);
+    lowResDownload.href = downloadUrl(token, "download-all");
     lowResDownload.hidden = photos.length === 0;
-    highResDownload.hidden = !data.hasHighResArchive;
-    if (data.hasHighResArchive) highResDownload.href = addToken(`${api}/download-highres/${encodeURIComponent(slug)}`, token);
-    grid.replaceChildren();
-    const sizer = document.createElement("div");
-    sizer.className = "grid-sizer";
-    grid.append(sizer);
+    const offerHighRes = photos.length > 0 && Boolean(data.hasHighResArchive);
+    highResDownload.hidden = !offerHighRes;
+    if (offerHighRes) highResDownload.href = downloadUrl(token, "download-highres");
+    document.body.classList.add("client-gallery-loaded");
     if (!photos.length) {
-      grid.innerHTML = '<p class="client-gallery-empty">This gallery has no photographs yet.</p>';
+      const empty = document.createElement("p");
+      empty.className = "client-gallery-empty";
+      empty.textContent = "This gallery has no photographs yet.";
+      grid.replaceChildren(empty);
       return;
     }
+    const sizer = document.createElement("div");
+    sizer.className = "grid-sizer";
+    grid.replaceChildren(sizer);
     photos.forEach((photo, index) => {
       const item = document.createElement("div");
       item.className = "p-item client-photo-item";
@@ -122,30 +137,26 @@
       button.className = "client-photo-button";
       button.setAttribute("aria-label", `View ${photo.name}`);
       const image = document.createElement("img");
-      image.src = "../logos/white_square.png";
-      image.dataset.src = photo.url;
-      image.className = "lazy";
+      image.loading = "lazy";
+      image.src = photo.gridUrl;
       image.alt = photo.name;
       image.decoding = "async";
+      image.addEventListener("load", layOutGrid);
+      image.addEventListener("error", () => checkSession(token));
       if (photo.width && photo.height) image.width = photo.width;
       if (photo.width && photo.height) image.height = photo.height;
       button.append(image);
       button.addEventListener("click", () => openPhoto(index));
       item.append(button);
       grid.append(item);
-      if (lazyImageObserver) lazyImageObserver.observe(image);
-      else image.src = image.dataset.src;
     });
-    if (window.jQuery?.fn?.isotope) {
+    if (hasIsotope()) {
       window.jQuery(grid).isotope({ itemSelector: ".p-item", percentPosition: true, masonry: { columnWidth: ".grid-sizer" } });
-      if (window.jQuery.fn.imagesLoaded) window.jQuery(grid).imagesLoaded().progress(() => window.jQuery(grid).isotope("layout"));
     }
-    document.body.classList.add("client-gallery-loaded");
   }
 
-  if (!slug || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
-    passwordPanel.hidden = false;
-    count.textContent = "Enter your gallery link and password.";
+  if (!isValidGallerySlug(slug)) {
+    location.replace("../clients/");
     return;
   }
   document.querySelectorAll("[data-gallery-login] [name=slug]").forEach((input) => { input.value = slug; });
@@ -155,17 +166,59 @@
     content.hidden = true;
     count.textContent = "Enter the password to open your gallery.";
   } else {
-    // Keep the grid visible while adding observed images. IntersectionObserver
-    // treats targets in a display:none subtree as intersecting, which would
-    // start every full-size image request at once.
+    loadError.querySelector("button").addEventListener("click", () => openGallery(session));
+    openGallery(session);
+  }
+
+  function openGallery(token) {
+    loadError.hidden = true;
+    count.hidden = false;
+    // Isotope measures the grid when it lays it out, so the grid must be
+    // visible first. Laid out while hidden, every photo would collapse to
+    // the top and sit near the screen, so all of them would load at once.
     content.hidden = false;
-    loadGallery(session).then(() => { passwordPanel.hidden = true; }).catch((error) => {
-      sessionStorage.removeItem(tokenKey(slug));
-      passwordPanel.hidden = false;
+    loadGallery(token).then(() => { passwordPanel.hidden = true; }).catch((error) => {
       content.hidden = true;
-      const message = passwordPanel.querySelector("[role=alert]");
-      message.textContent = error.message;
-      message.hidden = false;
+      if (error instanceof SessionExpiredError) showSessionExpired();
+      else showLoadError();
     });
+  }
+
+  // A grid image that fails to load may mean the session expired while the
+  // client was scrolling. Only a 401 from the gallery signs them out; one
+  // check at a time covers many images failing together.
+  let sessionCheck = null;
+  let sessionExpired = false;
+  function checkSession(token) {
+    if (sessionCheck || sessionExpired) return;
+    sessionCheck = fetchGallery(token).catch((error) => {
+      if (!(error instanceof SessionExpiredError)) return;
+      sessionExpired = true;
+      content.hidden = true;
+      showSessionExpired();
+    }).finally(() => { sessionCheck = null; });
+  }
+
+  function showSessionExpired() {
+    sessionStorage.removeItem(tokenKey(slug));
+    if (viewer.open) viewer.close();
+    viewer.querySelector(".viewer-download").href = "#";
+    document.body.classList.remove("client-gallery-loaded");
+    title.textContent = defaultTitle;
+    count.textContent = "Enter the password to open your gallery.";
+    [lowResDownload, highResDownload].forEach((link) => {
+      link.hidden = true;
+      link.href = "#";
+    });
+    passwordPanel.hidden = false;
+    const message = passwordPanel.querySelector("[role=alert]");
+    message.textContent = "Your gallery session expired. Enter the password again.";
+    message.hidden = false;
+  }
+
+  function showLoadError() {
+    count.hidden = true;
+    loadError.querySelector("[role=alert]").textContent = "We couldn't load your gallery. Please try again.";
+    loadError.hidden = false;
   }
 })();
