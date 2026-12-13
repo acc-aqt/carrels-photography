@@ -116,3 +116,23 @@ test("a photo that fails to load does not sign the client out while the session 
   await expect(page.getByLabel("Gallery password")).toBeHidden();
   await expect(page.getByRole("alert")).toBeHidden();
 });
+
+test("a session that expires mid-visit leaves only the password form, like opening an expired link", async ({ page }) => {
+  const api = await fakeGalleryApi(page, { images: 200, hasHighResArchive: true });
+  await signInAndWaitForGallery(page, api);
+  await expect(page.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
+  await page.getByRole("button", { name: "View photo-01.jpg" }).click();
+  await expect(page.getByRole("dialog", { name: "Photo viewer" })).toBeVisible();
+
+  api.imageStatus = 401;
+  api.failNextGalleryRequests(401);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+
+  await expect(page.getByRole("alert")).toHaveText("Your gallery session expired. Enter the password again.");
+  await expect(page.getByLabel("Gallery password")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Photo viewer" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: api.title })).toBeHidden();
+  await expect(page.getByText("200 photographs")).toBeHidden();
+  await expect(page.getByRole("link", { name: /Download all/ })).toHaveCount(0);
+  await expect(page.locator("a[href*='token=']")).toHaveCount(0);
+});

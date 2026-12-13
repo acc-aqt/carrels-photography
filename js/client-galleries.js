@@ -55,6 +55,7 @@
   const highResDownload = document.querySelector("#download-all-highres");
   const viewer = document.querySelector("#client-photo-viewer");
   const loadError = document.querySelector("#gallery-load-error");
+  const defaultTitle = title.textContent;
   let photos = [];
   let current = 0;
 
@@ -193,6 +194,15 @@
 
   function showSessionExpired() {
     sessionStorage.removeItem(tokenKey(slug));
+    if (viewer.open) viewer.close();
+    viewer.querySelector(".viewer-download").href = "#";
+    document.body.classList.remove("client-gallery-loaded");
+    title.textContent = defaultTitle;
+    count.textContent = "Enter the password to open your gallery.";
+    [lowResDownload, highResDownload].forEach((link) => {
+      link.hidden = true;
+      link.href = "#";
+    });
     passwordPanel.hidden = false;
     const message = passwordPanel.querySelector("[role=alert]");
     message.textContent = "Your gallery session expired. Enter the password again.";
