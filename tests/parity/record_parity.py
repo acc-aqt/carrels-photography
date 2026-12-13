@@ -6,7 +6,6 @@ The committed output (tests/parity/galleries.json) then defines each gallery's c
 """
 
 import json
-import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin
@@ -53,8 +52,8 @@ class GalleryPhotoParser(HTMLParser):
 
 
 def public_gallery_slugs():
-    menu = (REPO_ROOT / "portfolio-menu.html").read_text(encoding="utf-8")
-    return re.findall(r'href="\.\./([^"/]+)"', menu)
+    portfolio = json.loads((REPO_ROOT / "_data" / "portfolio.json").read_text(encoding="utf-8"))
+    return [gallery["slug"] for gallery in portfolio["galleries"] if gallery["menu"]]
 
 
 def record():

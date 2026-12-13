@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { galleryPages, layoutPages } from "./site";
+import { galleryPages, layoutPages, openPage } from "./site";
 
 async function focusedControl(page: Page) {
   return page.evaluate(() => {
@@ -16,7 +16,7 @@ async function focusedControl(page: Page) {
 for (const path of layoutPages) {
   test.describe(`${path} accessibility`, () => {
     test("the logo and Instagram links have meaningful names", async ({ page }) => {
-      await page.goto(path);
+      await openPage(page, path);
       const header = page.locator("header");
 
       await expect(header.locator('a[href="/"]:has(img)')).toHaveAccessibleName("carrels.photography home");
@@ -24,7 +24,7 @@ for (const path of layoutPages) {
     });
 
     test("focusing a link or button shows a visible focus indicator", async ({ page }) => {
-      await page.goto(path, { waitUntil: "load" });
+      await openPage(page, path, { waitUntil: "load" });
       const controls = [];
       for (let i = 0; i < 8; i++) {
         await page.keyboard.press("Tab");
@@ -44,12 +44,12 @@ for (const path of layoutPages) {
     test.use({ viewport: { width: 390, height: 844 } });
 
     test("the menu button has a name", async ({ page }) => {
-      await page.goto(path);
+      await openPage(page, path);
       await expect(page.locator("header").getByRole("button", { name: "Menu", exact: true })).toBeVisible();
     });
 
     test("the menu button opens and closes the menu with the mouse", async ({ page }) => {
-      await page.goto(path, { waitUntil: "load" });
+      await openPage(page, path, { waitUntil: "load" });
       const menuButton = page.locator("header").getByRole("button", { name: "Menu", exact: true });
       const homeLink = page.locator("header").getByRole("link", { name: "Home", exact: true });
       await expect(menuButton).toHaveAttribute("aria-expanded", "false");
@@ -65,7 +65,7 @@ for (const path of layoutPages) {
     });
 
     test("the menu button opens and closes the menu with the keyboard", async ({ page }) => {
-      await page.goto(path, { waitUntil: "load" });
+      await openPage(page, path, { waitUntil: "load" });
       const menuButton = page.locator("header").getByRole("button", { name: "Menu", exact: true });
       const homeLink = page.locator("header").getByRole("link", { name: "Home", exact: true });
 
@@ -84,25 +84,29 @@ for (const path of layoutPages) {
   });
 }
 
-test("every page has a unique title and every gallery its own description", async ({ page }) => {
-  const titles: Record<string, string> = {};
-  const descriptions: Record<string, string> = {};
-  for (const path of layoutPages) {
-    await page.goto(path, { waitUntil: "domcontentloaded" });
-    titles[path] = await page.title();
-    if (galleryPages.includes(path)) {
-      descriptions[path] = await page
-        .locator('meta[name="description"]')
-        .evaluateAll((metas) => metas[0]?.getAttribute("content")?.trim() ?? "");
+test.describe("as served (JavaScript disabled)", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("every page has a unique title and every gallery its own description", async ({ page }) => {
+    const titles: Record<string, string> = {};
+    const descriptions: Record<string, string> = {};
+    for (const path of layoutPages) {
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      titles[path] = await page.title();
+      if (galleryPages.includes(path)) {
+        descriptions[path] = await page
+          .locator('meta[name="description"]')
+          .evaluateAll((metas) => metas[0]?.getAttribute("content")?.trim() ?? "");
+      }
     }
-  }
 
-  const duplicated = (values: Record<string, string>) =>
-    Object.entries(values).filter(([, value]) => Object.values(values).filter((other) => other === value).length > 1);
+    const duplicated = (values: Record<string, string>) =>
+      Object.entries(values).filter(([, value]) => Object.values(values).filter((other) => other === value).length > 1);
 
-  expect(duplicated(titles)).toEqual([]);
-  expect(Object.entries(descriptions).filter(([, description]) => description === "")).toEqual([]);
-  expect(duplicated(descriptions)).toEqual([]);
+    expect(duplicated(titles)).toEqual([]);
+    expect(Object.entries(descriptions).filter(([, description]) => description === "")).toEqual([]);
+    expect(duplicated(descriptions)).toEqual([]);
+  });
 });
 
 test("a gallery without a heading takes its title from its portfolio name", async ({ page }) => {

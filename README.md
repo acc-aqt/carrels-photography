@@ -28,16 +28,17 @@ npm test
 Set `PORT` to use another port than 4123, for example when another preview server is running (`PORT=4124 npm test`).
 
 - `tests/gallery-parity.spec.ts` checks every public gallery against the parity reference `tests/parity/galleries.json`: the ordered photos, each with grid image, full image, width, height and caption. The reference defines each gallery's content; edit it only when you intend to change a gallery.
-- `tests/gallery-page.spec.ts` checks the converted gallery pages: menu and Clients link in the served HTML, footer year, lightbox, lazy loading, header hiding on scroll and the mobile menu button.
+- `tests/gallery-page.spec.ts` checks the converted gallery pages: the shared header and footer in the served HTML and the header once scripts have run, the gallery heading, lightbox, lazy loading and header hiding on scroll.
 - `tests/client-gallery.spec.ts` checks the client entry page and client gallery: signing in, the wrong-password error, reopening the gallery on reload, the photo viewer and which gallery links are accepted. The gallery service is never contacted: `tests/fake-gallery-api.ts` intercepts every request to the local API address (`http://localhost:10000`) and answers with a fake gallery. Pass `fakeGalleryApi(page, { ... })` the gallery's slug, password, title, images (a count, or each photo's `name`, `width`, `height`, `url` and `thumb`) and `hasHighResArchive`. Make requests fail with `failNextGalleryRequests(500, "network", "invalid-json", 401)`, `imageStatus` (every image) or `brokenImages` (named images, e.g. `{ "photo-02.jpg": 404 }`), check which photos the page loaded with `requestedImages("thumb" | "full")`, and set `holdImages = true` to leave image requests unanswered so no photo finishes loading.
 - `tests/client-gallery-session.spec.ts` checks that the client stays signed in through temporary gallery service problems: a server error, network failure or invalid response shows a "couldn't load" message with a retry button and keeps the session, and only a 401 (session expired) clears it and asks for the password again. When grid photos fail to load, the page checks the session once, and signs the client out only if that check returns 401.
 - `tests/client-gallery-accessibility.spec.ts` checks the client gallery with a keyboard and screen reader: tab order through the download buttons and photos, the phone menu button, the photo viewer's controls, meaningful names, and that every control shows a visible focus outline. It uses the same fake API.
 - `tests/client-gallery-loading.spec.ts` checks how the client gallery loads its photos: only those near the screen at first and more on scrolling, no placeholder image, each photo's proportions before its image loads, every photo in a browser without built-in lazy loading, and which image sizes are requested: grid tiles load the grid-sized (`thumb`) image, falling back to the full image when a photo has none, and the viewer loads the full image. It uses the same fake gallery API.
-- `tests/home-page.spec.ts` checks the home page: carousel galleries, covers and order, menu and footer in the served HTML, title and description, and carousel and menu behaviour.
+- `tests/home-page.spec.ts` checks the home page: carousel galleries, covers and order, the shared header and footer in the served HTML, title and description, and carousel and menu behaviour.
 - `tests/impressum.spec.ts` checks the legal notice page: German `lang`, its own title and description, the shared header and footer, and its content.
-- `tests/portfolio-menu.spec.ts` checks that the client pages' runtime-loaded portfolio menu lists the galleries from `_data/portfolio.json`, in order.
+- `tests/client-pages.spec.ts` checks the client entry page and client gallery as served: the shared header and footer, their own titles and their `noindex,nofollow` robots meta.
 - `tests/test_delete_unreferenced_images.py` checks the image clean-up script (Python standard library only): `python3 -m unittest discover -s tests -p 'test_*.py'`.
-- `tests/site-pages.spec.ts` checks that every public page responds and that no internal link or image on it returns a 404.
+- `tests/site-pages.spec.ts` checks that every public page responds and that no internal link or image on it returns a 404, that every layout page declares its charset first in `<head>`, that dev tooling and repo-root scripts are not published, and that the old runtime menu is gone: `/portfolio-menu.html` is not published, and no page requests it or carries a `data-site-root` attribute.
+- `tests/site.ts` lists the public pages and holds the shared checks: `expectSharedHeader` (the portfolio menu in data-file order and one Clients link to `/clients/`), `expectSharedFooter` (current year, Impressum link, no script) and `openPage`, which the browser tests that visit every page use. It opens the client gallery from a gallery link against the fake gallery API, since without one the page sends the visitor to `/clients/`, and fails if a page's scripts send the visitor elsewhere.
 
 ## Galleries
 
@@ -74,7 +75,7 @@ Gallery pages are built by Jekyll from data:
 
 5. Add the gallery to the parity reference `tests/parity/galleries.json` (its photos as site-root paths) and run the tests.
 
-The client pages still use the old markup and load the menu at runtime from `portfolio-menu.html`. Jekyll generates that file from `galleries` in `_data/portfolio.json`, so it needs no separate editing.
+The client pages use their own layouts: `clients/` uses `layout: client`, which adds the client stylesheets and scripts to the base layout and `robots: noindex,nofollow` to keep the page out of search engines. `client-gallery/` uses `layout: client-gallery`, which extends `client` and loads jQuery and Isotope before the client scripts.
 
 `extract_gallery.py <slug>` converted the hand-written gallery pages: it writes `_data/photos/<slug>.json` and replaces `<slug>/index.html` with front matter taken from the page's heading and description. A page without a heading gets no `title` or `description`; add a `description` by hand afterwards. Every public gallery has been converted with it.
 

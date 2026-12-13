@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { layoutPages, publicPages } from "./site";
+import { layoutPages, openPage, publicPages } from "./site";
 
 async function internalResourceUrls(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -19,7 +19,7 @@ async function internalResourceUrls(page: Page): Promise<string[]> {
 
 for (const path of publicPages) {
   test(`${path} responds and has no broken internal links or images`, async ({ page }) => {
-    const response = await page.goto(path, { waitUntil: "networkidle" });
+    const response = await openPage(page, path, { waitUntil: "networkidle" });
     expect(response?.status()).toBe(200);
 
     const urls = [...new Set(await internalResourceUrls(page))];
@@ -58,4 +58,21 @@ test("dev tooling, docs and repo-root scripts are not published", async ({ reque
     if ((await request.head(path)).status() !== 404) published.push(path);
   }
   expect(published).toEqual([]);
+});
+
+test("no page requests the old portfolio menu file or carries a site-root attribute", async ({ page }) => {
+  const menuRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/portfolio-menu.html") menuRequests.push(page.url());
+  });
+
+  for (const path of layoutPages) {
+    await openPage(page, path);
+    await expect(page.locator("[data-site-root]"), path).toHaveCount(0);
+  }
+  expect(menuRequests).toEqual([]);
+});
+
+test("the old portfolio menu file is not published", async ({ request }) => {
+  expect((await request.head("/portfolio-menu.html")).status()).toBe(404);
 });

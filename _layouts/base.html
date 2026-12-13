@@ -9,6 +9,9 @@
     {%- if page.description %}
     <meta name="description" content="{{ page.description | escape }}" />
     {%- endif %}
+    {%- if layout.robots %}
+    <meta name="robots" content="{{ layout.robots | escape }}" />
+    {%- endif %}
     <link rel="icon" type="image/png" sizes="32x32" href="{{ '/logos/favicon-32x32.png' | relative_url }}" />
     <link rel="icon" type="image/png" sizes="16x16" href="{{ '/logos/favicon-16x16.png' | relative_url }}" />
     <link rel="apple-touch-icon" sizes="180x180" href="{{ '/logos/apple-touch-icon.png' | relative_url }}" />
@@ -38,6 +41,9 @@
         <a href="{{ '/impressum.html' | relative_url }}" target="_blank">Impressum</a>
       </p>
     </footer>
+    {%- for script in layout.vendor_scripts %}
+    <script src="{% if script contains '://' %}{{ script }}{% else %}{{ script | relative_url }}{% endif %}"></script>
+    {%- endfor %}
     {%- for script in layout.scripts %}
     <script src="{% if script contains '://' %}{{ script }}{% else %}{{ script | relative_url }}{% endif %}"></script>
     {%- endfor %}

@@ -1,8 +1,0 @@
----
-layout: null
----
-{%- for gallery in site.data.portfolio.galleries %}
-{%- if gallery.menu %}
-<li><a href="../{{ gallery.slug }}">{{ gallery.name | escape }}</a></li>
-{%- endif %}
-{%- endfor %}

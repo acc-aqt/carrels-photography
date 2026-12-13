@@ -3,20 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const menuIcon = document.querySelector(".menu-nav-icon");
   const portfolioNav = document.querySelector(".portfolio-nav");
   const portfolioToggle = document.querySelector(".portfolio-toggle");
-  const placeholder = document.querySelector("#portfolio-menu-placeholder");
   const isGalleryPage = document.querySelector(".p-grid-isotope");
-  const siteRoot = document.body.dataset.siteRoot ?? (isGalleryPage ? "../" : "");
-
-  const contactLink = mainMenu?.querySelector('a[href^="mailto:"]')?.closest("li");
-  if (contactLink && !mainMenu.querySelector('[data-client-menu-link]')) {
-    const clientItem = document.createElement("li");
-    clientItem.dataset.clientMenuLink = "true";
-    const clientLink = document.createElement("a");
-    clientLink.href = `${siteRoot}clients/`;
-    clientLink.textContent = "Clients";
-    clientItem.append(clientLink);
-    contactLink.before(clientItem);
-  }
 
   menuIcon?.addEventListener("click", (e) => {
     e.preventDefault();
@@ -41,26 +28,6 @@ document.addEventListener("DOMContentLoaded", () => {
       portfolioToggle?.classList.remove("menu-open");
     }
   });
-
-  if (placeholder) {
-    const pathPrefix = siteRoot;
-
-    fetch(`${pathPrefix}portfolio-menu.html`, { cache: "no-cache" })
-      .then((res) => res.text())
-      .then((html) => {
-        const template = document.createElement("template");
-        template.innerHTML = html;
-
-        if (!isGalleryPage && !document.body.dataset.siteRoot) {
-          template.content.querySelectorAll('a[href^="../"]').forEach((link) => {
-            link.setAttribute("href", link.getAttribute("href").replace(/^\.\.\//, ""));
-          });
-        }
-
-        placeholder.replaceChildren(template.content);
-      });
-  }
-
 
   /* Gallery pages only: auto-hide header on scroll down, reveal on scroll up */
 if (isGalleryPage) {
