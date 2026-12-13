@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fakeGalleryApi, signIn, type Failure, type FakeGalleryApi } from "./fake-gallery-api";
 
-async function openGallery(page: Page, api: FakeGalleryApi) {
+async function signInAndWaitForGallery(page: Page, api: FakeGalleryApi) {
   await signIn(page, api);
   await expect(page.getByRole("heading", { name: api.title })).toBeVisible();
 }
@@ -21,7 +21,7 @@ const temporaryFailures: [string, Failure][] = [
 for (const [description, failure] of temporaryFailures) {
   test(`${description} keeps the client signed in and offers a retry`, async ({ page }) => {
     const api = await fakeGalleryApi(page);
-    await openGallery(page, api);
+    await signInAndWaitForGallery(page, api);
 
     api.failNextGalleryRequests(failure);
     await page.reload();
@@ -32,7 +32,7 @@ for (const [description, failure] of temporaryFailures) {
 
 test("pressing retry after the service recovers shows the gallery without the password", async ({ page }) => {
   const api = await fakeGalleryApi(page, { images: 3 });
-  await openGallery(page, api);
+  await signInAndWaitForGallery(page, api);
   api.failNextGalleryRequests(500);
   await page.reload();
   await expectRetryableError(page);
@@ -47,7 +47,7 @@ test("pressing retry after the service recovers shows the gallery without the pa
 
 test("reloading after a temporary failure reopens the gallery without the password", async ({ page }) => {
   const api = await fakeGalleryApi(page);
-  await openGallery(page, api);
+  await signInAndWaitForGallery(page, api);
   api.failNextGalleryRequests("network");
   await page.reload();
   await expectRetryableError(page);
@@ -61,7 +61,7 @@ test("reloading after a temporary failure reopens the gallery without the passwo
 
 test("an expired session asks for the password again with an explanation", async ({ page }) => {
   const api = await fakeGalleryApi(page);
-  await openGallery(page, api);
+  await signInAndWaitForGallery(page, api);
 
   api.failNextGalleryRequests(401);
   await page.reload();
@@ -77,7 +77,7 @@ test("an expired session asks for the password again with an explanation", async
 
 test("a session that expires while scrolling asks for the password again instead of showing broken photos", async ({ page }) => {
   const api = await fakeGalleryApi(page, { images: 200 });
-  await openGallery(page, api);
+  await signInAndWaitForGallery(page, api);
   await expect(page.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
 
   api.imageStatus = 401;
@@ -91,7 +91,7 @@ test("a session that expires while scrolling asks for the password again instead
 
 test("many photos failing at once check the session only once", async ({ page }) => {
   const api = await fakeGalleryApi(page, { images: 200 });
-  await openGallery(page, api);
+  await signInAndWaitForGallery(page, api);
   await expect(page.getByRole("img", { name: "photo-01.jpg" })).toBeVisible();
 
   api.imageStatus = 401;
@@ -108,7 +108,7 @@ test("a photo that fails to load does not sign the client out while the session 
   const api = await fakeGalleryApi(page, { images: 3 });
   api.brokenImages = { "photo-02.jpg": 404 };
 
-  await openGallery(page, api);
+  await signInAndWaitForGallery(page, api);
 
   await expect.poll(() => api.galleryRequestCount).toBe(2);
   await page.waitForLoadState("networkidle");
