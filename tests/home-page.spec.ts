@@ -30,6 +30,27 @@ test.describe("home page as served (JavaScript disabled)", () => {
     expect(slides).toEqual(carouselAsBeforeJekyll);
   });
 
+  test("the carousel headings are the same as before, including the Norway line break", async ({ page }) => {
+    await page.goto("/");
+
+    const headings = await page.locator(".images-carousel h2").evaluateAll((headings) =>
+      headings.map((heading) =>
+        [...heading.childNodes].map((node) => (node.nodeName === "BR" ? "\n" : node.textContent)).join(""),
+      ),
+    );
+
+    expect(headings).toEqual([
+      "Analog",
+      "Peru '25",
+      "Eastern Adriatic '25",
+      "Lisbon '25",
+      "Nepal '24",
+      "New York '24",
+      "Skitouring Norway\n'23 & '24",
+      "Jordan '22",
+    ]);
+  });
+
   test("has the shared header with the portfolio menu and the footer", async ({ page }) => {
     await page.goto("/");
 

@@ -65,7 +65,8 @@
       "slug": "norway-skitouring",
       "name": "Skitouring Norway '23 & '24",
       "menu": true,
-      "cover": "DSC1932-Bearbeitet-2-3_med.jpg"
+      "cover": "DSC1932-Bearbeitet-2-3_med.jpg",
+      "carousel_heading": ["Skitouring Norway", "'23 & '24"]
     },
     {
       "slug": "brandenburg-houseboat",

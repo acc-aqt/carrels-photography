@@ -23,7 +23,13 @@ scripts:
         <div class="swiper-slide">
           <div class="image-wrap">
             <div class="image-info">
-              <h2 class="mb-3">{{ gallery.name | escape }}</h2>
+              <h2 class="mb-3">
+                {%- if gallery.carousel_heading -%}
+                {%- for line in gallery.carousel_heading -%}{% unless forloop.first %}<br />{% endunless %}{{ line | escape }}{%- endfor -%}
+                {%- else -%}
+                {{ gallery.name | escape }}
+                {%- endif -%}
+              </h2>
               <a href="{{ gallery_url | relative_url }}" class="btn btn-outline-white py-2 px-4">view gallery</a>
             </div>
             <img src="{{ gallery.cover | uri_escape | prepend: 'images/' | prepend: gallery_url | relative_url }}" alt="{{ gallery.name | escape }}" />
