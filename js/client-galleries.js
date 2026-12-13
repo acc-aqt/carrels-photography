@@ -161,6 +161,7 @@
     content.hidden = true;
     count.textContent = "Enter the password to open your gallery.";
   } else {
+    loadError.querySelector("button").addEventListener("click", () => openGallery(session));
     openGallery(session);
   }
 
@@ -174,7 +175,7 @@
     loadGallery(token).then(() => { passwordPanel.hidden = true; }).catch((error) => {
       content.hidden = true;
       if (error instanceof SessionExpiredError) showSessionExpired();
-      else showLoadError(token);
+      else showLoadError();
     });
   }
 
@@ -210,10 +211,9 @@
     message.hidden = false;
   }
 
-  function showLoadError(token) {
+  function showLoadError() {
     count.hidden = true;
     loadError.querySelector("[role=alert]").textContent = "We couldn't load your gallery. Please try again.";
-    loadError.querySelector("button").onclick = () => openGallery(token);
     loadError.hidden = false;
   }
 })();
