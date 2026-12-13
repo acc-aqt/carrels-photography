@@ -6,16 +6,21 @@
   const items = [...grid.querySelectorAll(".p-item")];
   let dragged = null;
   let unsaved = false;
+  const COLUMN_CHOICES = [5, 4, 3, 2];
 
   const toolbar = document.createElement("div");
   toolbar.className = "reorder-toolbar";
   toolbar.innerHTML =
     '<span class="reorder-title">Reorder mode</span>' +
+    '<span class="reorder-columns" role="group" aria-label="Columns">' +
+    COLUMN_CHOICES.map((count) => `<button type="button" data-columns="${count}" aria-pressed="false">${count}</button>`).join("") +
+    "</span>" +
     '<button type="button" class="reorder-save">Save</button>' +
     '<span class="reorder-status" role="status"></span>';
   document.body.appendChild(toolbar);
   const saveButton = toolbar.querySelector(".reorder-save");
   const status = toolbar.querySelector(".reorder-status");
+  const columnButtons = [...toolbar.querySelectorAll(".reorder-columns button")];
 
   function showStatus(text, isError) {
     status.textContent = text;
@@ -34,6 +39,24 @@
 
   function relayout() {
     window.jQuery(grid).isotope("reloadItems").isotope({ sortBy: "original-order" });
+  }
+
+  function shownColumns() {
+    const sizer = grid.querySelector(".grid-sizer");
+    return Math.round(grid.getBoundingClientRect().width / sizer.getBoundingClientRect().width);
+  }
+
+  function markShownColumns() {
+    const shown = shownColumns();
+    columnButtons.forEach((button) => {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.columns) === shown));
+    });
+  }
+
+  function showColumns(count) {
+    document.body.dataset.reorderColumns = String(count);
+    window.jQuery(grid).isotope("layout");
+    markShownColumns();
   }
 
   function moveOnto(item, target) {
@@ -117,6 +140,11 @@
   updateBadges();
   loadAllImages();
   saveButton.addEventListener("click", save);
+  columnButtons.forEach((button) => {
+    button.addEventListener("click", () => showColumns(Number(button.dataset.columns)));
+  });
+  markShownColumns();
+  window.addEventListener("resize", markShownColumns);
 
   document.addEventListener(
     "click",
