@@ -25,5 +25,30 @@ npx playwright install chromium
 npm test
 ```
 
+Set `PORT` to use another port than 4123, for example when another preview server is running (`PORT=4124 npm test`).
+
 - `tests/gallery-parity.spec.ts` checks every public gallery against the parity reference `tests/parity/galleries.json`: the ordered photos, each with grid image, full image, width, height and caption. The reference defines each gallery's content; edit it only when you intend to change a gallery.
+- `tests/gallery-page.spec.ts` checks the converted gallery pages: menu and Clients link in the served HTML, footer year, lightbox, lazy loading, header hiding on scroll and the mobile menu button.
 - `tests/site-pages.spec.ts` checks that every public page responds and that no internal link or image on it returns a 404.
+
+## Galleries
+
+Gallery pages are built by Jekyll from data:
+
+- `_data/portfolio.json` lists every public gallery in portfolio-menu order. Each entry has a `slug` (folder name and URL), a display `name`, `menu` (whether it appears in the portfolio menu) and an optional `cover` (a file in the gallery's `images/` folder, shown in the home carousel). `carousel` is the ordered list of slugs shown in the home carousel.
+- `_data/photos/<slug>.json` is the gallery's photo list in display order. Each photo has `full` (lightbox image), `grid` (grid image), `width`, `height`, `title` (caption, may be empty) and `alt` (may be empty). File names are relative to the gallery's `images/` folder. The files use two-space indentation, a fixed key order and a trailing newline.
+- `<slug>/index.html` holds only front matter: `layout: gallery`, `title` and `description`.
+
+Pages that are not converted yet are published unchanged and still load the menu at runtime from `portfolio-menu.html`, so keep that file in sync with `_data/portfolio.json` until every page uses the shared header.
+
+To convert a hand-written gallery page, run `python3 extract_gallery.py <slug>` from the repo root. It writes `_data/photos/<slug>.json` and replaces `<slug>/index.html` with front matter taken from the page's heading and description. Run the tests afterwards: the parity test checks the result.
+
+## Removing unused images
+
+`delete_unreferenced_images.py` lists the files in a folder that no page references. Gallery pages are generated from data, so run it against the built site, which includes the home page's carousel covers:
+
+```sh
+bundle exec jekyll build
+python3 delete_unreferenced_images.py --site _site --target munich/images            # dry run: lists the files
+python3 delete_unreferenced_images.py --site _site --target munich/images --delete   # deletes them from the repo
+```

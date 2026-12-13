@@ -82,10 +82,15 @@ def main() -> None:
         default=".",
         help="Repo root to resolve paths against (default: .)",
     )
-    ap.add_argument(
+    sources = ap.add_mutually_exclusive_group(required=True)
+    sources.add_argument(
+        "--site",
+        help="Built Jekyll site to scan, e.g. _site. Every HTML page in it is scanned "
+        "and its references are mapped back to the repo.",
+    )
+    sources.add_argument(
         "--html",
         nargs="+",
-        required=True,
         help="HTML file(s) to scan, e.g. html/galleries/slovenia.html",
     )
     ap.add_argument(
@@ -114,17 +119,26 @@ def main() -> None:
     args = ap.parse_args()
 
     repo_root = Path(args.root).resolve()
-    html_files = [Path(h).resolve() if Path(h).is_absolute() else (repo_root / h).resolve() for h in args.html]
     target = (repo_root / args.target).resolve()
 
     if not target.exists() or not target.is_dir():
         raise SystemExit(f"Target folder not found or not a directory: {target}")
 
-    for h in html_files:
-        if not h.exists():
-            raise SystemExit(f"HTML file not found: {h}")
-
-    referenced = gather_referenced_files(html_files, repo_root)
+    if args.site:
+        site_root = (repo_root / args.site).resolve()
+        if not site_root.is_dir():
+            raise SystemExit(f"Built site not found: {site_root} (run `bundle exec jekyll build` first)")
+        html_files = sorted(site_root.rglob("*.html"))
+        referenced = {
+            repo_root / path.relative_to(site_root)
+            for path in gather_referenced_files(html_files, site_root)
+        }
+    else:
+        html_files = [Path(h).resolve() if Path(h).is_absolute() else (repo_root / h).resolve() for h in args.html]
+        for h in html_files:
+            if not h.exists():
+                raise SystemExit(f"HTML file not found: {h}")
+        referenced = gather_referenced_files(html_files, repo_root)
 
     # Add manual keep list
     for k in args.keep:
@@ -146,7 +160,7 @@ def main() -> None:
 
     # Output
     print(f"Repo root : {repo_root}")
-    print(f"HTML files: {', '.join(str(h) for h in html_files)}")
+    print(f"HTML files: {len(html_files)} scanned")
     print(f"Target    : {target}")
     print(f"Referenced files found: {len(referenced)}")
     print(f"Files in target: {len(all_files)}")
