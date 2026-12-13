@@ -153,15 +153,14 @@
     content.hidden = true;
     count.textContent = "Enter the password to open your gallery.";
   } else {
-    // Isotope measures the grid when it lays it out, so the grid must be
-    // visible first. Laid out while hidden, every photo would collapse to
-    // the top and sit near the screen, so all of them would load at once.
-    content.hidden = false;
     openGallery(session);
   }
 
   function openGallery(token) {
     loadError.hidden = true;
+    // Isotope measures the grid when it lays it out, so the grid must be
+    // visible first. Laid out while hidden, every photo would collapse to
+    // the top and sit near the screen, so all of them would load at once.
     content.hidden = false;
     loadGallery(token).then(() => { passwordPanel.hidden = true; }).catch((error) => {
       content.hidden = true;
