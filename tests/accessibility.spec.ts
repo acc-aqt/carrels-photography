@@ -28,7 +28,9 @@ for (const path of layoutPages) {
       const controls = [];
       for (let i = 0; i < 8; i++) {
         await page.keyboard.press("Tab");
-        controls.push(await focusedControl(page));
+        const focused = await focusedControl(page);
+        if (focused.control.startsWith("body")) break;
+        controls.push(focused);
       }
 
       expect(controls.map(({ control }) => control)).toEqual(
