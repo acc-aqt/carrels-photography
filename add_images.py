@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Add photos to the top of a portfolio gallery.
+
+Run from the repo root:
+    python3 add_images.py <gallery> [--from <folder>]
+    python3 add_images.py <gallery> <photo.jpg> [<photo.jpg> ...]
+
+Without photo paths, a Finder picker opens (starting in --from if given).
+Each new photo is resized with resize-images into <gallery>/images/ as
+<stem>_med (2 MP, quality 100) and <stem>_med_q80 (2 MP, quality 80) and put
+at the top of _data/photos/<gallery>.json. Photos already in the list are
+skipped. The originals are never changed and nothing is committed to git.
+"""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+import photo_list
+
+REPO_ROOT = Path(__file__).resolve().parent
+JPEG_EXTENSIONS = {".jpg", ".jpeg"}
+VARIANTS = (("_med", 100), ("_med_q80", 80))
+REQUIRED_RESIZE_FLAGS = ("--quality", "--output-directory")
+TOOLBOX_HINT = (
+    "Install the new image-processing toolbox with pipx so that it replaces the old "
+    "resize-images on your PATH (see 'Managing galleries' in the README)."
+)
+PICKER_SCRIPT = """
+on run argv
+    set pickerPrompt to "Choose JPEGs to add to " & item 1 of argv
+    if (count of argv) > 1 then
+        set picked to choose file with prompt pickerPrompt of type {"public.jpeg"} default location (POSIX file (item 2 of argv)) with multiple selections allowed
+    else
+        set picked to choose file with prompt pickerPrompt of type {"public.jpeg"} with multiple selections allowed
+    end if
+    set paths to ""
+    repeat with chosenFile in picked
+        set paths to paths & POSIX path of chosenFile & linefeed
+    end repeat
+    return paths
+end run
+"""
+
+
+class AddImagesError(Exception):
+    pass
+
+
+def check_resize_images() -> None:
+    try:
+        result = subprocess.run(["resize-images", "--help"], capture_output=True, text=True)
+    except FileNotFoundError:
+        raise AddImagesError("resize-images is not on your PATH. " + TOOLBOX_HINT) from None
+    missing = [flag for flag in REQUIRED_RESIZE_FLAGS if flag not in result.stdout]
+    if result.returncode != 0 or missing:
+        raise AddImagesError(
+            "The resize-images on your PATH is an old version without " + " and ".join(missing or REQUIRED_RESIZE_FLAGS)
+            + ". " + TOOLBOX_HINT
+        )
+
+
+def pick_photos(gallery: str, start_folder: Path | None) -> list[Path]:
+    arguments = [gallery] + ([str(start_folder.resolve())] if start_folder else [])
+    result = subprocess.run(["osascript", "-", *arguments], input=PICKER_SCRIPT, capture_output=True, text=True)
+    if result.returncode != 0:
+        if "-128" in result.stderr:
+            return []
+        raise AddImagesError("The Finder picker failed: " + result.stderr.strip())
+    return [Path(line) for line in result.stdout.splitlines() if line]
+
+
+def check_photos(paths: list[Path]) -> None:
+    for path in paths:
+        if not path.is_file():
+            raise AddImagesError(f"{path} is not a file")
+        if path.suffix.lower() not in JPEG_EXTENSIONS:
+            raise AddImagesError(f"{path} is not a JPEG")
+
+
+def variant_name(original: Path, suffix: str) -> str:
+    return f"{original.stem}{suffix}{original.suffix}"
+
+
+def duplicate_reasons(gallery: str, originals: list[Path]) -> list[str | None]:
+    listed = set(photo_list.already_listed(gallery, [variant_name(path, "_med") for path in originals]))
+    reasons, seen = [], set()
+    for original in originals:
+        full = variant_name(original, "_med")
+        if full in listed:
+            reasons.append(f"{full} is already in the photo list")
+        elif photo_list.file_key(full) in seen:
+            reasons.append(f"another selected photo is also named {full}")
+        else:
+            seen.add(photo_list.file_key(full))
+            reasons.append(None)
+    return reasons
+
+
+def resize(originals: list[Path], images_folder: Path) -> None:
+    for suffix, quality in VARIANTS:
+        result = subprocess.run(
+            [
+                "resize-images",
+                "--target-mp", "2",
+                "--quality", str(quality),
+                "--suffix", suffix,
+                "--output-directory", str(images_folder),
+                *[str(path) for path in originals],
+            ]
+        )
+        if result.returncode != 0:
+            raise AddImagesError(f"resize-images failed for the {suffix} images; the photo list was not changed")
+
+
+def image_size(image: Path) -> tuple[int, int]:
+    result = subprocess.run(
+        ["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(image)], capture_output=True, text=True
+    )
+    values = dict(line.strip().split(": ", 1) for line in result.stdout.splitlines() if line.startswith("  "))
+    try:
+        return int(values["pixelWidth"]), int(values["pixelHeight"])
+    except (KeyError, ValueError):
+        raise AddImagesError(f"sips could not read the size of {image}") from None
+
+
+def new_photo(original: Path, images_folder: Path) -> dict:
+    full = variant_name(original, "_med")
+    width, height = image_size(images_folder / full)
+    return {"full": full, "grid": variant_name(original, "_med_q80"), "width": width, "height": height}
+
+
+def add_images(gallery: str, originals: list[Path]) -> None:
+    images_folder = REPO_ROOT / gallery / "images"
+    reasons = duplicate_reasons(gallery, originals)
+    new = [original for original, reason in zip(originals, reasons) if reason is None]
+    if new:
+        resize(new, images_folder)
+    photo_list.add(gallery, [new_photo(path, images_folder) for path in new])
+    for original, reason in zip(originals, reasons):
+        if reason:
+            print(f"skipped  {original.name}: {reason}")
+        else:
+            print(f"added    {original.name} as {gallery}/images/{variant_name(original, '_med')}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Add photos to the top of a portfolio gallery.")
+    parser.add_argument("gallery", help="gallery slug, e.g. munich")
+    parser.add_argument("photos", nargs="*", type=Path, help="JPEGs to add; without them a Finder picker opens")
+    parser.add_argument("--from", dest="start_folder", type=Path, help="folder the Finder picker starts in")
+    args = parser.parse_args()
+
+    try:
+        photo_list.photo_list_path(args.gallery)
+        check_resize_images()
+        originals = args.photos or pick_photos(args.gallery, args.start_folder)
+        if not originals:
+            print("No photos selected.")
+            return 0
+        check_photos(originals)
+        add_images(args.gallery, originals)
+    except (photo_list.PhotoListError, AddImagesError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
