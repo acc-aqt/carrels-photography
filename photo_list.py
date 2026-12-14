@@ -20,9 +20,19 @@ class PhotoListError(Exception):
 
 
 @dataclass
+class Skipped:
+    full: str
+    reason: str
+
+
+@dataclass
 class AddResult:
     added: list[dict]
-    skipped: list[str]
+    skipped: list[Skipped]
+
+
+def check_gallery(gallery: str, site_root: Path = REPO_ROOT) -> None:
+    photo_list_path(gallery, site_root)
 
 
 def photo_list_path(gallery: str, site_root: Path = REPO_ROOT) -> Path:
@@ -46,22 +56,33 @@ def reorder(gallery: str, ordered_full_names: list[str], site_root: Path = REPO_
 def add(gallery: str, new_photos: list[dict], site_root: Path = REPO_ROOT) -> AddResult:
     path = photo_list_path(gallery, site_root)
     photos = load(path)
-    taken = {file_key(photo["full"]) for photo in photos}
-    added, skipped = [], []
-    for photo in sorted(new_photos, key=lambda photo: photo["full"]):
-        if file_key(photo["full"]) in taken:
-            skipped.append(photo["full"])
-            continue
-        taken.add(file_key(photo["full"]))
-        added.append(photo_entry(photo))
+    ordered = sorted(new_photos, key=lambda photo: photo["full"])
+    reasons = duplicate_reasons(photos, [photo["full"] for photo in ordered])
+    added = [photo_entry(photo) for photo, reason in zip(ordered, reasons) if reason is None]
+    skipped = [Skipped(photo["full"], reason) for photo, reason in zip(ordered, reasons) if reason]
     if added:
         save(path, photos, added + photos)
     return AddResult(added=added, skipped=skipped)
 
 
-def already_listed(gallery: str, full_names: list[str], site_root: Path = REPO_ROOT) -> list[str]:
-    listed = {file_key(photo["full"]) for photo in load(photo_list_path(gallery, site_root))}
-    return [name for name in full_names if file_key(name) in listed]
+def skip_reasons(gallery: str, full_names: list[str], site_root: Path = REPO_ROOT) -> list[str | None]:
+    """Why add() would skip each name, or None; lets a caller avoid resizing photos it would skip."""
+    return duplicate_reasons(load(photo_list_path(gallery, site_root)), full_names)
+
+
+def duplicate_reasons(photos: list[dict], full_names: list[str]) -> list[str | None]:
+    listed = {file_key(photo["full"]) for photo in photos}
+    chosen = set()
+    reasons = []
+    for name in full_names:
+        if file_key(name) in listed:
+            reasons.append(f"{name} is already in the photo list")
+        elif file_key(name) in chosen:
+            reasons.append(f"another selected photo is also named {name}")
+        else:
+            chosen.add(file_key(name))
+            reasons.append(None)
+    return reasons
 
 
 def file_key(name: str) -> str:

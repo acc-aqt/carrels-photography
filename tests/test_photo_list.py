@@ -89,6 +89,11 @@ class ReorderTest(PhotoListTestCase):
             with self.subTest(gallery):
                 with self.assertRaises(photo_list.PhotoListError):
                     photo_list.reorder(gallery, [], site_root=self.site)
+                with self.assertRaises(photo_list.PhotoListError):
+                    photo_list.check_gallery(gallery, site_root=self.site)
+
+    def test_accepts_galleries_with_a_photo_list(self) -> None:
+        photo_list.check_gallery("munich", site_root=self.site)
 
 
 class AddTest(PhotoListTestCase):
@@ -119,7 +124,13 @@ class AddTest(PhotoListTestCase):
 
         self.assertEqual(self.saved_photos()[1:], [TRAM, GARDEN, RIVER])
         self.assertEqual([photo["full"] for photo in result.added], ["A100_med.jpg"])
-        self.assertEqual(result.skipped, ["DSC0042_med.jpg", "L1000213_med.jpg"])
+        self.assertEqual(
+            result.skipped,
+            [
+                photo_list.Skipped("DSC0042_med.jpg", "DSC0042_med.jpg is already in the photo list"),
+                photo_list.Skipped("L1000213_med.jpg", "L1000213_med.jpg is already in the photo list"),
+            ],
+        )
 
     def test_adds_a_photo_selected_twice_only_once(self) -> None:
         photo = {"full": "A100_med.jpg", "grid": "A100_med_q80.jpg", "width": 1153, "height": 1733}
@@ -127,7 +138,9 @@ class AddTest(PhotoListTestCase):
         result = photo_list.add("munich", [photo, dict(photo)], site_root=self.site)
 
         self.assertEqual([photo["full"] for photo in self.saved_photos()].count("A100_med.jpg"), 1)
-        self.assertEqual(result.skipped, ["A100_med.jpg"])
+        self.assertEqual(
+            result.skipped, [photo_list.Skipped("A100_med.jpg", "another selected photo is also named A100_med.jpg")]
+        )
 
     def test_skipping_every_photo_leaves_the_file_byte_identical(self) -> None:
         before = self.list_file.read_bytes()
@@ -164,12 +177,34 @@ class AddTest(PhotoListTestCase):
 
         self.assertEqual([photo["title"] for photo in self.saved_photos()[:4]], ["", "", "", "Tram"])
 
-    def test_tells_which_photos_are_already_listed_before_they_are_resized(self) -> None:
-        listed = photo_list.already_listed(
-            "munich", ["A100_med.jpg", "dsc0042_med.JPG", "L1000213_med.jpg"], site_root=self.site
+    def test_tells_which_photos_add_would_skip_before_they_are_resized(self) -> None:
+        reasons = photo_list.skip_reasons(
+            "munich",
+            ["A100_med.jpg", "dsc0042_med.JPG", "L1000213_med.jpg", "a100_med.JPG", "B7_med.jpg"],
+            site_root=self.site,
         )
 
-        self.assertEqual(listed, ["dsc0042_med.JPG", "L1000213_med.jpg"])
+        self.assertEqual(
+            reasons,
+            [
+                None,
+                "dsc0042_med.JPG is already in the photo list",
+                "L1000213_med.jpg is already in the photo list",
+                "another selected photo is also named a100_med.JPG",
+                None,
+            ],
+        )
+
+    def test_skip_reasons_match_what_add_skips(self) -> None:
+        names = ["L1000213_med.jpg", "A100_med.jpg", "a100_med.jpg"]
+        new = [{"full": name, "grid": name, "width": 1, "height": 1} for name in names]
+
+        reasons = photo_list.skip_reasons("munich", names, site_root=self.site)
+        result = photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(
+            sorted(skipped.reason for skipped in result.skipped), sorted(reason for reason in reasons if reason)
+        )
 
     def test_rejects_galleries_without_a_photo_list(self) -> None:
         (self.site / "clients").mkdir()
