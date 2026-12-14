@@ -22,11 +22,10 @@ import webbrowser
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
 import photo_list
+from photo_list import REPO_ROOT
 
-REPO_ROOT = Path(__file__).resolve().parent
 SITE_DIR = REPO_ROOT / "_site"
 EDIT_LAYER_SCRIPT = REPO_ROOT / "reorder_gallery.js"
 EDIT_LAYER_STYLE = REPO_ROOT / "reorder_gallery.css"
@@ -47,7 +46,6 @@ def build_site() -> None:
 
 def edit_layer(gallery: str, token: str) -> str:
     config = {
-        "gallery": gallery,
         "token": token,
         "saveUrl": SAVE_PATH,
         "photos": [photo["full"] for photo in photo_list.load(photo_list.photo_list_path(gallery))],
@@ -103,8 +101,10 @@ class ReorderHandler(SimpleHTTPRequestHandler):
                 return
             try:
                 build_site()
-            except RuntimeError as error:
-                self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Saved, but the rebuild failed: {error}"})
+            except (RuntimeError, OSError) as error:
+                self.send_json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR, {"saved": len(order), "error": f"The rebuild failed: {error}"}
+                )
                 return
         print(f"Saved the new order of {len(order)} photos to {photo_list.photo_list_path(self.gallery)}", flush=True)
         self.send_json(HTTPStatus.OK, {"saved": len(order)})
@@ -125,16 +125,15 @@ class ReorderHandler(SimpleHTTPRequestHandler):
     def send_gallery_page(self) -> None:
         page = (SITE_DIR / self.gallery / "index.html").read_text(encoding="utf-8")
         body = inject(page, edit_layer(self.gallery, self.token)).encode("utf-8")
-        self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self.send_body(HTTPStatus.OK, "text/html; charset=utf-8", body)
 
     def send_json(self, status: HTTPStatus, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_body(status, "application/json; charset=utf-8", body)
+
+    def send_body(self, status: HTTPStatus, content_type: str, body: bytes) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -160,10 +159,9 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        photo_list.photo_list_path(args.gallery)
+        photo_list.check_gallery(args.gallery)
     except photo_list.PhotoListError as error:
-        print(error, file=sys.stderr)
-        return 2
+        parser.error(str(error))
 
     print("Building the site with Jekyll ...", flush=True)
     try:

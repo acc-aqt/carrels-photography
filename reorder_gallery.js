@@ -82,9 +82,14 @@
         body: JSON.stringify({ order: currentItems().map((item) => item.dataset.full) }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || `Save failed (${response.status})`);
-      unsaved = false;
-      showStatus(`Saved ${result.saved} photos. Reload to see the rebuilt page.`);
+      if (result.saved) unsaved = false;
+      if (response.ok) {
+        showStatus(`Saved ${result.saved} photos. Reload to see the rebuilt page.`);
+      } else if (result.saved) {
+        showStatus(`Saved ${result.saved} photos, but the page was not rebuilt. ${result.error}`, true);
+      } else {
+        throw new Error(result.error || `Save failed (${response.status})`);
+      }
     } catch (error) {
       showStatus(`Not saved: ${error.message}`, true);
     } finally {
