@@ -13,7 +13,7 @@ GARDEN = {"full": "DSC0042_med.JPG", "grid": "DSC0042_med_q80.JPG", "width": 115
 RIVER = {"full": "L1009_med.jpg", "grid": "L1009_med_q80.jpg", "width": 1414, "height": 1414, "title": "Isar, März", "alt": ""}
 
 
-class ReorderTest(unittest.TestCase):
+class PhotoListTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.site = Path(self.tmp.name)
@@ -29,6 +29,8 @@ class ReorderTest(unittest.TestCase):
     def saved_photos(self) -> list[dict]:
         return json.loads(self.list_file.read_text(encoding="utf-8"))
 
+
+class ReorderTest(PhotoListTestCase):
     def test_saves_a_permutation_with_every_field_travelling_with_its_photo(self) -> None:
         result = photo_list.reorder("munich", ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG"], site_root=self.site)
 
@@ -89,22 +91,7 @@ class ReorderTest(unittest.TestCase):
                     photo_list.reorder(gallery, [], site_root=self.site)
 
 
-class AddTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.site = Path(self.tmp.name)
-        self.list_file = self.site / "_data" / "photos" / "munich.json"
-        self.list_file.parent.mkdir(parents=True)
-        self.list_file.write_text(
-            json.dumps([TRAM, GARDEN, RIVER], indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
-
-    def tearDown(self) -> None:
-        self.tmp.cleanup()
-
-    def saved_photos(self) -> list[dict]:
-        return json.loads(self.list_file.read_text(encoding="utf-8"))
-
+class AddTest(PhotoListTestCase):
     def test_puts_new_photos_on_top_in_filename_order(self) -> None:
         new = [
             {"full": "L2000_med.jpg", "grid": "L2000_med_q80.jpg", "width": 1733, "height": 1153},
