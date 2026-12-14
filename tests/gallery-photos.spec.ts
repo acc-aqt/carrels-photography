@@ -50,12 +50,12 @@ test.describe("gallery content as served (JavaScript disabled)", () => {
   }
 });
 
-test("the portfolio menu lists exactly the galleries that have a photo list", () => {
+test("_data/portfolio.json puts exactly the galleries that have a photo list in the menu", () => {
   const menuSlugs = portfolio.galleries.filter((gallery) => gallery.menu).map((gallery) => gallery.slug);
   expect(menuSlugs.sort()).toEqual(Object.keys(photoLists).sort());
 });
 
-test("the portfolio menu links exactly the galleries that have a photo list", async ({ page }) => {
+test("the rendered Portfolio menu links to exactly the galleries that have a photo list", async ({ page }) => {
   await page.goto("/");
   const portfolioButton = page.getByRole("button", { name: "Portfolio" });
   await portfolioButton.click();
