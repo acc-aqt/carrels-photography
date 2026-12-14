@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
@@ -16,6 +17,12 @@ PHOTO_KEYS = ("full", "grid", "width", "height", "title", "alt")
 
 class PhotoListError(Exception):
     pass
+
+
+@dataclass
+class AddResult:
+    added: list[dict]
+    skipped: list[str]
 
 
 def photo_list_path(gallery: str, site_root: Path = REPO_ROOT) -> Path:
@@ -34,6 +41,43 @@ def reorder(gallery: str, ordered_full_names: list[str], site_root: Path = REPO_
     reordered = [by_full[name] for name in ordered_full_names]
     save(path, photos, reordered)
     return reordered
+
+
+def add(gallery: str, new_photos: list[dict], site_root: Path = REPO_ROOT) -> AddResult:
+    path = photo_list_path(gallery, site_root)
+    photos = load(path)
+    taken = {file_key(photo["full"]) for photo in photos}
+    added, skipped = [], []
+    for photo in sorted(new_photos, key=lambda photo: photo["full"]):
+        if file_key(photo["full"]) in taken:
+            skipped.append(photo["full"])
+            continue
+        taken.add(file_key(photo["full"]))
+        added.append(photo_entry(photo))
+    if added:
+        save(path, photos, added + photos)
+    return AddResult(added=added, skipped=skipped)
+
+
+def already_listed(gallery: str, full_names: list[str], site_root: Path = REPO_ROOT) -> list[str]:
+    listed = {file_key(photo["full"]) for photo in load(photo_list_path(gallery, site_root))}
+    return [name for name in full_names if file_key(name) in listed]
+
+
+def file_key(name: str) -> str:
+    # The gallery folders live on a case-insensitive macOS file system.
+    return name.casefold()
+
+
+def photo_entry(photo: dict) -> dict:
+    return {
+        "full": photo["full"],
+        "grid": photo["grid"],
+        "width": photo["width"],
+        "height": photo["height"],
+        "title": (photo.get("title") or "").strip(),
+        "alt": "",
+    }
 
 
 def load(path: Path) -> list[dict]:
