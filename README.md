@@ -95,9 +95,11 @@ Select one or more JPEGs in the picker, or pass their paths instead. For each ne
 
 - runs `resize-images --target-mp 2 --output-directory <gallery>/images` twice, writing `<stem>_med` (quality 100, the lightbox image) and `<stem>_med_q80` (quality 80, the grid image) with the original extension, so `L1000213.jpg` becomes `L1000213_med.jpg` and `L1000213_med_q80.jpg`. Nothing is written next to the originals and they are never changed.
 - reads the width and height of the `_med` image with `sips`.
-- puts the new photos at the top of the photo list as one block, in filename order, without a caption.
+- puts the new photos at the top of the photo list as one block, in filename order.
 
-A photo whose `_med` image is already in the photo list (ignoring case) is skipped: it isn't resized again and its entry and caption stay as they are. The command prints `added` or `skipped` for every selected file. Then preview the gallery with `bundle exec jekyll serve` and commit the photo list and the new images.
+After resizing, the command asks once whether to set captions. Answer `y` and each new photo opens in Quick Look (`qlmanage -p`) in filename order while you type its caption in the terminal. Pressing Enter closes the preview and moves on to the next photo; pressing Enter without typing leaves that photo without a caption. Any other answer adds the whole batch without captions. Captions are stored as the photo's `title` and shown in the lightbox. Ctrl+C or Ctrl+D while captioning cancels the add: the photo list stays unchanged, but the resized images stay in `images/`, so delete them or run the add again.
+
+A photo whose `_med` image is already in the photo list (ignoring case) is skipped: it isn't resized again, you aren't asked for its caption, and its entry and caption stay as they are. The command prints `added` or `skipped` for every selected file. Then preview the gallery with `bundle exec jekyll serve` and commit the photo list and the new images.
 
 The command needs the image-processing toolbox installed with pipx, and stops with a hint if the `resize-images` on your PATH lacks `--quality` or `--output-directory` (the old version):
 
