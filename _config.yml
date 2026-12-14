@@ -1,0 +1,30 @@
+url: "https://www.carrels.photography"
+baseurl: ""
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: "base"
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - package.json
+  - package-lock.json
+  - node_modules
+  - playwright.config.ts
+  - tests
+  - test-results
+  - playwright-report
+  - "*.py"
+  - reorder_gallery.js
+  - reorder_gallery.css
+  - .idea
+  - .vscode
+  - .claude
+  - docs
+  - README.md
+  - AGENTS.md
+  - CLAUDE.md

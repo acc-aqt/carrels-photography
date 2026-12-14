@@ -1,0 +1,75 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { expect, type Page } from "@playwright/test";
+import { fakeGalleryApi } from "./fake-gallery-api";
+import portfolio from "../_data/portfolio.json";
+
+export type Photo = {
+  full: string;
+  grid: string;
+  width: number;
+  height: number;
+  title: string;
+  alt: string;
+};
+
+const photoListsDir = join(__dirname, "..", "_data", "photos");
+
+/** Each public gallery's photo list (`_data/photos/<slug>.json`), keyed by slug. */
+export const photoLists: Record<string, Photo[]> = Object.fromEntries(
+  readdirSync(photoListsDir)
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => [basename(file, ".json"), JSON.parse(readFileSync(join(photoListsDir, file), "utf8"))]),
+);
+
+export const galleryPages = Object.keys(photoLists).map((slug) => `/${slug}/`);
+
+export const publicPages = ["/", "/impressum.html", "/clients/", "/client-gallery/", ...galleryPages];
+
+function sourceFile(path: string) {
+  const relative = path.endsWith("/") ? `${path}index.html` : path;
+  return join(__dirname, "..", relative);
+}
+
+export function usesSharedLayout(path: string) {
+  return readFileSync(sourceFile(path), "utf8").startsWith("---");
+}
+
+export const layoutPages = publicPages.filter(usesSharedLayout);
+
+/**
+ * Opens a page with JavaScript on and checks that its scripts did not send the visitor elsewhere.
+ * Without a gallery link the client gallery sends visitors to /clients/, so it opens from a
+ * client's link against the fake gallery API and stays on its password form.
+ */
+export async function openPage(page: Page, path: string, options?: Parameters<Page["goto"]>[1]) {
+  const url = path === "/client-gallery/" ? (await fakeGalleryApi(page)).galleryPath : path;
+  const response = await page.goto(url, options);
+  expect(new URL(page.url()).pathname, `${path} stays open once its scripts have run`).toBe(path);
+  return response;
+}
+
+const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
+
+/** Checks the shared header: the portfolio menu in data-file order and a single Clients link. */
+export async function expectSharedHeader(page: Page) {
+  const header = page.locator("header");
+  const portfolioButton = page.getByRole("button", { name: "Portfolio" });
+  const menuLinks = header.locator("li", { has: portfolioButton }).getByRole("link", { includeHidden: true });
+  const entries = await menuLinks.evaluateAll((links) =>
+    links.map((link) => ({ name: link.textContent, path: new URL((link as HTMLAnchorElement).href).pathname })),
+  );
+  expect(entries).toEqual(menuGalleries.map((gallery) => ({ name: gallery.name, path: `/${gallery.slug}/` })));
+
+  const clientsLink = header.getByRole("link", { name: "Clients", exact: true, includeHidden: true });
+  await expect(clientsLink).toHaveCount(1);
+  expect(new URL((await clientsLink.getAttribute("href"))!, page.url()).pathname).toBe("/clients/");
+}
+
+/** Checks the shared footer: the current year, the Impressum link and no script. */
+export async function expectSharedFooter(page: Page) {
+  const footer = page.locator("footer");
+  await expect(footer).toContainText(`© ${new Date().getFullYear()} Alexander Carrels`);
+  await expect(footer.getByRole("link", { name: "Impressum" })).toHaveAttribute("href", "/impressum.html");
+  await expect(footer.locator("script")).toHaveCount(0);
+}

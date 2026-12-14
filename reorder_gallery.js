@@ -1,0 +1,168 @@
+(function () {
+  "use strict";
+
+  const config = window.REORDER_GALLERY;
+  const grid = document.querySelector(".p-grid-isotope");
+  const items = [...grid.querySelectorAll(".p-item")];
+  let dragged = null;
+  let unsaved = false;
+  const COLUMN_CHOICES = [5, 4, 3, 2];
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "reorder-toolbar";
+  toolbar.innerHTML =
+    '<span class="reorder-title">Reorder mode</span>' +
+    '<span class="reorder-columns" role="group" aria-label="Columns">' +
+    COLUMN_CHOICES.map((count) => `<button type="button" data-columns="${count}" aria-pressed="false">${count}</button>`).join("") +
+    "</span>" +
+    '<button type="button" class="reorder-save">Save</button>' +
+    '<span class="reorder-status" role="status"></span>';
+  document.body.appendChild(toolbar);
+  const saveButton = toolbar.querySelector(".reorder-save");
+  const status = toolbar.querySelector(".reorder-status");
+  const columnButtons = [...toolbar.querySelectorAll(".reorder-columns button")];
+
+  function showStatus(text, isError) {
+    status.textContent = text;
+    status.classList.toggle("reorder-error", Boolean(isError));
+  }
+
+  function currentItems() {
+    return [...grid.querySelectorAll(".p-item")];
+  }
+
+  function updateBadges() {
+    currentItems().forEach((item, index) => {
+      item.querySelector(".reorder-badge").textContent = String(index + 1);
+    });
+  }
+
+  function relayout() {
+    window.jQuery(grid).isotope("reloadItems").isotope({ sortBy: "original-order" });
+  }
+
+  function shownColumns() {
+    const sizer = grid.querySelector(".grid-sizer");
+    return Math.round(grid.getBoundingClientRect().width / sizer.getBoundingClientRect().width);
+  }
+
+  function markShownColumns() {
+    const shown = shownColumns();
+    columnButtons.forEach((button) => {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.columns) === shown));
+    });
+  }
+
+  function showColumns(count) {
+    document.body.dataset.reorderColumns = String(count);
+    window.jQuery(grid).isotope("layout");
+    markShownColumns();
+  }
+
+  function moveOnto(item, target) {
+    const order = currentItems();
+    if (order.indexOf(item) < order.indexOf(target)) {
+      target.after(item);
+    } else {
+      target.before(item);
+    }
+    unsaved = true;
+    updateBadges();
+    relayout();
+    showStatus("Unsaved changes");
+  }
+
+  async function save() {
+    saveButton.disabled = true;
+    showStatus("Saving and rebuilding ...");
+    try {
+      const response = await fetch(config.saveUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Reorder-Token": config.token },
+        body: JSON.stringify({ order: currentItems().map((item) => item.dataset.full) }),
+      });
+      const result = await response.json();
+      if (result.saved) unsaved = false;
+      if (response.ok) {
+        showStatus(`Saved ${result.saved} photos. Reload to see the rebuilt page.`);
+      } else if (result.saved) {
+        showStatus(`Saved ${result.saved} photos, but the page was not rebuilt. ${result.error}`, true);
+      } else {
+        throw new Error(result.error || `Save failed (${response.status})`);
+      }
+    } catch (error) {
+      showStatus(`Not saved: ${error.message}`, true);
+    } finally {
+      saveButton.disabled = false;
+    }
+  }
+
+  function prepareItem(item, index) {
+    item.dataset.full = config.photos[index];
+    item.draggable = true;
+    item.querySelectorAll("a, img").forEach((element) => element.setAttribute("draggable", "false"));
+    const badge = document.createElement("span");
+    badge.className = "reorder-badge";
+    item.appendChild(badge);
+
+    item.addEventListener("dragstart", (event) => {
+      dragged = item;
+      item.classList.add("reorder-dragging");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", item.dataset.full);
+    });
+    item.addEventListener("dragend", () => {
+      item.classList.remove("reorder-dragging");
+      dragged = null;
+    });
+    item.addEventListener("dragover", (event) => {
+      if (dragged && dragged !== item) event.preventDefault();
+    });
+    item.addEventListener("drop", (event) => {
+      event.preventDefault();
+      if (dragged && dragged !== item) moveOnto(dragged, item);
+    });
+  }
+
+  function loadAllImages() {
+    grid.querySelectorAll("img[data-src]").forEach((img) => {
+      img.src = img.dataset.src;
+      img.removeAttribute("data-src");
+    });
+  }
+
+  if (items.length !== config.photos.length) {
+    saveButton.disabled = true;
+    showStatus(
+      `The page shows ${items.length} photos but the photo list has ${config.photos.length}. Restart reorder mode.`,
+      true,
+    );
+    return;
+  }
+
+  document.body.classList.add("reorder-mode");
+  items.forEach(prepareItem);
+  updateBadges();
+  loadAllImages();
+  saveButton.addEventListener("click", save);
+  columnButtons.forEach((button) => {
+    button.addEventListener("click", () => showColumns(Number(button.dataset.columns)));
+  });
+  markShownColumns();
+  window.addEventListener("resize", markShownColumns);
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (event.target.closest(".p-grid-isotope a")) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+
+  window.addEventListener("beforeunload", (event) => {
+    if (unsaved) event.preventDefault();
+  });
+})();

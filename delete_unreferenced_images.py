@@ -15,56 +15,70 @@ ATTR_RE = re.compile(
 # ignore these schemes (external/non-file)
 IGNORE_SCHEMES = {"http", "https", "mailto", "tel", "data", "javascript"}
 
+CSS_URL_RE = re.compile(r"""url\(\s*(?P<q>["']?)(?P<val>[^"')]*?)(?P=q)\s*\)""", re.IGNORECASE)
 
-def extract_local_paths_from_html(html_text: str) -> set[str]:
+# quoted strings that end in a file extension, e.g. "../logos/white_square.png"
+QUOTED_PATH_RE = re.compile(r"""(?P<q>["'`])(?P<val>[^"'`\n]+?\.[A-Za-z0-9]{2,5}(?:[?#][^"'`\n]*)?)(?P=q)""")
+
+PATTERNS_BY_SUFFIX = {
+    ".html": (ATTR_RE, CSS_URL_RE),
+    ".css": (CSS_URL_RE, QUOTED_PATH_RE),
+    ".js": (QUOTED_PATH_RE,),
+}
+
+
+def local_path(raw: str) -> str | None:
+    raw = raw.strip()
+    # external URLs, protocol-relative URLs and template expressions are not local files
+    if not raw or raw.startswith("//") or "${" in raw:
+        return None
+
+    parsed = urlparse(raw)
+    if parsed.scheme and parsed.scheme.lower() in IGNORE_SCHEMES:
+        return None
+
+    p = unquote(parsed.path).strip()
+    if not p or p.startswith("#"):
+        return None
+    return p
+
+
+def extract_local_paths(text: str, suffix: str) -> set[str]:
     paths: set[str] = set()
-
-    for m in ATTR_RE.finditer(html_text):
-        raw = m.group("val").strip()
-        if not raw:
-            continue
-
-        # strip fragments/query
-        # urlparse handles ? and # nicely
-        parsed = urlparse(raw)
-        if parsed.scheme and parsed.scheme.lower() in IGNORE_SCHEMES:
-            continue
-
-        # If it's a protocol-relative URL like //example.com/...
-        if raw.startswith("//"):
-            continue
-
-        # Take the path part and decode %20 etc.
-        p = unquote(parsed.path).strip()
-
-        # ignore anchors / empty / hash-only
-        if not p or p.startswith("#"):
-            continue
-
-        paths.add(p)
-
+    for pattern in PATTERNS_BY_SUFFIX.get(suffix, PATTERNS_BY_SUFFIX[".html"]):
+        for m in pattern.finditer(text):
+            p = local_path(m.group("val"))
+            if p:
+                paths.add(p)
     return paths
 
 
-def gather_referenced_files(html_files: list[Path], repo_root: Path) -> set[Path]:
+def gather_referenced_files(files: list[Path], repo_root: Path) -> set[Path]:
+    """Resolve the references in HTML, CSS and JS files to paths under repo_root.
+
+    HTML and CSS references are relative to their own file. A JS file's paths are
+    relative to the page that loads it, so they are tried against the script's
+    folder, the root and every scanned page's folder.
+    """
     referenced: set[Path] = set()
+    page_dirs = {f.parent for f in files if f.suffix == ".html"} | {repo_root}
 
-    for html_file in html_files:
-        text = html_file.read_text(encoding="utf-8", errors="ignore")
-        rel_paths = extract_local_paths_from_html(text)
+    for file in files:
+        text = file.read_text(encoding="utf-8", errors="ignore")
+        bases = {file.parent} | page_dirs if file.suffix == ".js" else {file.parent}
 
-        for rel in rel_paths:
-            # "/images/x.jpg" is site-root-relative; "images/x.jpg" is relative to the HTML file's folder.
-            base = repo_root if rel.startswith("/") else html_file.parent
-            candidate = (base / rel.lstrip("/")).resolve()
+        for rel in extract_local_paths(text, file.suffix):
+            # "/images/x.jpg" is site-root-relative; "images/x.jpg" is relative to the base folder.
+            for base in [repo_root] if rel.startswith("/") else bases:
+                candidate = (base / rel.lstrip("/")).resolve()
 
-            # keep only things inside repo root
-            try:
-                candidate.relative_to(repo_root.resolve())
-            except ValueError:
-                continue
+                # keep only things inside repo root
+                try:
+                    candidate.relative_to(repo_root.resolve())
+                except ValueError:
+                    continue
 
-            referenced.add(candidate)
+                referenced.add(candidate)
 
     return referenced
 
@@ -82,10 +96,15 @@ def main() -> None:
         default=".",
         help="Repo root to resolve paths against (default: .)",
     )
-    ap.add_argument(
+    sources = ap.add_mutually_exclusive_group(required=True)
+    sources.add_argument(
+        "--site",
+        help="Built Jekyll site to scan, e.g. _site. Every HTML, CSS and JS file in it is scanned "
+        "and its references are mapped back to the repo.",
+    )
+    sources.add_argument(
         "--html",
         nargs="+",
-        required=True,
         help="HTML file(s) to scan, e.g. html/galleries/slovenia.html",
     )
     ap.add_argument(
@@ -114,17 +133,26 @@ def main() -> None:
     args = ap.parse_args()
 
     repo_root = Path(args.root).resolve()
-    html_files = [Path(h).resolve() if Path(h).is_absolute() else (repo_root / h).resolve() for h in args.html]
     target = (repo_root / args.target).resolve()
 
     if not target.exists() or not target.is_dir():
         raise SystemExit(f"Target folder not found or not a directory: {target}")
 
-    for h in html_files:
-        if not h.exists():
-            raise SystemExit(f"HTML file not found: {h}")
-
-    referenced = gather_referenced_files(html_files, repo_root)
+    if args.site:
+        site_root = (repo_root / args.site).resolve()
+        if not site_root.is_dir():
+            raise SystemExit(f"Built site not found: {site_root} (run `bundle exec jekyll build` first)")
+        scanned = sorted(p for p in site_root.rglob("*") if p.suffix in PATTERNS_BY_SUFFIX)
+        referenced = {
+            repo_root / path.relative_to(site_root)
+            for path in gather_referenced_files(scanned, site_root)
+        }
+    else:
+        scanned = [Path(h).resolve() if Path(h).is_absolute() else (repo_root / h).resolve() for h in args.html]
+        for h in scanned:
+            if not h.exists():
+                raise SystemExit(f"HTML file not found: {h}")
+        referenced = gather_referenced_files(scanned, repo_root)
 
     # Add manual keep list
     for k in args.keep:
@@ -146,7 +174,7 @@ def main() -> None:
 
     # Output
     print(f"Repo root : {repo_root}")
-    print(f"HTML files: {', '.join(str(h) for h in html_files)}")
+    print(f"Files     : {len(scanned)} scanned")
     print(f"Target    : {target}")
     print(f"Referenced files found: {len(referenced)}")
     print(f"Files in target: {len(all_files)}")

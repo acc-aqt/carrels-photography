@@ -1,0 +1,139 @@
+"""Read and write a portfolio gallery's photo list, _data/photos/<slug>.json.
+
+Every operation resolves the gallery to its photo list, changes the list in
+memory and saves it through save(), which refuses to drop any photo.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent
+PHOTO_KEYS = ("full", "grid", "width", "height", "title", "alt")
+
+
+class PhotoListError(Exception):
+    pass
+
+
+@dataclass
+class Skipped:
+    full: str
+    reason: str
+
+
+@dataclass
+class AddResult:
+    added: list[dict]
+    skipped: list[Skipped]
+
+
+def check_gallery(gallery: str, site_root: Path = REPO_ROOT) -> None:
+    photo_list_path(gallery, site_root)
+
+
+def photo_list_path(gallery: str, site_root: Path = REPO_ROOT) -> Path:
+    photo_lists = Path(site_root) / "_data" / "photos"
+    known = {path.stem: path for path in photo_lists.glob("*.json")}
+    if gallery not in known:
+        raise PhotoListError(f"{gallery!r} is not a portfolio gallery with a photo list in {photo_lists}")
+    return known[gallery]
+
+
+def reorder(gallery: str, ordered_full_names: list[str], site_root: Path = REPO_ROOT) -> list[dict]:
+    path = photo_list_path(gallery, site_root)
+    photos = load(path)
+    require_permutation(photos, ordered_full_names)
+    by_full = {photo["full"]: photo for photo in photos}
+    reordered = [by_full[name] for name in ordered_full_names]
+    save(path, photos, reordered)
+    return reordered
+
+
+def add(gallery: str, new_photos: list[dict], site_root: Path = REPO_ROOT) -> AddResult:
+    path = photo_list_path(gallery, site_root)
+    photos = load(path)
+    ordered = sorted(new_photos, key=lambda photo: photo["full"])
+    reasons = duplicate_reasons(photos, [photo["full"] for photo in ordered])
+    added = [photo_entry(photo) for photo, reason in zip(ordered, reasons) if reason is None]
+    skipped = [Skipped(photo["full"], reason) for photo, reason in zip(ordered, reasons) if reason]
+    if added:
+        save(path, photos, added + photos)
+    return AddResult(added=added, skipped=skipped)
+
+
+def skip_reasons(gallery: str, full_names: list[str], site_root: Path = REPO_ROOT) -> list[str | None]:
+    """Why add() would skip each name, or None; lets a caller avoid resizing photos it would skip."""
+    return duplicate_reasons(load(photo_list_path(gallery, site_root)), full_names)
+
+
+def duplicate_reasons(photos: list[dict], full_names: list[str]) -> list[str | None]:
+    listed = {file_key(photo["full"]) for photo in photos}
+    chosen = set()
+    reasons = []
+    for name in full_names:
+        if file_key(name) in listed:
+            reasons.append(f"{name} is already in the photo list")
+        elif file_key(name) in chosen:
+            reasons.append(f"another selected photo is also named {name}")
+        else:
+            chosen.add(file_key(name))
+            reasons.append(None)
+    return reasons
+
+
+def file_key(name: str) -> str:
+    # The gallery folders live on a case-insensitive macOS file system.
+    return name.casefold()
+
+
+def photo_entry(photo: dict) -> dict:
+    return {
+        "full": photo["full"],
+        "grid": photo["grid"],
+        "width": photo["width"],
+        "height": photo["height"],
+        "title": (photo.get("title") or "").strip(),
+        "alt": "",
+    }
+
+
+def load(path: Path) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save(path: Path, before: list[dict], after: list[dict]) -> None:
+    lost = {photo["full"] for photo in before} - {photo["full"] for photo in after}
+    if lost:
+        raise PhotoListError("Refusing to save: these photos would be lost: " + ", ".join(sorted(lost)))
+    path.write_text(format_photo_list(after), encoding="utf-8")
+
+
+def format_photo_list(photos: list[dict]) -> str:
+    ordered = [{key: photo[key] for key in sorted(photo, key=key_position)} for photo in photos]
+    return json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
+
+
+def key_position(key: str) -> tuple[int, str]:
+    return (PHOTO_KEYS.index(key), "") if key in PHOTO_KEYS else (len(PHOTO_KEYS), key)
+
+
+def require_permutation(photos: list[dict], ordered_full_names: list[str]) -> None:
+    current = Counter(photo["full"] for photo in photos)
+    submitted = Counter(ordered_full_names)
+    if submitted == current:
+        return
+    problems = []
+    missing = sorted(name for name in current if name not in submitted)
+    unknown = sorted(name for name in submitted if name not in current)
+    duplicated = sorted(name for name, count in submitted.items() if count > 1)
+    if missing:
+        problems.append("missing " + ", ".join(missing))
+    if unknown:
+        problems.append("unknown " + ", ".join(unknown))
+    if duplicated:
+        problems.append("duplicated " + ", ".join(duplicated))
+    raise PhotoListError("The new order must contain every photo exactly once: " + "; ".join(problems))

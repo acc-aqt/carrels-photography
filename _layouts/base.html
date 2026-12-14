@@ -1,0 +1,51 @@
+{%- include page-slug.html -%}
+{%- assign portfolio_gallery = site.data.portfolio.galleries | where: "slug", page_slug | first -%}
+{%- assign page_title = page.title | default: portfolio_gallery.name -%}
+<!DOCTYPE html>
+<html lang="{{ page.lang | default: 'en' }}">
+  <head>
+    <meta charset="UTF-8" />
+    <title>{% if page_title %}{{ page_title | escape }} | {% endif %}carrels.photography</title>
+    {%- if page.description %}
+    <meta name="description" content="{{ page.description | escape }}" />
+    {%- endif %}
+    {%- if layout.robots %}
+    <meta name="robots" content="{{ layout.robots | escape }}" />
+    {%- endif %}
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ '/logos/favicon-32x32.png' | relative_url }}" />
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ '/logos/favicon-16x16.png' | relative_url }}" />
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ '/logos/apple-touch-icon.png' | relative_url }}" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <link href="https://fonts.googleapis.com/css?family=Poppins:400,500,600,700%7CAllura" rel="stylesheet" />
+
+    <link rel="stylesheet" href="{{ '/css/bootstrap.min.css' | relative_url }}" />
+    <link rel="stylesheet" href="{{ '/css/ionicons.css' | relative_url }}" />
+    {%- for stylesheet in layout.vendor_stylesheets %}
+    <link rel="stylesheet" href="{{ stylesheet | relative_url }}" />
+    {%- endfor %}
+    <link rel="stylesheet" href="{{ '/css/base.css' | relative_url }}" />
+    {%- for stylesheet in layout.stylesheets %}
+    <link rel="stylesheet" href="{{ stylesheet | relative_url }}" />
+    {%- endfor %}
+  </head>
+  <body>
+    {% include header.html %}
+
+    {{ content }}
+
+    <footer>
+      <p class="copyright">
+        &copy; {{ site.time | date: "%Y" }} Alexander Carrels | All rights reserved |
+        <a href="{{ '/impressum.html' | relative_url }}" target="_blank">Impressum</a>
+      </p>
+    </footer>
+    {%- for script in layout.vendor_scripts %}
+    <script src="{% if script contains '://' %}{{ script }}{% else %}{{ script | relative_url }}{% endif %}"></script>
+    {%- endfor %}
+    {%- for script in layout.scripts %}
+    <script src="{% if script contains '://' %}{{ script }}{% else %}{{ script | relative_url }}{% endif %}"></script>
+    {%- endfor %}
+  </body>
+</html>

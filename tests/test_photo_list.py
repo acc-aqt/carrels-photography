@@ -1,0 +1,220 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import photo_list
+
+TRAM = {"full": "L1000213_med.jpg", "grid": "L1000213_med_q80.jpg", "width": 1733, "height": 1153, "title": "Munich Tram, 2025", "alt": ""}
+GARDEN = {"full": "DSC0042_med.JPG", "grid": "DSC0042_med_q80.JPG", "width": 1153, "height": 1733, "title": "", "alt": "A palm house"}
+RIVER = {"full": "L1009_med.jpg", "grid": "L1009_med_q80.jpg", "width": 1414, "height": 1414, "title": "Isar, März", "alt": ""}
+
+
+class PhotoListTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.site = Path(self.tmp.name)
+        self.list_file = self.site / "_data" / "photos" / "munich.json"
+        self.list_file.parent.mkdir(parents=True)
+        self.list_file.write_text(
+            json.dumps([TRAM, GARDEN, RIVER], indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def saved_photos(self) -> list[dict]:
+        return json.loads(self.list_file.read_text(encoding="utf-8"))
+
+
+class ReorderTest(PhotoListTestCase):
+    def test_saves_a_permutation_with_every_field_travelling_with_its_photo(self) -> None:
+        result = photo_list.reorder("munich", ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG"], site_root=self.site)
+
+        self.assertEqual(self.saved_photos(), [RIVER, TRAM, GARDEN])
+        self.assertEqual(result, [RIVER, TRAM, GARDEN])
+
+    def test_rejects_orders_that_are_not_an_exact_permutation_and_leaves_the_file_unchanged(self) -> None:
+        before = self.list_file.read_bytes()
+        orders = {
+            "missing": ["L1009_med.jpg", "L1000213_med.jpg"],
+            "unknown": ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG", "NEW_med.jpg"],
+            "duplicated": ["L1009_med.jpg", "L1000213_med.jpg", "L1000213_med.jpg"],
+            "wrong case": ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.jpg"],
+        }
+        for case, order in orders.items():
+            with self.subTest(case):
+                with self.assertRaises(photo_list.PhotoListError):
+                    photo_list.reorder("munich", order, site_root=self.site)
+                self.assertEqual(self.list_file.read_bytes(), before)
+
+    def test_a_no_op_reorder_leaves_the_file_byte_identical(self) -> None:
+        before = self.list_file.read_bytes()
+
+        photo_list.reorder("munich", ["L1000213_med.jpg", "DSC0042_med.JPG", "L1009_med.jpg"], site_root=self.site)
+
+        self.assertEqual(self.list_file.read_bytes(), before)
+
+    def test_writes_photo_fields_in_a_fixed_order(self) -> None:
+        self.list_file.write_text(
+            '[{"alt": "", "title": "Isar, März", "height": 1414, "width": 1414, '
+            '"grid": "L1009_med_q80.jpg", "full": "L1009_med.jpg"}]',
+            encoding="utf-8",
+        )
+
+        photo_list.reorder("munich", ["L1009_med.jpg"], site_root=self.site)
+
+        self.assertEqual(
+            self.list_file.read_text(encoding="utf-8"),
+            "[\n"
+            "  {\n"
+            '    "full": "L1009_med.jpg",\n'
+            '    "grid": "L1009_med_q80.jpg",\n'
+            '    "width": 1414,\n'
+            '    "height": 1414,\n'
+            '    "title": "Isar, März",\n'
+            '    "alt": ""\n'
+            "  }\n"
+            "]\n",
+        )
+
+    def test_rejects_galleries_without_a_photo_list(self) -> None:
+        for page in ("clients", "client-gallery"):
+            (self.site / page).mkdir()
+            (self.site / page / "index.html").write_text("---\nlayout: client\n---\n", encoding="utf-8")
+        for gallery in ("berlin", "clients", "client-gallery", "../munich", "_data/photos/munich", ""):
+            with self.subTest(gallery):
+                with self.assertRaises(photo_list.PhotoListError):
+                    photo_list.reorder(gallery, [], site_root=self.site)
+                with self.assertRaises(photo_list.PhotoListError):
+                    photo_list.check_gallery(gallery, site_root=self.site)
+
+    def test_accepts_galleries_with_a_photo_list(self) -> None:
+        photo_list.check_gallery("munich", site_root=self.site)
+
+
+class AddTest(PhotoListTestCase):
+    def test_puts_new_photos_on_top_in_filename_order(self) -> None:
+        new = [
+            {"full": "L2000_med.jpg", "grid": "L2000_med_q80.jpg", "width": 1733, "height": 1153},
+            {"full": "A100_med.jpg", "grid": "A100_med_q80.jpg", "width": 1153, "height": 1733},
+            {"full": "B7_med.JPG", "grid": "B7_med_q80.JPG", "width": 1414, "height": 1414},
+        ]
+
+        result = photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(
+            [photo["full"] for photo in self.saved_photos()],
+            ["A100_med.jpg", "B7_med.JPG", "L2000_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG", "L1009_med.jpg"],
+        )
+        self.assertEqual([photo["full"] for photo in result.added], ["A100_med.jpg", "B7_med.JPG", "L2000_med.jpg"])
+        self.assertEqual(result.skipped, [])
+
+    def test_skips_duplicates_without_changing_existing_entries_including_their_captions(self) -> None:
+        new = [
+            {"full": "L1000213_med.jpg", "grid": "L1000213_med_q80.jpg", "width": 10, "height": 20, "title": "Replaced"},
+            {"full": "DSC0042_med.jpg", "grid": "DSC0042_med_q80.jpg", "width": 10, "height": 20, "title": "Replaced"},
+            {"full": "A100_med.jpg", "grid": "A100_med_q80.jpg", "width": 1153, "height": 1733},
+        ]
+
+        result = photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(self.saved_photos()[1:], [TRAM, GARDEN, RIVER])
+        self.assertEqual([photo["full"] for photo in result.added], ["A100_med.jpg"])
+        self.assertEqual(
+            result.skipped,
+            [
+                photo_list.Skipped("DSC0042_med.jpg", "DSC0042_med.jpg is already in the photo list"),
+                photo_list.Skipped("L1000213_med.jpg", "L1000213_med.jpg is already in the photo list"),
+            ],
+        )
+
+    def test_adds_a_photo_selected_twice_only_once(self) -> None:
+        photo = {"full": "A100_med.jpg", "grid": "A100_med_q80.jpg", "width": 1153, "height": 1733}
+
+        result = photo_list.add("munich", [photo, dict(photo)], site_root=self.site)
+
+        self.assertEqual([photo["full"] for photo in self.saved_photos()].count("A100_med.jpg"), 1)
+        self.assertEqual(
+            result.skipped, [photo_list.Skipped("A100_med.jpg", "another selected photo is also named A100_med.jpg")]
+        )
+
+    def test_skipping_every_photo_leaves_the_file_byte_identical(self) -> None:
+        before = self.list_file.read_bytes()
+
+        result = photo_list.add("munich", [dict(TRAM, title="Replaced")], site_root=self.site)
+
+        self.assertEqual(self.list_file.read_bytes(), before)
+        self.assertEqual(result.added, [])
+
+    def test_writes_every_field_keeping_extension_case_and_captions(self) -> None:
+        new = [
+            {"full": "B7_med.JPG", "grid": "B7_med_q80.JPG", "width": 1414, "height": 1415, "title": "Isar, März"},
+            {"full": "C8_med.jpg", "grid": "C8_med_q80.jpg", "width": 1733, "height": 1153},
+        ]
+
+        photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(
+            self.saved_photos()[:2],
+            [
+                {"full": "B7_med.JPG", "grid": "B7_med_q80.JPG", "width": 1414, "height": 1415, "title": "Isar, März", "alt": ""},
+                {"full": "C8_med.jpg", "grid": "C8_med_q80.jpg", "width": 1733, "height": 1153, "title": "", "alt": ""},
+            ],
+        )
+
+    def test_stores_empty_captions_as_no_caption(self) -> None:
+        captions = {"A1_med.jpg": "", "A2_med.jpg": "   ", "A3_med.jpg": None, "A4_med.jpg": "  Tram  "}
+        new = [
+            {"full": full, "grid": full.replace("_med", "_med_q80"), "width": 1, "height": 1, "title": title}
+            for full, title in captions.items()
+        ]
+
+        photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual([photo["title"] for photo in self.saved_photos()[:4]], ["", "", "", "Tram"])
+
+    def test_tells_which_photos_add_would_skip_before_they_are_resized(self) -> None:
+        reasons = photo_list.skip_reasons(
+            "munich",
+            ["A100_med.jpg", "dsc0042_med.JPG", "L1000213_med.jpg", "a100_med.JPG", "B7_med.jpg"],
+            site_root=self.site,
+        )
+
+        self.assertEqual(
+            reasons,
+            [
+                None,
+                "dsc0042_med.JPG is already in the photo list",
+                "L1000213_med.jpg is already in the photo list",
+                "another selected photo is also named a100_med.JPG",
+                None,
+            ],
+        )
+
+    def test_skip_reasons_match_what_add_skips(self) -> None:
+        names = ["L1000213_med.jpg", "A100_med.jpg", "a100_med.jpg"]
+        new = [{"full": name, "grid": name, "width": 1, "height": 1} for name in names]
+
+        reasons = photo_list.skip_reasons("munich", names, site_root=self.site)
+        result = photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(
+            sorted(skipped.reason for skipped in result.skipped), sorted(reason for reason in reasons if reason)
+        )
+
+    def test_rejects_galleries_without_a_photo_list(self) -> None:
+        (self.site / "clients").mkdir()
+        (self.site / "clients" / "index.html").write_text("---\nlayout: client\n---\n", encoding="utf-8")
+        photo = {"full": "A100_med.jpg", "grid": "A100_med_q80.jpg", "width": 1153, "height": 1733}
+        for gallery in ("berlin", "clients", "client-gallery", ""):
+            with self.subTest(gallery):
+                with self.assertRaises(photo_list.PhotoListError):
+                    photo_list.add(gallery, [photo], site_root=self.site)
+
+
+if __name__ == "__main__":
+    unittest.main()
