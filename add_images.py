@@ -23,9 +23,10 @@ from pathlib import Path
 
 import photo_list
 
-REPO_ROOT = Path(__file__).resolve().parent
 JPEG_EXTENSIONS = {".jpg", ".jpeg"}
-VARIANTS = (("_med", 100), ("_med_q80", 80))
+FULL_SUFFIX = "_med"
+GRID_SUFFIX = "_med_q80"
+VARIANTS = ((FULL_SUFFIX, 100), (GRID_SUFFIX, 80))
 REQUIRED_RESIZE_FLAGS = ("--quality", "--output-directory")
 TOOLBOX_HINT = (
     "Install the new image-processing toolbox with pipx so that it replaces the old "
@@ -58,16 +59,26 @@ def check_resize_images() -> None:
     except FileNotFoundError:
         raise AddImagesError("resize-images is not on your PATH. " + TOOLBOX_HINT) from None
     missing = [flag for flag in REQUIRED_RESIZE_FLAGS if flag not in result.stdout]
-    if result.returncode != 0 or missing:
+    if missing:
         raise AddImagesError(
-            "The resize-images on your PATH is an old version without " + " and ".join(missing or REQUIRED_RESIZE_FLAGS)
-            + ". " + TOOLBOX_HINT
+            "The resize-images on your PATH is an old version without " + " and ".join(missing) + ". " + TOOLBOX_HINT
         )
+    if result.returncode != 0:
+        raise AddImagesError(
+            f"resize-images --help failed with exit code {result.returncode}: {result.stderr.strip()}"
+        )
+
+
+def macos_tool_missing(tool: str) -> AddImagesError:
+    return AddImagesError(f"{tool} is not on your PATH. It comes with macOS; add_images.py only runs on a Mac.")
 
 
 def pick_photos(gallery: str, start_folder: Path | None) -> list[Path]:
     arguments = [gallery] + ([str(start_folder.resolve())] if start_folder else [])
-    result = subprocess.run(["osascript", "-", *arguments], input=PICKER_SCRIPT, capture_output=True, text=True)
+    try:
+        result = subprocess.run(["osascript", "-", *arguments], input=PICKER_SCRIPT, capture_output=True, text=True)
+    except FileNotFoundError:
+        raise macos_tool_missing("osascript") from None
     if result.returncode != 0:
         if "-128" in result.stderr:
             return []
@@ -87,21 +98,6 @@ def variant_name(original: Path, suffix: str) -> str:
     return f"{original.stem}{suffix}{original.suffix}"
 
 
-def duplicate_reasons(gallery: str, originals: list[Path]) -> list[str | None]:
-    listed = set(photo_list.already_listed(gallery, [variant_name(path, "_med") for path in originals]))
-    reasons, seen = [], set()
-    for original in originals:
-        full = variant_name(original, "_med")
-        if full in listed:
-            reasons.append(f"{full} is already in the photo list")
-        elif photo_list.file_key(full) in seen:
-            reasons.append(f"another selected photo is also named {full}")
-        else:
-            seen.add(photo_list.file_key(full))
-            reasons.append(None)
-    return reasons
-
-
 def resize(originals: list[Path], images_folder: Path) -> None:
     for suffix, quality in VARIANTS:
         result = subprocess.run(
@@ -119,9 +115,12 @@ def resize(originals: list[Path], images_folder: Path) -> None:
 
 
 def image_size(image: Path) -> tuple[int, int]:
-    result = subprocess.run(
-        ["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(image)], capture_output=True, text=True
-    )
+    try:
+        result = subprocess.run(
+            ["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(image)], capture_output=True, text=True
+        )
+    except FileNotFoundError:
+        raise macos_tool_missing("sips") from None
     values = dict(line.strip().split(": ", 1) for line in result.stdout.splitlines() if line.startswith("  "))
     try:
         return int(values["pixelWidth"]), int(values["pixelHeight"])
@@ -130,9 +129,9 @@ def image_size(image: Path) -> tuple[int, int]:
 
 
 def new_photo(original: Path, images_folder: Path) -> dict:
-    full = variant_name(original, "_med")
+    full = variant_name(original, FULL_SUFFIX)
     width, height = image_size(images_folder / full)
-    return {"full": full, "grid": variant_name(original, "_med_q80"), "width": width, "height": height}
+    return {"full": full, "grid": variant_name(original, GRID_SUFFIX), "width": width, "height": height}
 
 
 def wants_captions() -> bool:
@@ -140,9 +139,12 @@ def wants_captions() -> bool:
 
 
 def ask_caption(image: Path) -> str:
-    preview = subprocess.Popen(
-        ["qlmanage", "-p", str(image)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-    )
+    try:
+        preview = subprocess.Popen(
+            ["qlmanage", "-p", str(image)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+    except FileNotFoundError:
+        raise macos_tool_missing("qlmanage") from None
     try:
         return input(f"Caption for {image.name} (Enter for none): ")
     finally:
@@ -156,20 +158,23 @@ def add_captions(photos: list[dict], images_folder: Path) -> None:
 
 
 def add_images(gallery: str, originals: list[Path]) -> None:
-    images_folder = REPO_ROOT / gallery / "images"
-    reasons = duplicate_reasons(gallery, originals)
-    new = [original for original, reason in zip(originals, reasons) if reason is None]
-    if new:
-        resize(new, images_folder)
-    photos = [new_photo(path, images_folder) for path in new]
-    if photos and wants_captions():
-        add_captions(photos, images_folder)
-    photo_list.add(gallery, photos)
+    images_folder = photo_list.REPO_ROOT / gallery / "images"
+    reasons = photo_list.skip_reasons(gallery, [variant_name(path, FULL_SUFFIX) for path in originals])
     for original, reason in zip(originals, reasons):
         if reason:
             print(f"skipped  {original.name}: {reason}")
-        else:
-            print(f"added    {original.name} as {gallery}/images/{variant_name(original, '_med')}")
+    new = {variant_name(path, FULL_SUFFIX): path for path, reason in zip(originals, reasons) if reason is None}
+    if not new:
+        return
+    resize(list(new.values()), images_folder)
+    photos = [new_photo(path, images_folder) for path in new.values()]
+    if wants_captions():
+        add_captions(photos, images_folder)
+    result = photo_list.add(gallery, photos)
+    for skipped in result.skipped:
+        print(f"skipped  {new[skipped.full].name}: {skipped.reason}")
+    for photo in result.added:
+        print(f"added    {new[photo['full']].name} as {gallery}/images/{photo['full']}")
 
 
 def main() -> int:
@@ -178,9 +183,12 @@ def main() -> int:
     parser.add_argument("photos", nargs="*", type=Path, help="JPEGs to add; without them a Finder picker opens")
     parser.add_argument("--from", dest="start_folder", type=Path, help="folder the Finder picker starts in")
     args = parser.parse_args()
+    try:
+        photo_list.check_gallery(args.gallery)
+    except photo_list.PhotoListError as error:
+        parser.error(str(error))
 
     try:
-        photo_list.photo_list_path(args.gallery)
         check_resize_images()
         originals = args.photos or pick_photos(args.gallery, args.start_folder)
         if not originals:
