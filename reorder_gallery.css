@@ -99,3 +99,22 @@ body[data-reorder-columns="2"] .main-section .grid-sizer,
 body[data-reorder-columns="2"] .p-grid-isotope .p-item {
   width: 50%;
 }
+
+/* Tile widths, and so the masonry placement, depend on the grid's pixel width.
+   Show 4, 3 and 2 columns at the widest window that has them on the live site
+   (the breakpoints in css/gallery.css, minus the body's 10px side padding). */
+body[data-reorder-columns] .main-section {
+  margin: 0 auto;
+}
+
+body[data-reorder-columns="4"] .main-section {
+  max-width: 1180px;
+}
+
+body[data-reorder-columns="3"] .main-section {
+  max-width: 880px;
+}
+
+body[data-reorder-columns="2"] .main-section {
+  max-width: 580px;
+}
