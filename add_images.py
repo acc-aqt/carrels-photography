@@ -8,8 +8,10 @@ Run from the repo root:
 Without photo paths, a Finder picker opens (starting in --from if given).
 Each new photo is resized with resize-images into <gallery>/images/ as
 <stem>_med (2 MP, quality 100) and <stem>_med_q80 (2 MP, quality 80) and put
-at the top of _data/photos/<gallery>.json. Photos already in the list are
-skipped. The originals are never changed and nothing is committed to git.
+at the top of _data/photos/<gallery>.json. If you choose to set captions, each
+new photo opens in Quick Look while you type its caption; an empty answer
+leaves it without one. Photos already in the list are skipped. The originals
+are never changed and nothing is committed to git.
 """
 
 from __future__ import annotations
@@ -133,13 +135,36 @@ def new_photo(original: Path, images_folder: Path) -> dict:
     return {"full": full, "grid": variant_name(original, "_med_q80"), "width": width, "height": height}
 
 
+def wants_captions() -> bool:
+    return input("Set captions for the new photos? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def ask_caption(image: Path) -> str:
+    preview = subprocess.Popen(
+        ["qlmanage", "-p", str(image)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
+    try:
+        return input(f"Caption for {image.name} (Enter for none): ")
+    finally:
+        preview.terminate()
+        preview.wait()
+
+
+def add_captions(photos: list[dict], images_folder: Path) -> None:
+    for photo in sorted(photos, key=lambda photo: photo["full"]):
+        photo["title"] = ask_caption(images_folder / photo["full"])
+
+
 def add_images(gallery: str, originals: list[Path]) -> None:
     images_folder = REPO_ROOT / gallery / "images"
     reasons = duplicate_reasons(gallery, originals)
     new = [original for original, reason in zip(originals, reasons) if reason is None]
     if new:
         resize(new, images_folder)
-    photo_list.add(gallery, [new_photo(path, images_folder) for path in new])
+    photos = [new_photo(path, images_folder) for path in new]
+    if photos and wants_captions():
+        add_captions(photos, images_folder)
+    photo_list.add(gallery, photos)
     for original, reason in zip(originals, reasons):
         if reason:
             print(f"skipped  {original.name}: {reason}")
@@ -165,6 +190,10 @@ def main() -> int:
         add_images(args.gallery, originals)
     except (photo_list.PhotoListError, AddImagesError) as error:
         print(error, file=sys.stderr)
+        return 1
+    except (EOFError, KeyboardInterrupt):
+        print("\nCancelled: the photo list was not changed. Resized images already written stay in the gallery's"
+              " images folder; delete them or run the add again.", file=sys.stderr)
         return 1
     return 0
 
