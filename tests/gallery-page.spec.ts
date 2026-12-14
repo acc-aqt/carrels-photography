@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
-import parityReference from "./parity/galleries.json";
-import { expectSharedFooter, expectSharedHeader } from "./site";
+import { expectSharedFooter, expectSharedHeader, photoLists } from "./site";
 
-const convertedGalleries = Object.keys(parityReference);
+const convertedGalleries = Object.keys(photoLists);
 
 const galleryHeadings: Record<string, { title: string; description: string }> = {
   analog: { title: "Selected frames on film", description: "35mm and medium format" },
@@ -12,8 +11,6 @@ const galleryHeadings: Record<string, { title: string; description: string }> = 
     description: "including fragments from personal projects, client work, and elsewhere",
   },
 };
-
-const parity = parityReference as Record<string, { grid: string }[]>;
 
 for (const slug of convertedGalleries) {
   test.describe(`/${slug}/ as served (JavaScript disabled)`, () => {
@@ -68,8 +65,8 @@ for (const slug of convertedGalleries) {
       page.on("request", (request) => {
         if (request.resourceType() === "image") requestedImages.push(decodeURI(new URL(request.url()).pathname));
       });
-      const firstPhoto = parity[slug][0].grid;
-      const lastPhoto = parity[slug].at(-1)!.grid;
+      const firstPhoto = `/${slug}/images/${photoLists[slug][0].grid}`;
+      const lastPhoto = `/${slug}/images/${photoLists[slug].at(-1)!.grid}`;
 
       await page.goto(`/${slug}/`, { waitUntil: "networkidle" });
       expect(requestedImages).toContain(firstPhoto);

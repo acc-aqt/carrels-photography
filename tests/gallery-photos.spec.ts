@@ -1,17 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
-import reference from "./parity/galleries.json";
+import portfolio from "../_data/portfolio.json";
+import { photoLists } from "./site";
 
-type Photo = {
+type RenderedPhoto = {
   grid: string;
   full: string;
   width: number;
   height: number;
-  title: string;
+  title: string | null;
 };
 
-const galleries = reference as Record<string, Photo[]>;
-
-async function renderedPhotos(page: Page): Promise<Photo[]> {
+async function renderedPhotos(page: Page): Promise<RenderedPhoto[]> {
   return page.evaluate(() => {
     const sitePath = (url: string) => decodeURI(new URL(url, document.baseURI).pathname);
     const photoLinks = [...document.querySelectorAll("a")].filter(
@@ -25,7 +24,7 @@ async function renderedPhotos(page: Page): Promise<Photo[]> {
         full: sitePath(link.getAttribute("href")!),
         width: Number(img.getAttribute("width")),
         height: Number(img.getAttribute("height")),
-        title: link.getAttribute("data-title") ?? "",
+        title: link.getAttribute("data-title"),
       };
     });
   });
@@ -34,16 +33,29 @@ async function renderedPhotos(page: Page): Promise<Photo[]> {
 test.describe("gallery content as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });
 
-  for (const [slug, photos] of Object.entries(galleries)) {
-    test(`/${slug}/ shows the reference photos in order`, async ({ page }) => {
+  for (const [slug, photos] of Object.entries(photoLists)) {
+    test(`/${slug}/ shows the photos of its photo list in order`, async ({ page }) => {
       const response = await page.goto(`/${slug}/`);
       expect(response?.status()).toBe(200);
-      expect(await renderedPhotos(page)).toEqual(photos);
+      expect(await renderedPhotos(page)).toEqual(
+        photos.map((photo) => ({
+          grid: `/${slug}/images/${photo.grid}`,
+          full: `/${slug}/images/${photo.full}`,
+          width: photo.width,
+          height: photo.height,
+          title: photo.title === "" ? null : photo.title,
+        })),
+      );
     });
   }
 });
 
-test("the portfolio menu links exactly the reference galleries", async ({ page }) => {
+test("_data/portfolio.json puts exactly the galleries that have a photo list in the menu", () => {
+  const menuSlugs = portfolio.galleries.filter((gallery) => gallery.menu).map((gallery) => gallery.slug);
+  expect(menuSlugs.sort()).toEqual(Object.keys(photoLists).sort());
+});
+
+test("the rendered Portfolio menu links to exactly the galleries that have a photo list", async ({ page }) => {
   await page.goto("/");
   const portfolioButton = page.getByRole("button", { name: "Portfolio" });
   await portfolioButton.click();
@@ -56,5 +68,5 @@ test("the portfolio menu links exactly the reference galleries", async ({ page }
       );
       return hrefs.map((path) => path.replace(/^\/|\/$/g, "")).sort();
     })
-    .toEqual(Object.keys(galleries).sort());
+    .toEqual(Object.keys(photoLists).sort());
 });
