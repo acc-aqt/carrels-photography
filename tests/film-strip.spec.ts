@@ -701,6 +701,21 @@ test.describe("/analog/ loupe", () => {
     await page.mouse.up();
   });
 
+  test("the loupe hides when the roll or the page scrolls under it", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const link = portraitFrame(page);
+    await hover(page, link);
+    await expect(loupe(page)).toBeVisible();
+
+    await page.getByRole("group", { name: analogRolls[0] }).evaluate((roll) => roll.scrollBy(40, 0));
+    await expect(loupe(page)).toBeHidden();
+
+    await hover(page, link);
+    await expect(loupe(page)).toBeVisible();
+    await page.evaluate(() => window.scrollBy(0, 40));
+    await expect(loupe(page)).toBeHidden();
+  });
+
   test("clicking through the loupe opens that frame in the lightbox and the loupe stays hidden while it is open", async ({
     page,
   }) => {

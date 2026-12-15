@@ -134,6 +134,10 @@ function enableLoupe(sheet) {
     showLoupe(loupe, link, event);
   });
   sheet.addEventListener("pointerleave", hide);
+  sheet.addEventListener("pointerdown", hide);
+  sheet.addEventListener("click", hide);
+  sheet.querySelectorAll(".film-roll").forEach((roll) => roll.addEventListener("scroll", hide));
+  window.addEventListener("scroll", hide);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
