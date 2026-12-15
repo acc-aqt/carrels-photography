@@ -476,6 +476,16 @@ test.describe("home page on a desktop", () => {
     await expect(hint).toBeHidden();
   });
 
+  test("the hint does not show over a lifted print", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+
+    // Well before the hint would go by itself.
+    await expect(table(page).getByText("Drag to explore")).toHaveCSS("opacity", "0", { timeout: 1500 });
+  });
+
   test("the hint goes after the first pan with the arrow keys", async ({ page }) => {
     await openTable(page);
     await expect(table(page).getByText("Drag to explore")).toBeVisible();

@@ -117,6 +117,7 @@ body {
 .lift-layer {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -125,6 +126,10 @@ body {
 
 .lift-layer.is-active {
   background: rgba(20, 16, 14, 0.6);
+}
+
+.table-page:has(.lift-layer.is-active) .table-hint {
+  opacity: 0;
 }
 
 .lifted-print {
@@ -145,6 +150,7 @@ body {
 .lifted-print figcaption {
   margin-top: 14px;
   color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
   font-size: 15px;
   text-align: center;
 }
