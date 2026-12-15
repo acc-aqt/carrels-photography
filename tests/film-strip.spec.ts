@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { galleryLayout, photoLists } from "./site";
 
 const analogRolls = [
@@ -145,5 +145,55 @@ test.describe("/analog/ on a desktop", () => {
     await expect(lightboxImage).toBeVisible();
     await page.locator(".vbox-next").click();
     await expect.poll(shownPhoto).toBe(`/analog/images/${secondRoll[0].full}`);
+  });
+});
+
+test.describe("/analog/ with a mouse", () => {
+  const rollCentre = async (page: Page, film: string) => {
+    const box = (await page.getByRole("group", { name: film }).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  test("dragging a roll pulls it sideways without selecting its edge print", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const edgePrint = (await roll.getByText("▸ 2 ▸ 2A").boundingBox())!;
+    const start = { x: edgePrint.x + 2, y: edgePrint.y + edgePrint.height / 2 };
+
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x - 300, start.y, { steps: 10 });
+    await page.mouse.up();
+
+    expect(await roll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(250);
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe("");
+  });
+
+  test("a drag that ends over a frame doesn't open the lightbox, and a click without movement does", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const lightbox = page.locator(".vbox-overlay");
+    const start = await rollCentre(page, analogRolls[0]);
+
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x - 150, start.y, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(lightbox).toHaveCount(0);
+
+    await page.mouse.click(start.x, start.y);
+    await expect(lightbox).toBeVisible();
+  });
+
+  test("a vertical wheel over a roll scrolls the page and leaves the roll where it is", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const start = await rollCentre(page, analogRolls[0]);
+
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.wheel(0, 400);
+
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await roll.evaluate((element) => element.scrollLeft)).toBe(0);
   });
 });

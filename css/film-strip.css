@@ -93,3 +93,13 @@
 .film-edge-number {
     bottom: calc(2px - var(--rebate));
 }
+
+/* Mouse drag (#44) */
+.film-roll {
+    cursor: grab;
+}
+
+.film-roll.is-dragging {
+    cursor: grabbing;
+    user-select: none;
+}
