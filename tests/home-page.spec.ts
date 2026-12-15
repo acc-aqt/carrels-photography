@@ -298,6 +298,43 @@ test.describe("home page on a desktop", () => {
     expect(await focusedPrint()).toEqual(focused);
   });
 
+  test("lifting leaves the URL and history unchanged", async ({ page }) => {
+    await openTable(page);
+    const historyLength = await page.evaluate(() => history.length);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    await expect(liftedPrint(page)).toBeVisible();
+
+    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/");
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  });
+
+  test("lifting is animated", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+
+    expect(await liftedPrint(page).evaluate((figure) => figure.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  });
+
+  test.describe("with reduced motion preferred", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("lifting and putting back happen without animation", async ({ page }) => {
+      await openTable(page);
+      const { point } = await printPoint(page, () => true);
+
+      await page.mouse.click(point.x, point.y);
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+
+      await page.keyboard.press("Escape");
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await expect(liftedPrint(page)).toHaveCount(0);
+    });
+  });
+
   for (const [direction, step] of Object.entries({
     left: { x: 600, y: 0 },
     down: { x: 0, y: -400 },
@@ -334,6 +371,21 @@ test.describe("home page on a phone", () => {
     const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
     expect(moved).toMatchObject({ x: print.x - 100, y: print.y - 300 });
     expect(await page.evaluate(() => [scrollX, scrollY, document.scrollingElement!.scrollTop])).toEqual([0, 0, 0]);
+  });
+
+  test("tapping a print lifts it to about the width of the screen", async ({ page }) => {
+    await openTable(page);
+    const { point, photo } = await printPoint(page, (photo) => photo.width > photo.height);
+
+    await page.touchscreen.tap(point.x, point.y);
+
+    const image = liftedPrint(page).getByRole("img");
+    await expect.poll(() => imagePath(image)).toBe(photo.grid);
+    await image.evaluate((image) => Promise.all(image.getAnimations().map((animation) => animation.finished)));
+    const box = (await image.boundingBox())!;
+    expect(box.width / 390).toBeGreaterThan(0.85);
+    expect(box.width / 390).toBeLessThan(0.95);
+    expect(box.x + box.width / 2).toBeCloseTo(195, 0);
   });
 
   test("prints are smaller than on a desktop", async ({ page }) => {
