@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse, unquote
 
+from photo_list import IMAGE_KEYS
+
 # crude but effective attribute matcher: attr="..."/attr='...'
 ATTR_RE = re.compile(
     r"""(?P<attr>src|href|data-src|data-href|poster)\s*=\s*(?P<q>["'])(?P<val>.*?)(?P=q)""",
@@ -84,9 +86,6 @@ def gather_referenced_files(files: list[Path], repo_root: Path) -> set[Path]:
     return referenced
 
 
-PHOTO_IMAGE_KEYS = ("full", "grid", "thumb")
-
-
 def photo_list_files(repo_root: Path) -> set[Path]:
     """Every image named in a gallery's photo list, _data/photos/<slug>.json.
 
@@ -97,7 +96,7 @@ def photo_list_files(repo_root: Path) -> set[Path]:
     for photo_list in (repo_root / "_data" / "photos").glob("*.json"):
         images = repo_root / photo_list.stem / "images"
         for photo in json.loads(photo_list.read_text(encoding="utf-8")):
-            used.update((images / photo[key]).resolve() for key in PHOTO_IMAGE_KEYS if photo.get(key))
+            used.update((images / photo[key]).resolve() for key in IMAGE_KEYS if photo.get(key))
     return used
 
 
