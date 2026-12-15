@@ -149,6 +149,13 @@ async function imagePath(image: Locator) {
   return image.evaluate((image) => decodeURI(new URL((image as HTMLImageElement).src).pathname));
 }
 
+/** Waits until the lifted print has finished moving into place. */
+async function liftFinished(page: Page) {
+  await liftedPrint(page).evaluate((figure) =>
+    Promise.all(figure.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+}
+
 function liftedPrint(page: Page) {
   return page.getByRole("figure");
 }
@@ -282,7 +289,7 @@ test.describe("home page on a desktop", () => {
     await openTable(page);
     const first = await printPoint(page, (photo) => photo.title !== "");
     await page.mouse.click(first.point.x, first.point.y);
-    await expect(liftedPrint(page)).toBeVisible();
+    await liftFinished(page);
     const second = await printPoint(page, (photo) => photo.thumb !== first.photo.thumb);
 
     await page.mouse.click(second.point.x, second.point.y);
@@ -303,7 +310,7 @@ test.describe("home page on a desktop", () => {
       await openTable(page);
       const { point, photo } = await printPoint(page, () => true);
       await page.mouse.click(point.x, point.y);
-      await expect(liftedPrint(page)).toBeVisible();
+      await liftFinished(page);
 
       await putBack(page);
 
@@ -537,7 +544,7 @@ test.describe("home page on a phone", () => {
 
     const image = liftedPrint(page).getByRole("img");
     await expect.poll(() => imagePath(image)).toBe(photo.grid);
-    await image.evaluate((image) => Promise.all(image.getAnimations().map((animation) => animation.finished)));
+    await liftFinished(page);
     const box = (await image.boundingBox())!;
     expect(box.width / 390).toBeGreaterThan(0.85);
     expect(box.width / 390).toBeLessThan(0.95);
