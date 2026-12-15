@@ -37,5 +37,30 @@ class FilmPromptTest(unittest.TestCase):
                 self.assertEqual(fields, {"film": "Ilford HP5+", "format": "120"})
 
 
+class ResizeTest(unittest.TestCase):
+    def test_writes_full_grid_and_thumb_variants(self) -> None:
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as run:
+            add_images.resize([Path("/photos/L1.jpg")], Path("/repo/munich/images"))
+
+        variants = []
+        for call in run.call_args_list:
+            command = call.args[0]
+            option = lambda flag: command[command.index(flag) + 1]
+            variants.append((option("--suffix"), option("--target-mp"), option("--quality")))
+        self.assertEqual(variants, [("_med", "2", "100"), ("_med_q80", "2", "80"), ("_thumb", "0.24", "75")])
+
+
+class NewPhotoTest(unittest.TestCase):
+    def test_names_the_thumb_after_the_original(self) -> None:
+        with mock.patch.object(add_images, "image_size", return_value=(1733, 1153)):
+            photo = add_images.new_photo(Path("/photos/L1000213.JPG"), Path("/repo/munich/images"))
+
+        self.assertEqual(
+            photo,
+            {"full": "L1000213_med.JPG", "grid": "L1000213_med_q80.JPG", "thumb": "L1000213_thumb.JPG",
+             "width": 1733, "height": 1153},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

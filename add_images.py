@@ -7,10 +7,11 @@ Run from the repo root:
 
 Without photo paths, a Finder picker opens (starting in --from if given).
 Each new photo is resized with resize-images into <gallery>/images/ as
-<stem>_med (2 MP, quality 100) and <stem>_med_q80 (2 MP, quality 80) and put
-at the top of _data/photos/<gallery>.json. If you choose to set captions, each
-new photo opens in Quick Look while you type its caption; an empty answer
-leaves it without one. An optional film stock (and whether it was 120 film) is
+<stem>_med (2 MP, quality 100), <stem>_med_q80 (2 MP, quality 80) and
+<stem>_thumb (0.24 MP, quality 75) and put at the top of
+_data/photos/<gallery>.json. If you choose to set captions, each new photo
+opens in Quick Look while you type its caption; an empty answer leaves it
+without one. An optional film stock (and whether it was 120 film) is
 saved on every new photo; Enter skips it for digital photos. Photos already in
 the list are skipped. The originals are never changed and nothing is committed
 to git.
@@ -28,7 +29,8 @@ import photo_list
 JPEG_EXTENSIONS = {".jpg", ".jpeg"}
 FULL_SUFFIX = "_med"
 GRID_SUFFIX = "_med_q80"
-VARIANTS = ((FULL_SUFFIX, 100), (GRID_SUFFIX, 80))
+THUMB_SUFFIX = "_thumb"
+VARIANTS = ((FULL_SUFFIX, "2", 100), (GRID_SUFFIX, "2", 80), (THUMB_SUFFIX, "0.24", 75))
 REQUIRED_RESIZE_FLAGS = ("--quality", "--output-directory")
 TOOLBOX_HINT = (
     "Install the new image-processing toolbox with pipx so that it replaces the old "
@@ -101,11 +103,11 @@ def variant_name(original: Path, suffix: str) -> str:
 
 
 def resize(originals: list[Path], images_folder: Path) -> None:
-    for suffix, quality in VARIANTS:
+    for suffix, megapixels, quality in VARIANTS:
         result = subprocess.run(
             [
                 "resize-images",
-                "--target-mp", "2",
+                "--target-mp", megapixels,
                 "--quality", str(quality),
                 "--suffix", suffix,
                 "--output-directory", str(images_folder),
@@ -133,7 +135,13 @@ def image_size(image: Path) -> tuple[int, int]:
 def new_photo(original: Path, images_folder: Path) -> dict:
     full = variant_name(original, FULL_SUFFIX)
     width, height = image_size(images_folder / full)
-    return {"full": full, "grid": variant_name(original, GRID_SUFFIX), "width": width, "height": height}
+    return {
+        "full": full,
+        "grid": variant_name(original, GRID_SUFFIX),
+        "thumb": variant_name(original, THUMB_SUFFIX),
+        "width": width,
+        "height": height,
+    }
 
 
 def ask_film() -> dict:
