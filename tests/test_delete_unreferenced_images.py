@@ -51,6 +51,19 @@ class SiteScanTest(unittest.TestCase):
 
         self.assertEqual(self.listed_for_deletion("img"), {"img/unused.jpg"})
 
+    def test_images_named_in_a_photo_list_are_kept_even_if_no_page_references_them(self) -> None:
+        for name in ("A_med.jpg", "A_med_q80.jpg", "A_thumb.jpg", "B_med.jpg", "B_med_q80.jpg", "unused.jpg"):
+            write(self.repo / "munich" / "images" / name)
+        write(
+            self.repo / "_data" / "photos" / "munich.json",
+            '[{"full": "A_med.jpg", "grid": "A_med_q80.jpg", "thumb": "A_thumb.jpg", "width": 1, "height": 1,'
+            ' "title": "", "alt": "", "film": "Kodak Portra 160", "format": "35mm"},'
+            ' {"full": "B_med.jpg", "grid": "B_med_q80.jpg", "width": 1, "height": 1, "title": "", "alt": ""}]',
+        )
+        write(self.site / "index.html", "<p></p>")
+
+        self.assertEqual(self.listed_for_deletion("munich/images"), {"munich/images/unused.jpg"})
+
     def test_external_urls_in_css_and_js_are_ignored(self) -> None:
         self.add_image("unused.jpg")
         write(self.site / "index.html", "<p></p>")
