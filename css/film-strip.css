@@ -19,6 +19,7 @@
     overflow-x: auto;
     overflow-y: hidden;
     margin-bottom: 24px;
+    cursor: grab;
 }
 
 .film-strip {
@@ -94,7 +95,7 @@
     bottom: calc(2px - var(--rebate));
 }
 
-/* 120 rolls: square frames, wider rebate, no sprocket holes (#40) */
+/* 120 rolls: square frames, wider rebate, no sprocket holes */
 
 .film-roll[data-format="120"] {
     --frame-w: var(--frame-h);
@@ -174,24 +175,17 @@
     }
 }
 
-/* Mouse drag (#44) */
-.film-roll {
-    cursor: grab;
-}
-
 .film-roll.is-dragging {
     cursor: grabbing;
     user-select: none;
 }
 
-/* Keyboard (#47) */
 .film-roll:focus-visible,
 .film-frame-link:focus-visible {
     outline: 2px solid var(--film-edge-print);
     outline-offset: 2px;
 }
 
-/* Loupe (#48) */
 .film-loupe {
     position: fixed;
     top: 0;

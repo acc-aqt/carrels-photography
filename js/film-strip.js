@@ -1,4 +1,4 @@
-// js/film-strip.js: behaviour of the film-strip rolls (drag, keyboard and loupe come here).
+// js/film-strip.js: behaviour of the film-strip rolls.
 const DRAG_THRESHOLD = 5;
 
 function enableMouseDrag(roll) {
@@ -106,15 +106,15 @@ function showLoupe(loupe, link, event) {
     image.style[property] = imageStyle[property];
   });
 
+  loupe.hidden = false;
   const frame = link.getBoundingClientRect();
-  const radius = loupe.offsetWidth / 2 || 80;
+  const radius = loupe.offsetWidth / 2;
   const x = event.clientX - frame.left;
   const y = event.clientY - frame.top;
   view.style.width = `${frame.width}px`;
   view.style.height = `${frame.height}px`;
   view.style.transform = `translate(${radius - x * LOUPE_ZOOM}px, ${radius - y * LOUPE_ZOOM}px) scale(${LOUPE_ZOOM})`;
   loupe.style.transform = `translate(${event.clientX - radius}px, ${event.clientY - radius}px)`;
-  loupe.hidden = false;
 }
 
 function enableLoupe(sheet) {
