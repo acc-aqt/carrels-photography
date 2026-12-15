@@ -26,7 +26,7 @@ function isForTable(event, element) {
   return event.target === document.body || element.contains(event.target);
 }
 
-export function addPanningFeel(element, pan) {
+export function addPanningFeel(element, pan, { beforePan = () => {} } = {}) {
   const momentum = createMomentum(pan);
   const dismissHint = showHint(element);
 
@@ -44,6 +44,7 @@ export function addPanningFeel(element, pan) {
       event.preventDefault();
       momentum.stop();
       dismissHint();
+      beforePan();
       const distance = wheelDistance(event);
       pan.panBy(distance.x, distance.y);
     },
@@ -56,6 +57,7 @@ export function addPanningFeel(element, pan) {
     event.preventDefault();
     momentum.stop();
     dismissHint();
+    beforePan();
     pan.panBy(direction.x * ARROW_STEP, direction.y * ARROW_STEP);
   });
 }

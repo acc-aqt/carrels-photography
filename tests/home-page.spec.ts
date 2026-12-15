@@ -305,6 +305,11 @@ test.describe("home page on a desktop", () => {
       await page.mouse.click(point.x, point.y);
     },
     "starting a drag": (page: Page) => drag(page, { x: 20, y: 400 }, { x: 0, y: 100 }),
+    "scrolling the wheel": async (page: Page) => {
+      await page.mouse.move(20, 400);
+      await page.mouse.wheel(0, 100);
+    },
+    "pressing an arrow key": (page: Page) => page.keyboard.press("ArrowDown"),
   })) {
     test(`${way} puts the lifted print back`, async ({ page }) => {
       await openTable(page);
@@ -318,6 +323,20 @@ test.describe("home page on a desktop", () => {
       expect((await printsInView(page)).map((print) => print.src)).toContain(`/${photo.slug}/images/${photo.thumb}`);
     });
   }
+
+  test("wheeling several screens away and back leaves no print both lifted and on the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    await page.mouse.move(20, 400);
+    for (let screens = 0; screens < 4; screens++) await page.mouse.wheel(1280, 0);
+    for (let screens = 0; screens < 4; screens++) await page.mouse.wheel(-1280, 0);
+
+    await expect(liftedPrint(page)).toBeHidden();
+    await expect(table(page).locator(".is-lifted")).toHaveCount(0);
+  });
 
   test("a drag that puts the print back also pans the table", async ({ page }) => {
     await openTable(page);

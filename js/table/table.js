@@ -54,4 +54,4 @@ listenForDrags(element, {
   onDragMove: (dx, dy) => table.pan.panBy(-dx, -dy),
   onTap: (event) => lift.tap(event),
 });
-addPanningFeel(element, table.pan);
+addPanningFeel(element, table.pan, { beforePan: () => lift.putBack() });
