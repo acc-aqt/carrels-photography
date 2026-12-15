@@ -1,5 +1,3 @@
-// Momentum: after a drag is let go while moving, the table carries on and slows to a stop.
-
 import { reducedMotion } from "./media.js";
 
 const VELOCITY_WINDOW = 100;

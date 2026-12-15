@@ -1,5 +1,3 @@
-// Chunks: square regions of the endlessly repeated tile, rendered only near the viewport.
-
 import { sizePrint } from "./print.js";
 
 const CELLS_PER_CHUNK = 3;

@@ -1,5 +1,3 @@
-// The "Drag to explore" hint: shown on load, gone after the first pan or a few seconds.
-
 const SHOWN_FOR = 4000;
 
 /** Shows the hint on the table and returns a function that fades it out. */

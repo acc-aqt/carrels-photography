@@ -1,4 +1,3 @@
-// Lifting: bringing one print forward, straight and enlarged with its grid image and a caption.
 // The lifted print is a copy laid over the table, so it survives its chunk being removed.
 
 import { placementOf } from "./chunks.js";

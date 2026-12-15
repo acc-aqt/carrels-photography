@@ -1,5 +1,3 @@
-// The tile: every photo once, at a seeded position, size and tilt. Same photos, same tile.
-
 const TILE_SEED = 35;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;

@@ -1,6 +1,3 @@
-// Pointer input: one pointer at a time (mouse or one finger). Moving more than DRAG_THRESHOLD
-// pixels is a drag; anything less is a tap.
-
 const DRAG_THRESHOLD = 5;
 
 export function listenForDrags(element, { onDragStart = () => {}, onDragMove, onDragEnd = () => {}, onTap = () => {} }) {

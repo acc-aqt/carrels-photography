@@ -1,5 +1,3 @@
-// Pan state: where the viewport's top-left corner is on the table. Every pan goes through here.
-
 export function createPan(onChange) {
   let x = 0;
   let y = 0;

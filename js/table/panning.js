@@ -1,6 +1,3 @@
-// How panning feels beyond the drag itself: momentum after letting go, the scroll wheel, the arrow keys
-// and a hint that the table can be dragged.
-
 import { createMomentum } from "./momentum.js";
 import { showHint } from "./hint.js";
 

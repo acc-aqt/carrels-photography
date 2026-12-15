@@ -1,5 +1,3 @@
-// Prints are focusable: when the keyboard focuses a print outside the view, the table pans to it.
-
 function isInside(inner, outer) {
   return inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom;
 }

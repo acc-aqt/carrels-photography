@@ -1,5 +1,3 @@
-// The home page's infinite table: wires the tile layout, chunk rendering, pan state and input.
-
 import { layoutTile } from "./layout.js";
 import { createChunkRenderer } from "./chunks.js";
 import { createPan } from "./pan.js";
