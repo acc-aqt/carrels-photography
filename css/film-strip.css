@@ -111,3 +111,13 @@
     height: 100%;
     transform: none;
 }
+
+/* Mouse drag (#44) */
+.film-roll {
+    cursor: grab;
+}
+
+.film-roll.is-dragging {
+    cursor: grabbing;
+    user-select: none;
+}
