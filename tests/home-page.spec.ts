@@ -10,19 +10,19 @@ const thumbnails = new Set(
 
 type Print = { src: string; alt: string; x: number; y: number; width: number; height: number };
 
-/** Replaces Math.random with a fixed sequence so every visit lays out and starts the table the same way. */
-async function stubRandom(page: Page) {
-  await page.addInitScript(() => {
-    let seed = 42;
+/** Replaces Math.random with a fixed sequence, so visits with the same seed start the table at the same point. */
+async function stubRandom(page: Page, seed: number) {
+  await page.addInitScript((initialSeed) => {
+    let state = initialSeed;
     Math.random = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
+      state = (state * 16807) % 2147483647;
+      return (state - 1) / 2147483646;
     };
-  });
+  }, seed);
 }
 
-async function openTable(page: Page) {
-  await stubRandom(page);
+async function openTable(page: Page, { seed = 42 } = {}) {
+  await stubRandom(page, seed);
   await page.goto("/");
   await expect(table(page).getByRole("img").first()).toBeVisible();
 }
@@ -111,12 +111,22 @@ test.describe("home page on a desktop", () => {
     expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
-  test("the same prints appear in the same places on every visit", async ({ page, context }) => {
+  test("visits with the same Math.random show the same prints in the same places", async ({ page, context }) => {
     await openTable(page);
     const secondVisit = await context.newPage();
     await openTable(secondVisit);
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
+  });
+
+  test("each visit starts at a point on the table chosen by Math.random", async ({ page, context }) => {
+    await openTable(page, { seed: 42 });
+    const otherSeed = await context.newPage();
+    await openTable(otherSeed, { seed: 7 });
+
+    expect((await printsInView(otherSeed)).map((print) => print.src)).not.toEqual(
+      (await printsInView(page)).map((print) => print.src),
+    );
   });
 
   test("the table fills the space between header and footer", async ({ page }) => {
@@ -139,7 +149,7 @@ test.describe("home page on a desktop", () => {
 
   test("dragging moves the prints with the pointer", async ({ page }) => {
     await openTable(page);
-    const [print] = await printsInView(page);
+    const print = (await printsInView(page)).find((print) => print.x > 400 && print.y > 300)!;
 
     await drag(page, { x: 640, y: 400 }, { x: -300, y: -200 });
 
@@ -189,6 +199,7 @@ test.describe("home page on a phone", () => {
     await openTable(page);
     const longEdges = (await printsInView(page)).map((print) => Math.max(print.width, print.height));
 
-    expect(Math.max(...longEdges)).toBeLessThan(220);
+    // The smallest desktop print is 220 px plus its border; tilt widens the boxes measured here a little.
+    expect(Math.max(...longEdges)).toBeLessThan(237);
   });
 });

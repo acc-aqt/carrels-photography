@@ -41,7 +41,7 @@ const element = document.querySelector(".light-table");
 element.hidden = false;
 element.closest(".table-page").classList.add("has-table");
 const table = createTable(element, readPhotos());
-table.pan.panTo(0, 0);
+table.pan.panTo(Math.random() * table.tile.size, Math.random() * table.tile.size);
 
 listenForDrags(element, {
   onDragMove: (dx, dy) => table.pan.panBy(-dx, -dy),
