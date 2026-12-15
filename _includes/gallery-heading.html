@@ -1,0 +1,9 @@
+{%- if page.title %}
+<section class="portfolio-heading">
+  <h1>{{ page.title | escape }}</h1>
+  {%- if page.description %}
+
+  <p>{{ page.description | escape }}</p>
+  {%- endif %}
+</section>
+{%- endif %}

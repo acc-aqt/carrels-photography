@@ -11,6 +11,8 @@ export type Photo = {
   height: number;
   title: string;
   alt: string;
+  film?: string;
+  format?: string;
 };
 
 const photoListsDir = join(__dirname, "..", "_data", "photos");
@@ -21,6 +23,27 @@ export const photoLists: Record<string, Photo[]> = Object.fromEntries(
     .filter((file) => file.endsWith(".json"))
     .map((file) => [basename(file, ".json"), JSON.parse(readFileSync(join(photoListsDir, file), "utf8"))]),
 );
+
+/** The `layout` in a gallery's front matter (`<slug>/index.html`). */
+export function galleryLayout(slug: string) {
+  const frontMatter = readFileSync(join(__dirname, "..", slug, "index.html"), "utf8");
+  return frontMatter.match(/^layout:\s*(\S+)/m)?.[1];
+}
+
+/**
+ * A gallery's photos in the order the page shows them: list order for the grid, sheet order for the
+ * film strip (one roll per film and format in order of first appearance, list order within a roll).
+ */
+export function displayOrder(slug: string) {
+  const photos = photoLists[slug];
+  if (galleryLayout(slug) !== "film-strip") return photos;
+  const rolls = new Map<string, Photo[]>();
+  for (const photo of photos) {
+    const roll = `${photo.film ?? ""}|${photo.format ?? "35mm"}`;
+    rolls.set(roll, [...(rolls.get(roll) ?? []), photo]);
+  }
+  return [...rolls.values()].flat();
+}
 
 export const galleryPages = Object.keys(photoLists).map((slug) => `/${slug}/`);
 

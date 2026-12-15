@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectSharedFooter, expectSharedHeader, photoLists } from "./site";
+import { displayOrder, expectSharedFooter, expectSharedHeader, photoLists } from "./site";
 
 const convertedGalleries = Object.keys(photoLists);
 
@@ -65,8 +65,8 @@ for (const slug of convertedGalleries) {
       page.on("request", (request) => {
         if (request.resourceType() === "image") requestedImages.push(decodeURI(new URL(request.url()).pathname));
       });
-      const firstPhoto = `/${slug}/images/${photoLists[slug][0].grid}`;
-      const lastPhoto = `/${slug}/images/${photoLists[slug].at(-1)!.grid}`;
+      const firstPhoto = `/${slug}/images/${displayOrder(slug)[0].grid}`;
+      const lastPhoto = `/${slug}/images/${displayOrder(slug).at(-1)!.grid}`;
 
       await page.goto(`/${slug}/`, { waitUntil: "networkidle" });
       expect(requestedImages).toContain(firstPhoto);

@@ -1,0 +1,62 @@
+---
+layout: base
+vendor_stylesheets:
+  - /css/venobox.css
+stylesheets:
+  - /css/gallery.css
+  - /css/film-strip.css
+scripts:
+  - /js/jquery-3.2.1.min.js
+  - /js/venobox.min.js
+  - /js/scripts.js
+  - /js/menu.js
+  - /js/lazy-grid.js
+  - /js/film-strip.js
+---
+{%- include page-slug.html -%}
+{%- assign image_folder = page_slug | append: "/images/" | relative_url -%}
+{%- assign photos = page.photos | default: site.data.photos[page_slug] -%}
+{%- assign roll_keys = "" | split: "" -%}
+{%- assign photo_keys = "" | split: "" -%}
+{%- for photo in photos -%}
+  {%- assign format = photo.format | default: "35mm" -%}
+  {%- assign key = photo.film | default: "" | append: "|" | append: format -%}
+  {%- assign photo_keys = photo_keys | push: key -%}
+  {%- unless roll_keys contains key -%}
+    {%- assign roll_keys = roll_keys | push: key -%}
+  {%- endunless -%}
+{%- endfor -%}
+{%- include gallery-heading.html %}
+
+<section class="main-section film-sheet">
+  {%- for roll_key in roll_keys %}
+  {%- assign roll_parts = roll_key | split: "|" -%}
+  {%- assign film = roll_parts[0] -%}
+  {%- assign format = roll_parts[1] -%}
+  {%- assign frame_number = 0 %}
+  <div class="film-roll" role="group" tabindex="-1" aria-label="{% if film != "" %}{{ film | escape }}, {% endif %}{{ format }} film" data-film="{{ film | escape }}" data-format="{{ format }}">
+    <div class="film-strip">
+      {%- for photo in photos %}
+      {%- if photo_keys[forloop.index0] == roll_key %}
+      {%- assign frame_number = frame_number | plus: 1 -%}
+      {%- assign stock_slot = frame_number | minus: 1 | modulo: 3 -%}
+      {%- if photo.height > photo.width -%}
+        {%- assign orientation = "portrait" -%}
+      {%- elsif photo.height == photo.width -%}
+        {%- assign orientation = "square" -%}
+      {%- else -%}
+        {%- assign orientation = "landscape" -%}
+      {%- endif %}
+      <div class="film-frame" data-orientation="{{ orientation }}">
+        {%- if film != "" and stock_slot == 0 %}
+        <span class="film-edge film-edge-stock" aria-hidden="true">{{ film | upcase | escape }}</span>
+        {%- endif %}
+        {% include photo-link.html photo=photo image_folder=image_folder class="film-frame-link" %}
+        <span class="film-edge film-edge-number" aria-hidden="true">▸ {{ frame_number }} ▸ {{ frame_number }}A</span>
+      </div>
+      {%- endif %}
+      {%- endfor %}
+    </div>
+  </div>
+  {%- endfor %}
+</section>

@@ -10,8 +10,10 @@ Each new photo is resized with resize-images into <gallery>/images/ as
 <stem>_med (2 MP, quality 100) and <stem>_med_q80 (2 MP, quality 80) and put
 at the top of _data/photos/<gallery>.json. If you choose to set captions, each
 new photo opens in Quick Look while you type its caption; an empty answer
-leaves it without one. Photos already in the list are skipped. The originals
-are never changed and nothing is committed to git.
+leaves it without one. An optional film stock (and whether it was 120 film) is
+saved on every new photo; Enter skips it for digital photos. Photos already in
+the list are skipped. The originals are never changed and nothing is committed
+to git.
 """
 
 from __future__ import annotations
@@ -134,6 +136,14 @@ def new_photo(original: Path, images_folder: Path) -> dict:
     return {"full": full, "grid": variant_name(original, GRID_SUFFIX), "width": width, "height": height}
 
 
+def ask_film() -> dict:
+    film = input("Film stock for these photos, e.g. Kodak Portra 160 (Enter for none): ").strip()
+    if not film:
+        return {}
+    is_120 = input("Shot on 120 film? [y/N] ").strip().lower() in ("y", "yes")
+    return {"film": film, "format": "120" if is_120 else "35mm"}
+
+
 def wants_captions() -> bool:
     return input("Set captions for the new photos? [y/N] ").strip().lower() in ("y", "yes")
 
@@ -166,8 +176,9 @@ def add_images(gallery: str, originals: list[Path]) -> None:
     new = {variant_name(path, FULL_SUFFIX): path for path, reason in zip(originals, reasons) if reason is None}
     if not new:
         return
+    film = ask_film()
     resize(list(new.values()), images_folder)
-    photos = [new_photo(path, images_folder) for path in new.values()]
+    photos = [dict(new_photo(path, images_folder), **film) for path in new.values()]
     if wants_captions():
         add_captions(photos, images_folder)
     result = photo_list.add(gallery, photos)
