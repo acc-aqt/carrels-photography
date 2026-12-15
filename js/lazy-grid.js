@@ -1,6 +1,6 @@
 // js/lazy-grid.js
 document.addEventListener("DOMContentLoaded", () => {
-    const grid = document.querySelector(".p-grid-isotope");
+    const grid = document.querySelector(".p-grid-isotope, .film-sheet");
     if (!grid) return; // not a gallery page
   
     const imgs = grid.querySelectorAll("img.lazy[data-src]");

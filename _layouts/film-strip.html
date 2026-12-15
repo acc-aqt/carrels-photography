@@ -1,0 +1,81 @@
+---
+layout: base
+vendor_stylesheets:
+  - /css/venobox.css
+stylesheets:
+  - /css/gallery.css
+  - /css/film-strip.css
+scripts:
+  - /js/jquery-3.2.1.min.js
+  - /js/venobox.min.js
+  - /js/scripts.js
+  - /js/menu.js
+  - /js/lazy-grid.js
+  - /js/film-strip.js
+---
+{%- include page-slug.html -%}
+{%- assign image_folder = page_slug | append: "/images/" | relative_url -%}
+{%- assign photos = site.data.photos[page_slug] -%}
+{%- assign roll_keys = "" | split: "" -%}
+{%- for photo in photos -%}
+  {%- assign format = photo.format | default: "35mm" -%}
+  {%- assign key = photo.film | default: "" | append: "|" | append: format -%}
+  {%- unless roll_keys contains key -%}
+    {%- assign roll_keys = roll_keys | push: key -%}
+  {%- endunless -%}
+{%- endfor -%}
+{%- if page.title %}
+<section class="portfolio-heading">
+  <h1>{{ page.title | escape }}</h1>
+  {%- if page.description %}
+
+  <p>{{ page.description | escape }}</p>
+  {%- endif %}
+</section>
+{%- endif %}
+
+<section class="main-section film-sheet">
+  {%- for roll_key in roll_keys %}
+  {%- assign roll_parts = roll_key | split: "|" -%}
+  {%- assign film = roll_parts[0] -%}
+  {%- assign format = roll_parts[1] -%}
+  {%- assign frame_number = 0 %}
+  <div class="film-roll" role="group" aria-label="{% if film != "" %}{{ film | escape }}, {% endif %}{{ format }} film" data-film="{{ film | escape }}" data-format="{{ format }}">
+    <div class="film-strip">
+      {%- for photo in photos %}
+      {%- assign photo_format = photo.format | default: "35mm" -%}
+      {%- assign photo_key = photo.film | default: "" | append: "|" | append: photo_format -%}
+      {%- if photo_key == roll_key %}
+      {%- assign frame_number = frame_number | plus: 1 -%}
+      {%- assign stock_slot = frame_number | minus: 1 | modulo: 3 -%}
+      {%- if photo.height > photo.width -%}
+        {%- assign orientation = "portrait" -%}
+      {%- elsif photo.height == photo.width -%}
+        {%- assign orientation = "square" -%}
+      {%- else -%}
+        {%- assign orientation = "landscape" -%}
+      {%- endif %}
+      <div class="film-frame" data-orientation="{{ orientation }}">
+        {%- if film != "" and stock_slot == 0 %}
+        <span class="film-edge film-edge-stock" aria-hidden="true">{{ film | upcase | escape }}</span>
+        {%- endif %}
+        <a class="venobox film-frame-link" href="{{ photo.full | uri_escape | prepend: image_folder }}"{% if photo.title and photo.title != "" %} data-title="{{ photo.title | escape }}"{% endif %}>
+          <img
+            class="lazy"
+            src="{{ '/logos/white_square.png' | relative_url }}"
+            data-src="{{ photo.grid | uri_escape | prepend: image_folder }}"
+            width="{{ photo.width }}"
+            height="{{ photo.height }}"
+            alt="{{ photo.alt | escape }}"
+            loading="lazy"
+            decoding="async"
+          />
+        </a>
+        <span class="film-edge film-edge-number" aria-hidden="true">▸ {{ frame_number }} ▸ {{ frame_number }}A</span>
+      </div>
+      {%- endif %}
+      {%- endfor %}
+    </div>
+  </div>
+  {%- endfor %}
+</section>

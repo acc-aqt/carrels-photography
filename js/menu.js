@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const menuIcon = document.querySelector(".menu-nav-icon");
   const portfolioNav = document.querySelector(".portfolio-nav");
   const portfolioToggle = document.querySelector(".portfolio-toggle");
-  const isGalleryPage = document.querySelector(".p-grid-isotope");
+  const isGalleryPage = document.querySelector(".p-grid-isotope, .film-sheet");
 
   menuIcon?.addEventListener("click", (e) => {
     e.preventDefault();

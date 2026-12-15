@@ -1,0 +1,95 @@
+/* css/film-strip.css */
+
+.film-sheet {
+    --film-base: #17130f;
+    --film-edge-print: #f2a33a;
+    --film-hole: #fff;
+    --frame-h: 180px;
+    --frame-w: calc(var(--frame-h) * 1.5);
+    --frame-gap: 10px;
+    --rebate: 40px;
+    --hole-w: 12px;
+    --hole-h: 16px;
+    --hole-pitch: 36px;
+    --hole-offset: 16px;
+    padding-bottom: 40px;
+}
+
+.film-roll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin-bottom: 24px;
+}
+
+.film-strip {
+    --sprockets: repeating-linear-gradient(
+        to right,
+        transparent 0 calc(var(--hole-pitch) - var(--hole-w)),
+        var(--film-hole) calc(var(--hole-pitch) - var(--hole-w)) var(--hole-pitch)
+    );
+    display: flex;
+    gap: var(--frame-gap);
+    width: max-content;
+    padding: var(--rebate) var(--frame-gap);
+    background:
+        var(--sprockets) left 0 top var(--hole-offset) / 100% var(--hole-h) no-repeat,
+        var(--sprockets) left 0 bottom var(--hole-offset) / 100% var(--hole-h) no-repeat,
+        var(--film-base);
+}
+
+.film-frame {
+    position: relative;
+    flex: none;
+    width: var(--frame-w);
+    height: var(--frame-h);
+}
+
+.film-frame-link {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+}
+
+.film-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.film-frame[data-orientation="portrait"] img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--frame-h);
+    height: var(--frame-w);
+    transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.film-frame img.lazy:not(.is-loaded) {
+    visibility: hidden;
+}
+
+.film-edge {
+    position: absolute;
+    left: 4px;
+    color: var(--film-edge-print);
+    font-family: "Courier New", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    line-height: 14px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.film-edge-stock {
+    top: calc(2px - var(--rebate));
+}
+
+.film-edge-number {
+    bottom: calc(2px - var(--rebate));
+}
