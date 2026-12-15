@@ -238,6 +238,32 @@ test.describe("/analog/ on a desktop", () => {
     }
   });
 
+  test("sprocket holes stay white inside the negative zone and line up with the holes outside it", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
+    await roll.scrollIntoViewIfNeeded();
+    const spots = await roll.evaluate((rollElement) => {
+      const view = rollElement.getBoundingClientRect();
+      const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
+      const holeCentre = (k: number) => strip.left + 36 * k + 30;
+      const zoneStart = view.left + rollElement.clientWidth * 0.6 + 40;
+      const inZone = Math.ceil((zoneStart - strip.left - 30) / 36);
+      return {
+        top: strip.top + 24,
+        bottom: strip.bottom - 24,
+        holeInZone: holeCentre(inZone),
+        holeOutside: holeCentre(2),
+        betweenHolesOutside: holeCentre(2) - 18,
+      };
+    });
+
+    for (const y of [spots.top, spots.bottom]) {
+      expect(await pixelAt(page, spots.holeInZone, y)).toEqual(white);
+      expect(await pixelAt(page, spots.holeOutside, y)).toEqual(white);
+      expect(await pixelAt(page, spots.betweenHolesOutside, y)).toEqual(filmBase);
+    }
+  });
+
   test("a frame opens its photo upright in the lightbox, and next follows the sheet order", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const firstRoll = photoLists.analog.filter((photo) => photo.film === analogRolls[0]);
@@ -306,6 +332,40 @@ test.describe("rolls with missing film or format (test fixture, JavaScript disab
   });
 });
 
+const white = [255, 255, 255];
+const filmBase = [0x17, 0x13, 0x0f];
+
+/** The colour on screen at a point in the viewport. */
+async function pixelAt(page: Page, x: number, y: number) {
+  const png = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, png.toString("base64"));
+}
+
+/** The colours where three sprocket holes of a 35mm strip would sit along its top or left edge, clear of the negative zone. */
+async function sprocketRow(page: Page, roll: Locator) {
+  const spots = await roll.evaluate((rollElement) => {
+    rollElement.scrollIntoView({ block: "center" });
+    const strip = rollElement.querySelector(".film-strip")!;
+    const box = strip.getBoundingClientRect();
+    if (getComputedStyle(strip).flexDirection !== "column")
+      return [0, 1, 2].map((k) => ({ x: box.left + 36 * k + 30, y: box.top + 24 }));
+    const first = Math.ceil((innerHeight * 0.3 - box.top - 30) / 36);
+    return [0, 1, 2].map((k) => ({ x: box.left + 24, y: box.top + 36 * (first + k) + 30 }));
+  });
+  const colours = [];
+  for (const { x, y } of spots) colours.push(await pixelAt(page, x, y));
+  return colours;
+}
+
 async function rollShape(roll: Locator) {
   return roll.evaluate((rollElement) => {
     const strip = rollElement.querySelector(".film-strip")!;
@@ -315,7 +375,6 @@ async function rollShape(roll: Locator) {
       rebate: frames[0].top - stripBox.top,
       sideRebate: frames[0].left - stripBox.left,
       vertical: getComputedStyle(strip).flexDirection === "column",
-      sprockets: getComputedStyle(strip).backgroundImage.includes("gradient"),
       frames: frames.map((box) => ({ width: box.width, height: box.height })),
     };
   });
@@ -360,8 +419,12 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
 
     const roll120 = await rollShape(mediumFormat);
     const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
-    expect(roll120.sprockets).toBe(false);
-    expect(roll35.sprockets).toBe(true);
+    expect(await sprocketRow(page, mediumFormat)).toEqual([filmBase, filmBase, filmBase]);
+    expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
+      white,
+      white,
+      white,
+    ]);
     expect(roll120.rebate).toBeGreaterThan(roll35.rebate);
     for (const frame of roll120.frames) {
       expect(frame.width / frame.height).toBeCloseTo(1, 2);
@@ -461,6 +524,32 @@ test.describe("/analog/ on a phone", () => {
         expect(layer.left).toBeCloseTo(0, 0);
         expect(layer.right).toBeCloseTo(0, 0);
       }
+    }
+  });
+
+  test("sprocket holes stay white inside the negative zone and line up with the holes above it", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
+    const spots = await roll.evaluate((rollElement) => {
+      window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top);
+      const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
+      const holeCentre = (k: number) => strip.top + 36 * k + 30;
+      const zoneStart = innerHeight * 0.6 + 40;
+      const inZone = Math.ceil((zoneStart - strip.top - 30) / 36);
+      const clearOfHeader = Math.ceil((innerHeight * 0.3 - strip.top - 30) / 36);
+      return {
+        left: strip.left + 24,
+        right: strip.right - 24,
+        holeInZone: holeCentre(inZone),
+        holeOutside: holeCentre(clearOfHeader),
+        betweenHolesOutside: holeCentre(clearOfHeader) - 18,
+      };
+    });
+
+    for (const x of [spots.left, spots.right]) {
+      expect(await pixelAt(page, x, spots.holeInZone)).toEqual(white);
+      expect(await pixelAt(page, x, spots.holeOutside)).toEqual(white);
+      expect(await pixelAt(page, x, spots.betweenHolesOutside)).toEqual(filmBase);
     }
   });
 
@@ -601,7 +690,12 @@ test.describe("/analog/ on a phone", () => {
     const rollWidth = (await mediumFormat.boundingBox())!.width;
 
     expect(roll120.vertical).toBe(true);
-    expect(roll120.sprockets).toBe(false);
+    expect(await sprocketRow(page, mediumFormat)).toEqual([filmBase, filmBase, filmBase]);
+    expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
+      white,
+      white,
+      white,
+    ]);
     expect(roll120.sideRebate).toBeGreaterThan(roll35.sideRebate);
     expect(rollWidth).toBeGreaterThan(390 * 0.7);
     expect(rollWidth).toBeLessThan(390 * 0.8);
