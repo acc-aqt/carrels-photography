@@ -49,8 +49,71 @@ function enableMouseDrag(roll) {
   );
 }
 
+const LOUPE_ZOOM = 3;
+const LOUPE_IMAGE_STYLES = ["position", "top", "left", "width", "height", "transform", "objectFit"];
+
+function createLoupe() {
+  const loupe = document.createElement("div");
+  loupe.className = "film-loupe";
+  loupe.setAttribute("aria-hidden", "true");
+  loupe.hidden = true;
+  const view = document.createElement("div");
+  view.className = "film-loupe-view";
+  const image = document.createElement("img");
+  image.alt = "";
+  view.append(image);
+  loupe.append(view);
+  document.body.append(loupe);
+  return loupe;
+}
+
+function showLoupe(loupe, link, event) {
+  const frameImage = link.querySelector("img");
+  if (!frameImage.classList.contains("is-loaded")) {
+    loupe.hidden = true;
+    return;
+  }
+  const view = loupe.firstElementChild;
+  const image = view.firstElementChild;
+  if (image.src !== frameImage.currentSrc) image.src = frameImage.currentSrc;
+  const imageStyle = getComputedStyle(frameImage);
+  LOUPE_IMAGE_STYLES.forEach((property) => {
+    image.style[property] = imageStyle[property];
+  });
+
+  const frame = link.getBoundingClientRect();
+  const radius = loupe.offsetWidth / 2 || 80;
+  const x = event.clientX - frame.left;
+  const y = event.clientY - frame.top;
+  view.style.width = `${frame.width}px`;
+  view.style.height = `${frame.height}px`;
+  view.style.transform = `translate(${radius - x * LOUPE_ZOOM}px, ${radius - y * LOUPE_ZOOM}px) scale(${LOUPE_ZOOM})`;
+  loupe.style.transform = `translate(${event.clientX - radius}px, ${event.clientY - radius}px)`;
+  loupe.hidden = false;
+}
+
+function enableLoupe(sheet) {
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  const loupe = createLoupe();
+  const hide = () => {
+    loupe.hidden = true;
+  };
+
+  sheet.addEventListener("pointermove", (event) => {
+    const link = event.target.closest(".film-frame-link");
+    const blocked = event.target.closest(".film-roll.is-dragging") || document.body.classList.contains("vbox-open");
+    if (event.pointerType !== "mouse" || !link || blocked) {
+      hide();
+      return;
+    }
+    showLoupe(loupe, link, event);
+  });
+  sheet.addEventListener("pointerleave", hide);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const rolls = document.querySelectorAll(".film-roll");
   if (!rolls.length) return;
   rolls.forEach(enableMouseDrag);
+  enableLoupe(document.querySelector(".film-sheet"));
 });
