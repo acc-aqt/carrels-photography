@@ -10,10 +10,10 @@ Each new photo is resized with resize-images into <gallery>/images/ as
 <stem>_med (2 MP, quality 100) and <stem>_med_q80 (2 MP, quality 80) and put
 at the top of _data/photos/<gallery>.json. If you choose to set captions, each
 new photo opens in Quick Look while you type its caption; an empty answer
-leaves it without one. An optional film stock (and whether it was 120 film)
-is saved on every new photo; Enter skips it for digital photos. Photos
-already in the list are skipped. The originals
-are never changed and nothing is committed to git.
+leaves it without one. An optional film stock (and whether it was 120 film) is
+saved on every new photo; Enter skips it for digital photos. Photos already in
+the list are skipped. The originals are never changed and nothing is committed
+to git.
 """
 
 from __future__ import annotations

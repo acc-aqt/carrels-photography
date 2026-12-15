@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
-PHOTO_KEYS = ("full", "grid", "width", "height", "title", "alt", "film", "format")
 FILM_KEYS = ("film", "format")
+PHOTO_KEYS = ("full", "grid", "width", "height", "title", "alt") + FILM_KEYS
 
 
 class PhotoListError(Exception):
