@@ -81,3 +81,19 @@ test("no page requests the old portfolio menu file or carries a site-root attrib
 test("the old portfolio menu file is not published", async ({ request }) => {
   expect((await request.head("/portfolio-menu.html")).status()).toBe(404);
 });
+
+test("no page loads the old carousel, Swiper or AOS", async ({ page }) => {
+  const carouselFiles = ["/js/index.js", "/js/swiper.min.js", "/css/swiper.css", "/js/aos.js", "/css/aos.css"];
+  const requested: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (carouselFiles.includes(path)) requested.push(`${page.url()} ${path}`);
+  });
+
+  for (const path of layoutPages) {
+    await openPage(page, path, { waitUntil: "load" });
+    await expect(page.locator("[data-aos], .swiper-container"), path).toHaveCount(0);
+  }
+  expect(requested).toEqual([]);
+  for (const file of carouselFiles) expect((await page.request.head(file)).status(), file).toBe(404);
+});
