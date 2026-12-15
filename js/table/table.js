@@ -49,9 +49,17 @@ table.pan.panTo(Math.random() * table.tile.size, Math.random() * table.tile.size
 const lift = createLift(element);
 panToFocusedPrints(element, table.pan);
 
+const panningFeel = addPanningFeel(element, table.pan, { beforePan: () => lift.putBack() });
+
 listenForDrags(element, {
-  onDragStart: () => lift.putBack(),
-  onDragMove: (dx, dy) => table.pan.panBy(-dx, -dy),
+  onDragStart: (event) => {
+    lift.putBack();
+    panningFeel.onDragStart(event);
+  },
+  onDragMove: (dx, dy) => {
+    table.pan.panBy(-dx, -dy);
+    panningFeel.onDragMove(dx, dy);
+  },
+  onDragEnd: (event) => panningFeel.onDragEnd(event),
   onTap: (event) => lift.tap(event),
 });
-addPanningFeel(element, table.pan, { beforePan: () => lift.putBack() });

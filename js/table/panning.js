@@ -1,7 +1,6 @@
 // How panning feels beyond the drag itself: momentum after letting go, the scroll wheel, the arrow keys
 // and a hint that the table can be dragged.
 
-import { listenForDrags } from "./drag.js";
 import { createMomentum } from "./momentum.js";
 import { showHint } from "./hint.js";
 
@@ -26,17 +25,15 @@ function isForTable(event, element) {
   return event.target === document.body || element.contains(event.target);
 }
 
+/**
+ * Adds the wheel, the arrow keys and the hint to `element`, calling `beforePan` before each of their pans.
+ * Returns drag handlers for momentum and the hint, for the table's one `listenForDrags`.
+ */
 export function addPanningFeel(element, pan, { beforePan = () => {} } = {}) {
   const momentum = createMomentum(pan);
   const dismissHint = showHint(element);
 
   element.addEventListener("pointerdown", () => momentum.stop());
-  listenForDrags(element, {
-    onDragStart: dismissHint,
-    onDragMove: (dx, dy) => momentum.track(dx, dy),
-    onDragEnd: () => momentum.release(),
-  });
-
   element.addEventListener(
     "wheel",
     (event) => {
@@ -60,4 +57,10 @@ export function addPanningFeel(element, pan, { beforePan = () => {} } = {}) {
     beforePan();
     pan.panBy(direction.x * ARROW_STEP, direction.y * ARROW_STEP);
   });
+
+  return {
+    onDragStart: dismissHint,
+    onDragMove: (dx, dy) => momentum.track(dx, dy),
+    onDragEnd: () => momentum.release(),
+  };
 }
