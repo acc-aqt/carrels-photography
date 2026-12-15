@@ -155,7 +155,7 @@
         width: var(--frame-w);
         max-width: none;
         height: var(--frame-h);
-        transform: translate(-50%, -50%) rotate(90deg);
+        transform: translate(-50%, -50%) rotate(-90deg);
     }
 
     .film-edge {

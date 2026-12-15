@@ -330,7 +330,7 @@ test.describe("/analog/ on a phone", () => {
       expect(frame.frameTall, `frame ${index + 1}`).toBe(true);
       expect(frame.fills, `frame ${index + 1}`).toBe(true);
       expect(frame.turn[0], `frame ${index + 1}`).toBeCloseTo(landscape ? 0 : 1);
-      expect(frame.turn[1], `frame ${index + 1}`).toBeCloseTo(landscape ? 1 : 0);
+      expect(frame.turn[1], `frame ${index + 1}`).toBeCloseTo(landscape ? -1 : 0);
     }
   });
 
