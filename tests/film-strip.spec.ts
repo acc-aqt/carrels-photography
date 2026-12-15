@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { galleryLayout, photoLists } from "./site";
+import { displayOrder, galleryLayout, photoLists } from "./site";
 
 const analogRolls = [
   "Kodak Portra 160",
@@ -139,6 +139,114 @@ test.describe("/analog/ on a desktop", () => {
     expect(await shownPhoto()).toBe(`/analog/images/${firstRoll[portraitIndex].full}`);
     const box = (await lightboxImage.boundingBox())!;
     expect(box.height).toBeGreaterThan(box.width);
+    await page.locator(".vbox-close").click();
+
+    await rollLinks.last().click();
+    await expect(lightboxImage).toBeVisible();
+    await page.locator(".vbox-next").click();
+    await expect.poll(shownPhoto).toBe(`/analog/images/${secondRoll[0].full}`);
+  });
+});
+
+test.describe("/analog/ on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("rolls run vertically, about three quarters of the screen wide, stacked down the page", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const rolls = await page.getByRole("group").evaluateAll((groups) =>
+      groups.map((roll) => {
+        const box = roll.getBoundingClientRect();
+        const frames = [...roll.querySelectorAll(".film-frame")].map((frame) => frame.getBoundingClientRect());
+        return { top: box.top, bottom: box.bottom, width: box.width, frames };
+      }),
+    );
+
+    expect(rolls).toHaveLength(analogRolls.length);
+    for (const [index, roll] of rolls.entries()) {
+      expect(roll.width).toBeGreaterThan(390 * 0.7);
+      expect(roll.width).toBeLessThan(390 * 0.8);
+      expect(roll.frames[1].top).toBeGreaterThan(roll.frames[0].bottom);
+      expect(roll.frames[1].left).toBeCloseTo(roll.frames[0].left);
+      if (index > 0) expect(roll.top).toBeGreaterThanOrEqual(rolls[index - 1].bottom);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+
+  test("landscape photos lie sideways, all turned the same way, and portrait photos stand upright", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: "Kodak Portra 160" });
+    const photos = photoLists.analog.filter((photo) => photo.film === "Kodak Portra 160");
+    const frames = await roll.getByRole("link").evaluateAll((links) =>
+      links.map((link) => {
+        const box = link.getBoundingClientRect();
+        const img = link.querySelector("img")!;
+        const imgBox = img.getBoundingClientRect();
+        const turn = new DOMMatrix(getComputedStyle(img).transform);
+        return {
+          frameTall: box.height > box.width,
+          fills: Math.abs(imgBox.width - box.width) < 1 && Math.abs(imgBox.height - box.height) < 1,
+          turn: [turn.a, turn.b],
+        };
+      }),
+    );
+
+    for (const [index, frame] of frames.entries()) {
+      const landscape = photos[index].width > photos[index].height;
+      expect(frame.frameTall, `frame ${index + 1}`).toBe(true);
+      expect(frame.fills, `frame ${index + 1}`).toBe(true);
+      expect(frame.turn[0], `frame ${index + 1}`).toBeCloseTo(landscape ? 0 : 1);
+      expect(frame.turn[1], `frame ${index + 1}`).toBeCloseTo(landscape ? 1 : 0);
+    }
+  });
+
+  test("edge print runs down the long sides of the strip, the stock on the left and frame numbers on the right", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const frame = page.getByRole("group", { name: "Kodak Portra 160" }).locator(".film-frame").first();
+    const frameBox = (await frame.boundingBox())!;
+    const stockBox = (await frame.getByText("KODAK PORTRA 160").boundingBox())!;
+    const numberBox = (await frame.getByText("▸ 1 ▸ 1A").boundingBox())!;
+
+    for (const box of [stockBox, numberBox]) {
+      expect(box.height).toBeGreaterThan(box.width);
+      expect(box.y).toBeGreaterThanOrEqual(frameBox.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(frameBox.y + frameBox.height);
+    }
+    expect(stockBox.x + stockBox.width).toBeLessThanOrEqual(frameBox.x);
+    expect(numberBox.x).toBeGreaterThanOrEqual(frameBox.x + frameBox.width);
+    expect(stockBox.x).toBeGreaterThan(0);
+  });
+
+  test("frames further down the page load once scrolled into view", async ({ page }) => {
+    const requestedImages: string[] = [];
+    page.on("request", (request) => {
+      if (request.resourceType() === "image") requestedImages.push(decodeURI(new URL(request.url()).pathname));
+    });
+    const lastFrame = `/analog/images/${displayOrder("analog").at(-1)!.grid}`;
+
+    await page.goto("/analog/", { waitUntil: "networkidle" });
+    expect(requestedImages).toContain(`/analog/images/${displayOrder("analog")[0].grid}`);
+    expect(requestedImages).not.toContain(lastFrame);
+
+    await page.getByRole("group").last().getByRole("link").last().scrollIntoViewIfNeeded();
+    await expect.poll(() => requestedImages).toContain(lastFrame);
+  });
+
+  test("a sideways frame opens its photo upright in the lightbox, and next follows the sheet order", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const firstRoll = photoLists.analog.filter((photo) => photo.film === analogRolls[0]);
+    const secondRoll = photoLists.analog.filter((photo) => photo.film === analogRolls[1]);
+    const landscapeIndex = firstRoll.findIndex((photo) => photo.width > photo.height);
+    const rollLinks = page.getByRole("group", { name: analogRolls[0] }).getByRole("link");
+    const lightboxImage = page.locator(".vbox-overlay img");
+    const shownPhoto = async () => decodeURI(new URL((await lightboxImage.getAttribute("src"))!, page.url()).pathname);
+
+    await rollLinks.nth(landscapeIndex).click();
+    await expect(lightboxImage).toBeVisible();
+    expect(await shownPhoto()).toBe(`/analog/images/${firstRoll[landscapeIndex].full}`);
+    const box = (await lightboxImage.boundingBox())!;
+    expect(box.width).toBeGreaterThan(box.height);
     await page.locator(".vbox-close").click();
 
     await rollLinks.last().click();
