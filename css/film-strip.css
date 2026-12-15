@@ -164,8 +164,18 @@
         --frame-h: calc(75vw - 2 * var(--rebate));
     }
 
+    /* gallery.css makes body a scroll container on phones, which would pin the sticky zone to the top of the page */
+    body:has(.film-sheet) {
+        overflow: visible;
+    }
+
     .negative-layer {
-        display: none;
+        top: calc((1 - var(--negative-zone)) * 100svh);
+        left: auto;
+        justify-self: stretch;
+        width: auto;
+        height: calc(var(--negative-zone) * 100svh);
+        mask-image: linear-gradient(to bottom, transparent, #000 var(--negative-edge));
     }
 
     .film-roll {

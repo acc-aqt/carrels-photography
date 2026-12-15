@@ -390,10 +390,63 @@ test.describe("/analog/ on a phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
-  test("no negative zone is shown yet", async ({ page }) => {
+  test("while a roll fills the lower part of the screen, its negative zone covers the lower 40% of the screen across the roll", async ({
+    page,
+  }) => {
     await page.goto("/analog/", { waitUntil: "load" });
-    expect(await page.locator(".negative-layer").count()).toBeGreaterThan(0);
-    for (const layer of await page.locator(".negative-layer").all()) await expect(layer).toBeHidden();
+    const rolls = await page.getByRole("group").all();
+    expect(rolls).toHaveLength(analogRolls.length);
+    for (const roll of rolls) {
+      const zone = await roll.evaluate((rollElement) => {
+        window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top);
+        const view = rollElement.getBoundingClientRect();
+        return [...rollElement.querySelectorAll(".negative-layer")].map((layer) => {
+          const box = layer.getBoundingClientRect();
+          return {
+            hidden: layer.getAttribute("aria-hidden"),
+            pointerEvents: getComputedStyle(layer).pointerEvents,
+            top: box.top / innerHeight,
+            bottom: box.bottom / innerHeight,
+            left: box.left - view.left,
+            right: box.right - view.right,
+          };
+        });
+      });
+      expect(zone).toHaveLength(3);
+      for (const layer of zone) {
+        expect(layer.hidden).toBe("true");
+        expect(layer.pointerEvents).toBe("none");
+        expect(layer.top).toBeCloseTo(0.6, 2);
+        expect(layer.bottom).toBeCloseTo(1, 2);
+        expect(layer.left).toBeCloseTo(0, 0);
+        expect(layer.right).toBeCloseTo(0, 0);
+      }
+    }
+  });
+
+  test("scrolled anywhere down the page, the negative zone stays inside its own roll", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const strayLayers = await page.evaluate(() => {
+      const stray: string[] = [];
+      const step = innerHeight / 8;
+      for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+        window.scrollTo(0, y);
+        for (const roll of document.querySelectorAll(".film-roll")) {
+          const view = roll.getBoundingClientRect();
+          for (const layer of roll.querySelectorAll(".negative-layer")) {
+            const box = layer.getBoundingClientRect();
+            const inside =
+              box.top >= view.top - 0.5 &&
+              box.bottom <= view.bottom + 0.5 &&
+              box.left >= view.left - 0.5 &&
+              box.right <= view.right + 0.5;
+            if (!inside || box.height === 0) stray.push(`${roll.getAttribute("aria-label")} at ${Math.round(y)}`);
+          }
+        }
+      }
+      return stray;
+    });
+    expect(strayLayers).toEqual([]);
   });
 
   test("landscape photos lie sideways, all turned the same way, and portrait photos stand upright", async ({ page }) => {
