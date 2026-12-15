@@ -15,7 +15,7 @@ scripts:
 ---
 {%- include page-slug.html -%}
 {%- assign image_folder = page_slug | append: "/images/" | relative_url -%}
-{%- assign photos = site.data.photos[page_slug] -%}
+{%- assign photos = page.photos | default: site.data.photos[page_slug] -%}
 {%- assign roll_keys = "" | split: "" -%}
 {%- for photo in photos -%}
   {%- assign format = photo.format | default: "35mm" -%}

@@ -1,4 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { displayOrder, galleryLayout, photoLists } from "./site";
 
 const analogRolls = [
@@ -148,6 +150,139 @@ test.describe("/analog/ on a desktop", () => {
   });
 });
 
+const frameAlts = (roll: Locator) => roll.locator("img").evaluateAll((imgs) => imgs.map((img) => img.getAttribute("alt")));
+
+test.describe("rolls with missing film or format (test fixture, JavaScript disabled)", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the fixture page is never published", () => {
+    const frontMatter = readFileSync(join(__dirname, "..", "film-strip-fixture", "index.html"), "utf8");
+    expect(frontMatter).toMatch(/^published:\s*false$/m);
+  });
+
+  test("photos without film share one numbered roll with no stock name, placed where the first of them appears", async ({
+    page,
+  }) => {
+    await page.goto("/film-strip-fixture/");
+    const rolls = page.getByRole("group");
+    await expect(rolls).toHaveCount(3);
+    await expect(rolls.nth(0)).toHaveAccessibleName("Kodak Portra 400, 35mm film");
+    await expect(rolls.nth(1)).toHaveAccessibleName("35mm film");
+    await expect(rolls.nth(2)).toHaveAccessibleName("Ilford HP5+, 120 film");
+
+    const filmless = rolls.nth(1);
+    expect(await frameAlts(filmless)).toEqual(["First frame without film", "Second frame without film"]);
+    await expect(filmless).toContainText("▸ 1 ▸ 1A");
+    await expect(filmless).toContainText("▸ 2 ▸ 2A");
+    await expect(filmless.locator(".film-edge-stock")).toHaveCount(0);
+  });
+
+  test("a photo without format lands on the 35mm roll of its film", async ({ page }) => {
+    await page.goto("/film-strip-fixture/");
+    expect(await frameAlts(page.getByRole("group", { name: "Kodak Portra 400, 35mm film" }))).toEqual([
+      "Portra frame with format",
+      "Portra frame without format",
+    ]);
+  });
+});
+
+async function rollShape(roll: Locator) {
+  return roll.evaluate((rollElement) => {
+    const strip = rollElement.querySelector(".film-strip")!;
+    const stripBox = strip.getBoundingClientRect();
+    const frames = [...rollElement.querySelectorAll(".film-frame-link")].map((link) => link.getBoundingClientRect());
+    return {
+      rebate: frames[0].top - stripBox.top,
+      sideRebate: frames[0].left - stripBox.left,
+      vertical: getComputedStyle(strip).flexDirection === "column",
+      sprockets: getComputedStyle(strip).backgroundImage.includes("gradient"),
+      frames: frames.map((box) => ({ width: box.width, height: box.height })),
+    };
+  });
+}
+
+/** How a frame shows its photo: the cell's shape and colour and whether the whole photo fits inside it, upright. */
+async function frameFit(link: Locator) {
+  return link.evaluate((linkElement) => {
+    const img = linkElement.querySelector("img")!;
+    const cell = linkElement.getBoundingClientRect();
+    const photo = img.getBoundingClientRect();
+    const style = getComputedStyle(img);
+    return {
+      cellRatio: cell.width / cell.height,
+      cellColour: getComputedStyle(linkElement).backgroundColor,
+      objectFit: style.objectFit,
+      upright: style.transform === "none",
+      insideCell:
+        photo.left >= cell.left - 0.5 &&
+        photo.right <= cell.right + 0.5 &&
+        photo.top >= cell.top - 0.5 &&
+        photo.bottom <= cell.bottom + 0.5,
+    };
+  });
+}
+
+test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
+  test("the HP5+ photos form their own 120 roll with square frames, a wider rebate and no sprocket holes", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const mediumFormat = page.getByRole("group", { name: "Ilford HP5+, 120 film" });
+    const hrefs = await mediumFormat
+      .getByRole("link")
+      .evaluateAll((links) => links.map((link) => decodeURI(new URL((link as HTMLAnchorElement).href).pathname)));
+    expect(hrefs).toEqual(
+      photoLists.analog.filter((photo) => photo.format === "120").map((photo) => `/analog/images/${photo.full}`),
+    );
+    await expect(page.getByRole("group", { name: /120 film$/ })).toHaveCount(1);
+    await expect(mediumFormat).toContainText("ILFORD HP5+");
+    await expect(mediumFormat).toContainText("▸ 1 ▸ 1A");
+
+    const roll120 = await rollShape(mediumFormat);
+    const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
+    expect(roll120.sprockets).toBe(false);
+    expect(roll35.sprockets).toBe(true);
+    expect(roll120.rebate).toBeGreaterThan(roll35.rebate);
+    for (const frame of roll120.frames) {
+      expect(frame.width / frame.height).toBeCloseTo(1, 2);
+      expect(frame.height).toBeCloseTo(roll35.frames[0].height, 0);
+    }
+  });
+
+  test("square and 1.67:1 crops on 35mm sit whole inside a 3:2 cell on black", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const crops = photoLists.analog.filter(
+      (photo) =>
+        photo.format === "35mm" && Math.abs(Math.max(photo.width, photo.height) / Math.min(photo.width, photo.height) - 1.5) > 0.05,
+    );
+    expect(crops.map((photo) => (photo.width / photo.height).toFixed(2)).sort()).toEqual(["1.00", "1.00", "1.67"]);
+    for (const photo of crops) {
+      const link = page.locator(`a[href$="/${photo.full}"]`);
+      const fit = await frameFit(link);
+      expect(fit.cellRatio, photo.full).toBeCloseTo(1.5, 2);
+      expect(fit.cellColour, photo.full).toBe("rgb(0, 0, 0)");
+      expect(fit.objectFit, photo.full).toBe("contain");
+      expect(fit.insideCell, photo.full).toBe(true);
+    }
+  });
+
+  test("portrait and landscape photos on a 120 roll sit whole and upright inside the square cell on black", async ({
+    page,
+  }) => {
+    await page.goto("/film-strip-fixture/", { waitUntil: "load" });
+    const frames = page.getByRole("group", { name: "Ilford HP5+, 120 film" }).getByRole("link");
+    await expect(frames).toHaveCount(2);
+    for (const link of await frames.all()) {
+      const fit = await frameFit(link);
+      expect(fit.cellRatio).toBeCloseTo(1, 2);
+      expect(fit.cellColour).toBe("rgb(0, 0, 0)");
+      expect(fit.objectFit).toBe("contain");
+      expect(fit.upright).toBe(true);
+      expect(fit.insideCell).toBe(true);
+    }
+  });
+});
+
 test.describe("/analog/ on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -231,6 +366,45 @@ test.describe("/analog/ on a phone", () => {
 
     await page.getByRole("group").last().getByRole("link").last().scrollIntoViewIfNeeded();
     await expect.poll(() => requestedImages).toContain(lastFrame);
+  });
+
+  test("the 120 roll also runs vertically with square frames, a wider rebate, no sprocket holes and upright photos", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const mediumFormat = page.getByRole("group", { name: "Ilford HP5+, 120 film" });
+    const roll120 = await rollShape(mediumFormat);
+    const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
+    const rollWidth = (await mediumFormat.boundingBox())!.width;
+
+    expect(roll120.vertical).toBe(true);
+    expect(roll120.sprockets).toBe(false);
+    expect(roll120.sideRebate).toBeGreaterThan(roll35.sideRebate);
+    expect(rollWidth).toBeGreaterThan(390 * 0.7);
+    expect(rollWidth).toBeLessThan(390 * 0.8);
+    for (const frame of roll120.frames) expect(frame.width / frame.height).toBeCloseTo(1, 2);
+    for (const link of await mediumFormat.getByRole("link").all()) {
+      const fit = await frameFit(link);
+      expect(fit.upright).toBe(true);
+      expect(fit.insideCell).toBe(true);
+    }
+
+    const frame = mediumFormat.locator(".film-frame").first();
+    const frameBox = (await frame.boundingBox())!;
+    const stockBox = (await frame.getByText("ILFORD HP5+").boundingBox())!;
+    const numberBox = (await frame.getByText("▸ 1 ▸ 1A").boundingBox())!;
+    expect(stockBox.height).toBeGreaterThan(stockBox.width);
+    expect(numberBox.height).toBeGreaterThan(numberBox.width);
+    expect(stockBox.x + stockBox.width).toBeLessThanOrEqual(frameBox.x);
+    expect(numberBox.x).toBeGreaterThanOrEqual(frameBox.x + frameBox.width);
+
+    await page.goto("/film-strip-fixture/", { waitUntil: "load" });
+    for (const link of await page.getByRole("group", { name: "Ilford HP5+, 120 film" }).getByRole("link").all()) {
+      const fit = await frameFit(link);
+      expect(fit.cellRatio).toBeCloseTo(1, 2);
+      expect(fit.upright).toBe(true);
+      expect(fit.insideCell).toBe(true);
+    }
   });
 
   test("a sideways frame opens its photo upright in the lightbox, and next follows the sheet order", async ({ page }) => {
