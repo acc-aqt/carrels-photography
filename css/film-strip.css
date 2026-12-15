@@ -105,11 +105,73 @@
     background: var(--film-base);
 }
 
-.film-roll[data-format="120"] .film-frame[data-orientation="portrait"] img {
+.film-roll[data-format="120"] .film-frame img {
     position: static;
     width: 100%;
     height: 100%;
     transform: none;
+}
+
+/* Phones: each roll turns and runs down the page. --frame-h stays the frame's short side, now across the strip. */
+@media only screen and (max-width: 767px) {
+    .film-sheet,
+    .film-roll[data-format="120"] {
+        --frame-h: calc(75vw - 2 * var(--rebate));
+    }
+
+    .film-roll {
+        width: max-content;
+        margin: 0 auto 24px;
+        overflow: visible;
+    }
+
+    .film-strip {
+        --sprockets: repeating-linear-gradient(
+            to bottom,
+            transparent 0 calc(var(--hole-pitch) - var(--hole-w)),
+            var(--film-hole) calc(var(--hole-pitch) - var(--hole-w)) var(--hole-pitch)
+        );
+        flex-direction: column;
+        padding: var(--frame-gap) var(--rebate);
+        background:
+            var(--sprockets) left var(--hole-offset) top 0 / var(--hole-h) 100% no-repeat,
+            var(--sprockets) right var(--hole-offset) top 0 / var(--hole-h) 100% no-repeat,
+            var(--film-base);
+    }
+
+    .film-frame {
+        width: var(--frame-h);
+        height: var(--frame-w);
+    }
+
+    .film-frame[data-orientation="portrait"] img {
+        transform: translate(-50%, -50%);
+    }
+
+    .film-frame[data-orientation="landscape"] img {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: var(--frame-w);
+        max-width: none;
+        height: var(--frame-h);
+        transform: translate(-50%, -50%) rotate(90deg);
+    }
+
+    .film-edge {
+        top: 4px;
+        writing-mode: vertical-rl;
+    }
+
+    .film-edge-stock {
+        left: calc(2px - var(--rebate));
+    }
+
+    .film-edge-number {
+        right: calc(2px - var(--rebate));
+        bottom: auto;
+        left: auto;
+    }
 }
 
 /* Mouse drag (#44) */
