@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
-PHOTO_KEYS = ("full", "grid", "width", "height", "title", "alt")
+PHOTO_KEYS = ("full", "grid", "width", "height", "title", "alt", "film", "format")
+FILM_KEYS = ("film", "format")
 
 
 class PhotoListError(Exception):
@@ -91,7 +92,7 @@ def file_key(name: str) -> str:
 
 
 def photo_entry(photo: dict) -> dict:
-    return {
+    entry = {
         "full": photo["full"],
         "grid": photo["grid"],
         "width": photo["width"],
@@ -99,6 +100,11 @@ def photo_entry(photo: dict) -> dict:
         "title": (photo.get("title") or "").strip(),
         "alt": "",
     }
+    for key in FILM_KEYS:
+        value = (photo.get(key) or "").strip()
+        if value:
+            entry[key] = value
+    return entry
 
 
 def load(path: Path) -> list[dict]:

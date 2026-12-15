@@ -81,6 +81,27 @@ class ReorderTest(PhotoListTestCase):
             "]\n",
         )
 
+    def test_keeps_film_and_format_on_every_photo_after_the_other_fields(self) -> None:
+        self.list_file.write_text(
+            '[{"crop": 2, "format": "120", "film": "Ilford HP5+", "alt": "", "title": "", "height": 1, "width": 1, '
+            '"grid": "A_q80.jpg", "full": "A.jpg"}, '
+            '{"film": "Kodak Portra 160", "format": "35mm", "full": "B.jpg", "grid": "B_q80.jpg", '
+            '"width": 1, "height": 1, "title": "", "alt": ""}]',
+            encoding="utf-8",
+        )
+
+        photo_list.reorder("munich", ["B.jpg", "A.jpg"], site_root=self.site)
+
+        self.assertEqual(
+            [list(photo.items()) for photo in self.saved_photos()],
+            [
+                [("full", "B.jpg"), ("grid", "B_q80.jpg"), ("width", 1), ("height", 1), ("title", ""), ("alt", ""),
+                 ("film", "Kodak Portra 160"), ("format", "35mm")],
+                [("full", "A.jpg"), ("grid", "A_q80.jpg"), ("width", 1), ("height", 1), ("title", ""), ("alt", ""),
+                 ("film", "Ilford HP5+"), ("format", "120"), ("crop", 2)],
+            ],
+        )
+
     def test_rejects_galleries_without_a_photo_list(self) -> None:
         for page in ("clients", "client-gallery"):
             (self.site / page).mkdir()
@@ -205,6 +226,32 @@ class AddTest(PhotoListTestCase):
         self.assertEqual(
             sorted(skipped.reason for skipped in result.skipped), sorted(reason for reason in reasons if reason)
         )
+
+    def test_keeps_film_and_format_after_the_other_fields(self) -> None:
+        new = [{"full": "A1_med.jpg", "grid": "A1_med_q80.jpg", "width": 1733, "height": 1153,
+                "format": "120", "film": "Kodak Portra 160"}]
+
+        photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(
+            list(self.saved_photos()[0].items()),
+            [("full", "A1_med.jpg"), ("grid", "A1_med_q80.jpg"), ("width", 1733), ("height", 1153),
+             ("title", ""), ("alt", ""), ("film", "Kodak Portra 160"), ("format", "120")],
+        )
+
+    def test_writes_no_film_or_format_when_they_are_missing_or_blank(self) -> None:
+        new = [
+            {"full": "A1_med.jpg", "grid": "A1_med_q80.jpg", "width": 1, "height": 1},
+            {"full": "A2_med.jpg", "grid": "A2_med_q80.jpg", "width": 1, "height": 1, "film": "", "format": ""},
+            {"full": "A3_med.jpg", "grid": "A3_med_q80.jpg", "width": 1, "height": 1, "film": "  ", "format": None},
+        ]
+
+        photo_list.add("munich", new, site_root=self.site)
+
+        for photo in self.saved_photos()[:3]:
+            with self.subTest(photo["full"]):
+                self.assertNotIn("film", photo)
+                self.assertNotIn("format", photo)
 
     def test_rejects_galleries_without_a_photo_list(self) -> None:
         (self.site / "clients").mkdir()
