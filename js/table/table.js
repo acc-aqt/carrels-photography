@@ -4,6 +4,7 @@ import { layoutTile } from "./layout.js";
 import { createChunkRenderer } from "./chunks.js";
 import { createPan } from "./pan.js";
 import { listenForDrags } from "./drag.js";
+import { addPanningFeel } from "./panning.js";
 import { createLift } from "./lift.js";
 import { panToFocusedPrints } from "./focus.js";
 
@@ -43,7 +44,7 @@ const element = document.querySelector(".light-table");
 element.hidden = false;
 element.closest(".table-page").classList.add("has-table");
 const table = createTable(element, readPhotos());
-table.pan.panTo(0, 0);
+table.pan.panTo(Math.random() * table.tile.size, Math.random() * table.tile.size);
 
 const lift = createLift(element);
 panToFocusedPrints(element, table.pan);
@@ -53,3 +54,4 @@ listenForDrags(element, {
   onDragMove: (dx, dy) => table.pan.panBy(-dx, -dy),
   onTap: (event) => lift.tap(event),
 });
+addPanningFeel(element, table.pan);
