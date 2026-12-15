@@ -232,6 +232,19 @@ test.describe("home page on a desktop", () => {
     expect(moved).toMatchObject({ x: print.x - 300, y: print.y - 200 });
   });
 
+  test("the scroll wheel or trackpad pans the table and does not scroll the page", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 400 && print.y > 300)!;
+
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(200, 150);
+
+    await expect
+      .poll(async () => (await printsInView(page)).find((candidate) => candidate.src === print.src))
+      .toMatchObject({ x: print.x - 200, y: print.y - 150 });
+    expect(await page.evaluate(() => [scrollX, scrollY, document.scrollingElement!.scrollTop])).toEqual([0, 0, 0]);
+  });
+
   for (const [direction, step] of Object.entries({
     left: { x: 600, y: 0 },
     down: { x: 0, y: -400 },
