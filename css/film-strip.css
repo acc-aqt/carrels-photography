@@ -66,6 +66,8 @@
     flex: none;
     width: var(--frame-w);
     height: var(--frame-h);
+    /* A frame scrolled into view by keyboard focus stops clear of the negative zone. */
+    scroll-margin-inline-end: calc(var(--negative-zone) * 100cqi);
 }
 
 .film-tail {
@@ -219,6 +221,8 @@
     .film-frame {
         width: var(--frame-h);
         height: var(--frame-w);
+        scroll-margin-inline-end: 0;
+        scroll-margin-bottom: calc(var(--negative-zone) * 100svh);
     }
 
     .film-tail {

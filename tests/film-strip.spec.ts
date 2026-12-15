@@ -908,28 +908,33 @@ test.describe("/analog/ with the keyboard", () => {
     await expect(frameLinks(page, analogRolls[0]).first()).toBeFocused();
   });
 
-  test("arrows and Tab both scroll the roll to show a focused frame that was out of view", async ({ page }) => {
+  test("arrows and Tab both scroll the roll to bring a focused frame out of view to rest clear of the negative zone", async ({
+    page,
+  }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: analogRolls[0] });
     const links = frameLinks(page, analogRolls[0]);
-    const insideRoll = async (index: number) => {
+    const box = async (index: number) => {
       const rollBox = (await roll.boundingBox())!;
-      const box = (await links.nth(index).boundingBox())!;
-      return box.x >= rollBox.x && box.x + box.width <= rollBox.x + rollBox.width;
+      const frame = (await links.nth(index).boundingBox())!;
+      return { left: frame.x - rollBox.x, right: frame.x + frame.width - rollBox.x, width: rollBox.width };
     };
-    expect(await insideRoll(6)).toBe(false);
+    const clearOfZone = async (index: number) => {
+      const { left, right, width } = await box(index);
+      return left >= 0 && right <= width * 0.6 + 1;
+    };
+    expect((await box(6)).right).toBeGreaterThan((await box(6)).width);
 
     await links.first().focus();
     for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
     await expect(links.nth(6)).toBeFocused();
-    await expect.poll(() => insideRoll(6)).toBe(true);
+    await expect.poll(() => clearOfZone(6)).toBe(true);
 
-    expect(await insideRoll(7)).toBe(false);
+    expect(await clearOfZone(7)).toBe(false);
     await page.keyboard.press("Tab");
     await expect(links.nth(7)).toBeFocused();
-    await expect.poll(() => insideRoll(7)).toBe(true);
+    await expect.poll(() => clearOfZone(7)).toBe(true);
   });
-
   test("Tab goes from a roll's last frame to the next roll's first frame, and Enter opens it in the lightbox", async ({
     page,
   }) => {
@@ -992,6 +997,20 @@ test.describe("/analog/ with the keyboard", () => {
       await page.keyboard.press("ArrowUp");
       await expect(links.nth(2)).toBeFocused();
       await expect.poll(() => inViewport(2)).toBe(true);
+    });
+
+    test("the page scrolls a frame focused with Down to stop clear of the negative zone", async ({ page }) => {
+      await page.goto("/analog/", { waitUntil: "load" });
+      const links = frameLinks(page, analogRolls[0]);
+      const clearOfZone = async (index: number) => {
+        const box = (await links.nth(index).boundingBox())!;
+        return box.y >= 0 && box.y + box.height <= 844 * 0.6 + 1;
+      };
+
+      await links.first().focus();
+      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+      await expect(links.nth(3)).toBeFocused();
+      await expect.poll(() => clearOfZone(3)).toBe(true);
     });
   });
 });
