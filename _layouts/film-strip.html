@@ -24,15 +24,7 @@ scripts:
     {%- assign roll_keys = roll_keys | push: key -%}
   {%- endunless -%}
 {%- endfor -%}
-{%- if page.title %}
-<section class="portfolio-heading">
-  <h1>{{ page.title | escape }}</h1>
-  {%- if page.description %}
-
-  <p>{{ page.description | escape }}</p>
-  {%- endif %}
-</section>
-{%- endif %}
+{%- include gallery-heading.html %}
 
 <section class="main-section film-sheet">
   {%- for roll_key in roll_keys %}
@@ -59,18 +51,7 @@ scripts:
         {%- if film != "" and stock_slot == 0 %}
         <span class="film-edge film-edge-stock" aria-hidden="true">{{ film | upcase | escape }}</span>
         {%- endif %}
-        <a class="venobox film-frame-link" href="{{ photo.full | uri_escape | prepend: image_folder }}"{% if photo.title and photo.title != "" %} data-title="{{ photo.title | escape }}"{% endif %}>
-          <img
-            class="lazy"
-            src="{{ '/logos/white_square.png' | relative_url }}"
-            data-src="{{ photo.grid | uri_escape | prepend: image_folder }}"
-            width="{{ photo.width }}"
-            height="{{ photo.height }}"
-            alt="{{ photo.alt | escape }}"
-            loading="lazy"
-            decoding="async"
-          />
-        </a>
+        {% include photo-link.html photo=photo image_folder=image_folder class="film-frame-link" %}
         <span class="film-edge film-edge-number" aria-hidden="true">▸ {{ frame_number }} ▸ {{ frame_number }}A</span>
       </div>
       {%- endif %}
