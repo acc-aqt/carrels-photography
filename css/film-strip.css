@@ -12,6 +12,8 @@
     --hole-h: 16px;
     --hole-pitch: 36px;
     --hole-offset: 16px;
+    --negative-zone: 0.4;
+    container-type: inline-size;
     padding-bottom: 40px;
 }
 
@@ -43,6 +45,11 @@
     flex: none;
     width: var(--frame-w);
     height: var(--frame-h);
+}
+
+.film-tail {
+    flex: none;
+    width: calc(var(--negative-zone) * 100cqi);
 }
 
 .film-frame-link {
@@ -143,6 +150,11 @@
     .film-frame {
         width: var(--frame-h);
         height: var(--frame-w);
+    }
+
+    .film-tail {
+        width: auto;
+        height: calc(var(--negative-zone) * 100vh);
     }
 
     .film-frame[data-orientation="portrait"] img {

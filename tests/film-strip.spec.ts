@@ -61,6 +61,19 @@ test.describe("/analog/ as served (JavaScript disabled)", () => {
       expect(accessibleTree).not.toContain("▸");
     }
   });
+
+  for (const path of ["/analog/", "/film-strip-fixture/"]) {
+    test(`every roll on ${path} ends in a blank tail with no edge print`, async ({ page }) => {
+      await page.goto(path);
+      const rolls = page.getByRole("group");
+      expect(await rolls.count()).toBeGreaterThan(0);
+      for (const roll of await rolls.all()) {
+        const tail = roll.locator(".film-strip > :last-child");
+        await expect(tail).toHaveClass(/\bfilm-tail\b/);
+        await expect(tail).toHaveText("");
+      }
+    });
+  }
 });
 
 test.describe("/analog/ on a desktop", () => {
@@ -126,6 +139,28 @@ test.describe("/analog/ on a desktop", () => {
     });
     await expect.poll(() => requestedImages).toContain(lastFrame);
   });
+
+  for (const path of ["/analog/", "/film-strip-fixture/"]) {
+    test(`scrolled to the end, each roll on ${path} pulls its last frame fully left of the 40% line`, async ({
+      page,
+    }) => {
+      await page.goto(path, { waitUntil: "load" });
+      const rolls = await page.getByRole("group").all();
+      expect(rolls.length).toBeGreaterThan(0);
+      for (const roll of rolls) {
+        const { lastFrameRight, zoneLine } = await roll.evaluate((rollElement) => {
+          rollElement.scrollLeft = rollElement.scrollWidth;
+          const rollBox = rollElement.getBoundingClientRect();
+          const frames = rollElement.querySelectorAll(".film-frame");
+          return {
+            lastFrameRight: frames[frames.length - 1].getBoundingClientRect().right,
+            zoneLine: rollBox.left + rollElement.clientWidth * 0.6,
+          };
+        });
+        expect(lastFrameRight).toBeLessThanOrEqual(zoneLine);
+      }
+    });
+  }
 
   test("a frame opens its photo upright in the lightbox, and next follows the sheet order", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
@@ -352,6 +387,20 @@ test.describe("/analog/ on a phone", () => {
     expect(numberBox.x).toBeGreaterThanOrEqual(frameBox.x + frameBox.width);
     expect(stockBox.x).toBeGreaterThan(0);
   });
+
+  for (const path of ["/analog/", "/film-strip-fixture/"]) {
+    test(`scrolled to the bottom of ${path}, the last frame of the last roll lies fully above the 40% line`, async ({
+      page,
+    }) => {
+      await page.goto(path, { waitUntil: "load" });
+      const lastFrameBottom = await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const frames = document.querySelectorAll(".film-frame");
+        return frames[frames.length - 1].getBoundingClientRect().bottom;
+      });
+      expect(lastFrameBottom).toBeLessThanOrEqual(page.viewportSize()!.height * 0.6);
+    });
+  }
 
   test("frames further down the page load once scrolled into view", async ({ page }) => {
     const requestedImages: string[] = [];
