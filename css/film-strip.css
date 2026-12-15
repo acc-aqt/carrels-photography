@@ -93,3 +93,21 @@
 .film-edge-number {
     bottom: calc(2px - var(--rebate));
 }
+
+/* 120 rolls: square frames, wider rebate, no sprocket holes (#40) */
+
+.film-roll[data-format="120"] {
+    --frame-w: var(--frame-h);
+    --rebate: 56px;
+}
+
+.film-roll[data-format="120"] .film-strip {
+    background: var(--film-base);
+}
+
+.film-roll[data-format="120"] .film-frame[data-orientation="portrait"] img {
+    position: static;
+    width: 100%;
+    height: 100%;
+    transform: none;
+}
