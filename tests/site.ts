@@ -7,6 +7,7 @@ import portfolio from "../_data/portfolio.json";
 export type Photo = {
   full: string;
   grid: string;
+  thumb?: string;
   width: number;
   height: number;
   title: string;
