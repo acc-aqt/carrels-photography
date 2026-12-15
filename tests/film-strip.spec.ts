@@ -62,6 +62,12 @@ test.describe("/analog/ as served (JavaScript disabled)", () => {
     }
   });
 
+  test("shows no negative zone, only positives", async ({ page }) => {
+    await page.goto("/analog/");
+    await expect(page.getByRole("group")).toHaveCount(analogRolls.length);
+    await expect(page.locator(".negative-layer")).toHaveCount(0);
+  });
+
   for (const path of ["/analog/", "/film-strip-fixture/"]) {
     test(`every roll on ${path} ends in a blank tail with no edge print`, async ({ page }) => {
       await page.goto(path);
@@ -384,6 +390,12 @@ test.describe("/analog/ on a phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
+  test("no negative zone is shown yet", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    expect(await page.locator(".negative-layer").count()).toBeGreaterThan(0);
+    for (const layer of await page.locator(".negative-layer").all()) await expect(layer).toBeHidden();
+  });
+
   test("landscape photos lie sideways, all turned the same way, and portrait photos stand upright", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: "Kodak Portra 160" });
@@ -556,6 +568,42 @@ test.describe("/analog/ with a mouse", () => {
 
     await page.mouse.click(start.x, start.y);
     await expect(lightbox).toBeVisible();
+  });
+
+  test("inside the negative zone, a drag scrolls the roll without opening the lightbox, and a click opens the positive photo", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const box = (await roll.boundingBox())!;
+    const inZone = { x: box.x + box.width * 0.8, y: box.y + box.height / 2 };
+    const lightbox = page.locator(".vbox-overlay");
+
+    await page.mouse.move(inZone.x, inZone.y);
+    await page.mouse.down();
+    await page.mouse.move(inZone.x - 150, inZone.y, { steps: 10 });
+    await page.mouse.move(inZone.x - 20, inZone.y, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(lightbox).toHaveCount(0);
+    expect(await roll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+
+    const frameHref = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)!.closest("a")!.getAttribute("href"),
+      inZone,
+    );
+    await page.mouse.click(inZone.x, inZone.y);
+    const lightboxImage = page.locator(".vbox-overlay img");
+    await expect(lightboxImage).toBeVisible();
+    expect(await lightboxImage.getAttribute("src")).toBe(frameHref);
+    expect(await lightboxImage.evaluate((img) => getComputedStyle(img).filter)).toBe("none");
+    const centre = (await lightboxImage.boundingBox())!;
+    expect(
+      await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)!.matches(".vbox-overlay img"),
+        { x: centre.x + centre.width / 2, y: centre.y + centre.height / 2 },
+      ),
+    ).toBe(true);
   });
 
   test("a vertical wheel over a roll scrolls the page and leaves the roll where it is", async ({ page }) => {
