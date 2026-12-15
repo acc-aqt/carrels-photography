@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
-import { photoLists } from "./site";
+import { galleryLayout, photoLists } from "./site";
 
 type RenderedPhoto = {
   grid: string;
@@ -49,6 +49,18 @@ test.describe("gallery content as served (JavaScript disabled)", () => {
     });
   }
 });
+
+const filmStripSlugs = Object.keys(photoLists).filter((slug) => galleryLayout(slug) === "film-strip");
+const filmDataSlugs = filmStripSlugs.length > 0 ? filmStripSlugs : ["analog"];
+
+for (const slug of filmDataSlugs) {
+  test(`every photo in _data/photos/${slug}.json has a film and a 35mm or 120 format`, () => {
+    const incomplete = photoLists[slug]
+      .filter((photo) => !photo.film || !["35mm", "120"].includes(photo.format ?? ""))
+      .map((photo) => `${photo.full} (film: ${photo.film}, format: ${photo.format})`);
+    expect(incomplete).toEqual([]);
+  });
+}
 
 test("_data/portfolio.json puts exactly the galleries that have a photo list in the menu", () => {
   const menuSlugs = portfolio.galleries.filter((gallery) => gallery.menu).map((gallery) => gallery.slug);

@@ -11,6 +11,8 @@ export type Photo = {
   height: number;
   title: string;
   alt: string;
+  film?: string;
+  format?: string;
 };
 
 const photoListsDir = join(__dirname, "..", "_data", "photos");
@@ -21,6 +23,12 @@ export const photoLists: Record<string, Photo[]> = Object.fromEntries(
     .filter((file) => file.endsWith(".json"))
     .map((file) => [basename(file, ".json"), JSON.parse(readFileSync(join(photoListsDir, file), "utf8"))]),
 );
+
+/** The `layout` in a gallery's front matter (`<slug>/index.html`). */
+export function galleryLayout(slug: string) {
+  const frontMatter = readFileSync(join(__dirname, "..", slug, "index.html"), "utf8");
+  return frontMatter.match(/^layout:\s*(\S+)/m)?.[1];
+}
 
 export const galleryPages = Object.keys(photoLists).map((slug) => `/${slug}/`);
 
