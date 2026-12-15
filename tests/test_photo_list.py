@@ -102,6 +102,25 @@ class ReorderTest(PhotoListTestCase):
             ],
         )
 
+    def test_keeps_thumb_right_after_grid(self) -> None:
+        self.list_file.write_text(
+            '[{"format": "120", "film": "Ilford HP5+", "alt": "", "title": "", "height": 1, "width": 1, '
+            '"thumb": "A_thumb.jpg", "grid": "A_q80.jpg", "full": "A.jpg"}, '
+            '{"full": "B.jpg", "grid": "B_q80.jpg", "width": 1, "height": 1, "title": "", "alt": ""}]',
+            encoding="utf-8",
+        )
+
+        photo_list.reorder("munich", ["B.jpg", "A.jpg"], site_root=self.site)
+
+        self.assertEqual(
+            [list(photo.items()) for photo in self.saved_photos()],
+            [
+                [("full", "B.jpg"), ("grid", "B_q80.jpg"), ("width", 1), ("height", 1), ("title", ""), ("alt", "")],
+                [("full", "A.jpg"), ("grid", "A_q80.jpg"), ("thumb", "A_thumb.jpg"), ("width", 1), ("height", 1),
+                 ("title", ""), ("alt", ""), ("film", "Ilford HP5+"), ("format", "120")],
+            ],
+        )
+
     def test_rejects_galleries_without_a_photo_list(self) -> None:
         for page in ("clients", "client-gallery"):
             (self.site / page).mkdir()
@@ -238,6 +257,25 @@ class AddTest(PhotoListTestCase):
             [("full", "A1_med.jpg"), ("grid", "A1_med_q80.jpg"), ("width", 1733), ("height", 1153),
              ("title", ""), ("alt", ""), ("film", "Kodak Portra 160"), ("format", "120")],
         )
+
+    def test_writes_thumb_right_after_grid(self) -> None:
+        new = [{"full": "A1_med.jpg", "grid": "A1_med_q80.jpg", "thumb": "A1_thumb.jpg", "width": 1733,
+                "height": 1153, "film": "Kodak Portra 160", "format": "35mm"}]
+
+        photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(
+            list(self.saved_photos()[0].items()),
+            [("full", "A1_med.jpg"), ("grid", "A1_med_q80.jpg"), ("thumb", "A1_thumb.jpg"), ("width", 1733),
+             ("height", 1153), ("title", ""), ("alt", ""), ("film", "Kodak Portra 160"), ("format", "35mm")],
+        )
+
+    def test_writes_no_thumb_when_the_new_photo_has_none(self) -> None:
+        new = [{"full": "A1_med.jpg", "grid": "A1_med_q80.jpg", "width": 1, "height": 1}]
+
+        photo_list.add("munich", new, site_root=self.site)
+
+        self.assertNotIn("thumb", self.saved_photos()[0])
 
     def test_writes_no_film_or_format_when_they_are_missing_or_blank(self) -> None:
         new = [

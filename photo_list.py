@@ -13,7 +13,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
 FILM_KEYS = ("film", "format")
-PHOTO_KEYS = ("full", "grid", "width", "height", "title", "alt") + FILM_KEYS
+PHOTO_KEYS = ("full", "grid", "thumb", "width", "height", "title", "alt") + FILM_KEYS
 
 
 class PhotoListError(Exception):
@@ -100,6 +100,8 @@ def photo_entry(photo: dict) -> dict:
         "title": (photo.get("title") or "").strip(),
         "alt": "",
     }
+    if photo.get("thumb"):
+        entry["thumb"] = photo["thumb"]
     for key in FILM_KEYS:
         value = (photo.get(key) or "").strip()
         if value:
