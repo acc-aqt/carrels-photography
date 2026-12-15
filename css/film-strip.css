@@ -139,6 +139,10 @@
     mix-blend-mode: multiply;
 }
 
+.film-roll[data-process="black-and-white"] .negative-orange {
+    display: none;
+}
+
 /* 120 rolls: square frames, wider rebate, no sprocket holes */
 
 .film-roll[data-format="120"] {

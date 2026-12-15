@@ -12,6 +12,8 @@ const analogRolls = [
   "Ilford HP5+",
 ];
 
+const blackAndWhiteStocks = ["Ilford FP4+", "Ilford HP5+"];
+
 test("Analog uses the film-strip layout and every other gallery keeps the grid", () => {
   for (const slug of Object.keys(photoLists)) {
     expect(galleryLayout(slug), slug).toBe(slug === "analog" ? "film-strip" : "gallery");
@@ -59,6 +61,16 @@ test.describe("/analog/ as served (JavaScript disabled)", () => {
       const accessibleTree = await roll.ariaSnapshot();
       expect(accessibleTree).not.toContain(film.toUpperCase());
       expect(accessibleTree).not.toContain("▸");
+    }
+  });
+
+  test("marks FP4+ and HP5+ rolls black and white and every other roll colour", async ({ page }) => {
+    await page.goto("/analog/");
+    const rolls = page.getByRole("group");
+    await expect(rolls).toHaveCount(analogRolls.length);
+    for (const [index, film] of analogRolls.entries()) {
+      const process = blackAndWhiteStocks.includes(film) ? "black-and-white" : "colour";
+      await expect(rolls.nth(index), film).toHaveAttribute("data-process", process);
     }
   });
 
@@ -180,7 +192,9 @@ test.describe("/analog/ on a desktop", () => {
           rollElement.scrollLeft = scrollLeft;
           const view = rollElement.getBoundingClientRect();
           const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
-          const layers = [...rollElement.querySelectorAll(".negative-layer")].map((layer) => {
+          const layers = [...rollElement.querySelectorAll(".negative-layer")]
+            .filter((layer) => layer.checkVisibility())
+            .map((layer) => {
             const box = layer.getBoundingClientRect();
             return {
               hidden: layer.getAttribute("aria-hidden"),
@@ -197,7 +211,7 @@ test.describe("/analog/ on a desktop", () => {
       const atStart = await zoneAt(0);
       const scrolled = await zoneAt(400);
       expect(scrolled.scrolled).toBeGreaterThan(300);
-      expect(atStart.layers).toHaveLength(3);
+      expect(atStart.layers.length).toBeGreaterThanOrEqual(2);
       for (const layer of atStart.layers) {
         expect(layer.hidden).toBe("true");
         expect(layer.pointerEvents).toBe("none");
@@ -207,6 +221,20 @@ test.describe("/analog/ on a desktop", () => {
         expect(layer.bottom).toBeCloseTo(0, 0);
       }
       expect(scrolled.layers).toEqual(atStart.layers);
+    }
+  });
+
+  test("only colour rolls have the orange layer; FP4+ and HP5+ show plain inverted grey film", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const rolls = page.getByRole("group");
+    await expect(rolls).toHaveCount(analogRolls.length);
+    for (const [index, film] of analogRolls.entries()) {
+      const roll = rolls.nth(index);
+      await expect(roll.locator(".negative-invert"), film).toBeVisible();
+      await expect(roll.locator(".negative-lift"), film).toBeVisible();
+      const orange = roll.locator(".negative-orange");
+      if (blackAndWhiteStocks.includes(film)) await expect(orange, film).toBeHidden();
+      else await expect(orange, film).toBeVisible();
     }
   });
 
@@ -258,6 +286,15 @@ test.describe("rolls with missing film or format (test fixture, JavaScript disab
     await expect(filmless).toContainText("▸ 1 ▸ 1A");
     await expect(filmless).toContainText("▸ 2 ▸ 2A");
     await expect(filmless.locator(".film-edge-stock")).toHaveCount(0);
+  });
+
+  test("a roll without a stock is marked colour", async ({ page }) => {
+    await page.goto("/film-strip-fixture/");
+    const rolls = page.getByRole("group");
+    await expect(rolls).toHaveCount(3);
+    await expect(rolls.nth(0)).toHaveAttribute("data-process", "colour");
+    await expect(rolls.nth(1)).toHaveAttribute("data-process", "colour");
+    await expect(rolls.nth(2)).toHaveAttribute("data-process", "black-and-white");
   });
 
   test("a photo without format lands on the 35mm roll of its film", async ({ page }) => {
@@ -400,7 +437,10 @@ test.describe("/analog/ on a phone", () => {
       const zone = await roll.evaluate((rollElement) => {
         window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top);
         const view = rollElement.getBoundingClientRect();
-        return [...rollElement.querySelectorAll(".negative-layer")].map((layer) => {
+        const shown = [...rollElement.querySelectorAll(".negative-layer")].filter(
+          (layer) => getComputedStyle(layer).display !== "none",
+        );
+        return shown.map((layer) => {
           const box = layer.getBoundingClientRect();
           return {
             hidden: layer.getAttribute("aria-hidden"),
@@ -412,7 +452,7 @@ test.describe("/analog/ on a phone", () => {
           };
         });
       });
-      expect(zone).toHaveLength(3);
+      expect(zone.length).toBeGreaterThanOrEqual(2);
       for (const layer of zone) {
         expect(layer.hidden).toBe("true");
         expect(layer.pointerEvents).toBe("none");
@@ -434,6 +474,7 @@ test.describe("/analog/ on a phone", () => {
         for (const roll of document.querySelectorAll(".film-roll")) {
           const view = roll.getBoundingClientRect();
           for (const layer of roll.querySelectorAll(".negative-layer")) {
+            if (getComputedStyle(layer).display === "none") continue;
             const box = layer.getBoundingClientRect();
             const inside =
               box.top >= view.top - 0.5 &&
