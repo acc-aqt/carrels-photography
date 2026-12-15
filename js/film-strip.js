@@ -49,8 +49,35 @@ function enableMouseDrag(roll) {
   );
 }
 
+const ROW_KEYS = { ArrowLeft: -1, ArrowRight: 1 };
+const COLUMN_KEYS = { ArrowUp: -1, ArrowDown: 1 };
+
+function enableArrowKeys(roll) {
+  const strip = roll.querySelector(".film-strip");
+  const links = [...roll.querySelectorAll(".film-frame-link")];
+
+  roll.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const keys = getComputedStyle(strip).flexDirection === "column" ? COLUMN_KEYS : ROW_KEYS;
+    const step = keys[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const target = links[links.indexOf(document.activeElement) + step];
+    if (target) target.focus();
+  });
+}
+
+function scrollFocusedFrameIntoView(roll) {
+  roll.addEventListener("focusin", (event) => {
+    const frame = event.target.closest(".film-frame");
+    if (frame && event.target.matches(":focus-visible")) frame.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const rolls = document.querySelectorAll(".film-roll");
   if (!rolls.length) return;
   rolls.forEach(enableMouseDrag);
+  rolls.forEach(enableArrowKeys);
+  rolls.forEach(scrollFocusedFrameIntoView);
 });

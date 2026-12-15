@@ -305,3 +305,145 @@ test.describe("/analog/ with a mouse", () => {
     expect(await roll.evaluate((element) => element.scrollLeft)).toBe(0);
   });
 });
+
+test.describe("/analog/ with the keyboard", () => {
+  const frameLinks = (page: Page, film: string) => page.getByRole("group", { name: film }).getByRole("link");
+
+  test("Right and Left move focus to the next and previous frame of the roll without scrolling it further", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const links = frameLinks(page, analogRolls[0]);
+
+    await links.first().focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(links.nth(1)).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(await roll.evaluate((element) => element.scrollLeft)).toBe(0);
+    await page.keyboard.press("ArrowRight");
+    await expect(links.nth(2)).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(links.nth(1)).toBeFocused();
+  });
+
+  test("focus stops at the ends of a roll, which then stays put", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const links = frameLinks(page, analogRolls[0]);
+    const scrollLeft = () => roll.evaluate((element) => element.scrollLeft);
+
+    await links.first().focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(links.first()).toBeFocused();
+    expect(await scrollLeft()).toBe(0);
+
+    await links.last().focus();
+    const nearEnd = (await scrollLeft()) - 20;
+    await roll.evaluate((element, left) => (element.scrollLeft = left), nearEnd);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(300);
+    await expect(links.last()).toBeFocused();
+    expect(await scrollLeft()).toBe(nearEnd);
+  });
+
+  test("a roll takes focus when clicked between frames, and Right then moves to its first frame", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const edgePrint = (await roll.getByText("▸ 2 ▸ 2A").boundingBox())!;
+
+    await page.mouse.click(edgePrint.x + 2, edgePrint.y + edgePrint.height / 2);
+    await expect(roll).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(roll).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(frameLinks(page, analogRolls[0]).first()).toBeFocused();
+  });
+
+  test("arrows and Tab both scroll the roll to show a focused frame that was out of view", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const links = frameLinks(page, analogRolls[0]);
+    const insideRoll = async (index: number) => {
+      const rollBox = (await roll.boundingBox())!;
+      const box = (await links.nth(index).boundingBox())!;
+      return box.x >= rollBox.x && box.x + box.width <= rollBox.x + rollBox.width;
+    };
+    expect(await insideRoll(6)).toBe(false);
+
+    await links.first().focus();
+    for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
+    await expect(links.nth(6)).toBeFocused();
+    await expect.poll(() => insideRoll(6)).toBe(true);
+
+    expect(await insideRoll(7)).toBe(false);
+    await page.keyboard.press("Tab");
+    await expect(links.nth(7)).toBeFocused();
+    await expect.poll(() => insideRoll(7)).toBe(true);
+  });
+
+  test("Tab goes from a roll's last frame to the next roll's first frame, and Enter opens it in the lightbox", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const nextRoll = photoLists.analog.filter((photo) => photo.film === analogRolls[1]);
+    const lightboxImage = page.locator(".vbox-overlay img");
+
+    await frameLinks(page, analogRolls[0]).last().focus();
+    await page.keyboard.press("Tab");
+    await expect(frameLinks(page, analogRolls[1]).first()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(lightboxImage).toBeVisible();
+    expect(decodeURI(new URL((await lightboxImage.getAttribute("src"))!, page.url()).pathname)).toBe(
+      `/analog/images/${nextRoll[0].full}`,
+    );
+  });
+
+  test("pressing the mouse on a frame half out of view leaves the roll where it is, so a drag starts from there", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const links = frameLinks(page, analogRolls[0]);
+    const rollBox = (await roll.boundingBox())!;
+    const halfShown = await links.evaluateAll(
+      (elements, right) => elements.findIndex((link) => link.getBoundingClientRect().right > right),
+      rollBox.x + rollBox.width,
+    );
+    const box = (await links.nth(halfShown).boundingBox())!;
+
+    await page.mouse.move(box.x + 5, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    expect(await roll.evaluate((element) => element.scrollLeft)).toBe(0);
+    await page.mouse.up();
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test("Down and Up move along the vertical roll, the page scrolls to the focused frame, and Left and Right do nothing", async ({
+      page,
+    }) => {
+      await page.goto("/analog/", { waitUntil: "load" });
+      const links = frameLinks(page, analogRolls[0]);
+      const inViewport = async (index: number) => {
+        const box = (await links.nth(index).boundingBox())!;
+        return box.y >= 0 && box.y + box.height <= 844;
+      };
+
+      await links.first().focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(links.first()).toBeFocused();
+      await page.keyboard.press("ArrowUp");
+      await expect(links.first()).toBeFocused();
+
+      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+      await expect(links.nth(3)).toBeFocused();
+      await expect.poll(() => inViewport(3)).toBe(true);
+      await page.keyboard.press("ArrowUp");
+      await expect(links.nth(2)).toBeFocused();
+      await expect.poll(() => inViewport(2)).toBe(true);
+    });
+  });
+});

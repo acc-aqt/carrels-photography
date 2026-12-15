@@ -164,3 +164,10 @@
     cursor: grabbing;
     user-select: none;
 }
+
+/* Keyboard (#47) */
+.film-roll:focus-visible,
+.film-frame-link:focus-visible {
+    outline: 2px solid var(--film-edge-print);
+    outline-offset: 2px;
+}

@@ -40,7 +40,7 @@ scripts:
   {%- assign film = roll_parts[0] -%}
   {%- assign format = roll_parts[1] -%}
   {%- assign frame_number = 0 %}
-  <div class="film-roll" role="group" aria-label="{% if film != "" %}{{ film | escape }}, {% endif %}{{ format }} film" data-film="{{ film | escape }}" data-format="{{ format }}">
+  <div class="film-roll" role="group" tabindex="-1" aria-label="{% if film != "" %}{{ film | escape }}, {% endif %}{{ format }} film" data-film="{{ film | escape }}" data-format="{{ format }}">
     <div class="film-strip">
       {%- for photo in photos %}
       {%- assign photo_format = photo.format | default: "35mm" -%}
