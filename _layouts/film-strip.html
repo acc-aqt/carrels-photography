@@ -17,9 +17,11 @@ scripts:
 {%- assign image_folder = page_slug | append: "/images/" | relative_url -%}
 {%- assign photos = page.photos | default: site.data.photos[page_slug] -%}
 {%- assign roll_keys = "" | split: "" -%}
+{%- assign photo_keys = "" | split: "" -%}
 {%- for photo in photos -%}
   {%- assign format = photo.format | default: "35mm" -%}
   {%- assign key = photo.film | default: "" | append: "|" | append: format -%}
+  {%- assign photo_keys = photo_keys | push: key -%}
   {%- unless roll_keys contains key -%}
     {%- assign roll_keys = roll_keys | push: key -%}
   {%- endunless -%}
@@ -35,9 +37,7 @@ scripts:
   <div class="film-roll" role="group" tabindex="-1" aria-label="{% if film != "" %}{{ film | escape }}, {% endif %}{{ format }} film" data-film="{{ film | escape }}" data-format="{{ format }}">
     <div class="film-strip">
       {%- for photo in photos %}
-      {%- assign photo_format = photo.format | default: "35mm" -%}
-      {%- assign photo_key = photo.film | default: "" | append: "|" | append: photo_format -%}
-      {%- if photo_key == roll_key %}
+      {%- if photo_keys[forloop.index0] == roll_key %}
       {%- assign frame_number = frame_number | plus: 1 -%}
       {%- assign stock_slot = frame_number | minus: 1 | modulo: 3 -%}
       {%- if photo.height > photo.width -%}
