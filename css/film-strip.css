@@ -39,6 +39,7 @@
     display: flex;
     gap: var(--frame-gap);
     width: max-content;
+    min-width: 100cqi;
     padding: var(--rebate) var(--frame-gap);
     background: var(--film-base);
 }
@@ -205,6 +206,7 @@
             var(--film-hole) calc(var(--hole-pitch) - var(--hole-w)) var(--hole-pitch)
         );
         flex-direction: column;
+        min-width: 0;
         padding: var(--frame-gap) var(--rebate);
     }
 

@@ -180,6 +180,27 @@ test.describe("/analog/ on a desktop", () => {
     });
   }
 
+  for (const { path, width } of [
+    { path: "/film-strip-fixture/", width: 1280 },
+    { path: "/analog/", width: 2560 },
+  ]) {
+    test(`on ${path} at ${width}px wide, film runs under the whole negative zone of every roll, however few frames it holds`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path, { waitUntil: "load" });
+      const rolls = await page.getByRole("group").all();
+      expect(rolls.length).toBeGreaterThan(0);
+      for (const roll of rolls) {
+        const { stripRight, rollRight } = await roll.evaluate((rollElement) => ({
+          stripRight: rollElement.querySelector(".film-strip")!.getBoundingClientRect().right,
+          rollRight: rollElement.getBoundingClientRect().left + rollElement.clientWidth,
+        }));
+        expect(stripRight, await roll.getAttribute("aria-label")).toBeGreaterThanOrEqual(rollRight);
+      }
+    });
+  }
+
   test("each roll's negative zone covers the right 40% of the strip in view and stays put as the roll scrolls", async ({
     page,
   }) => {
