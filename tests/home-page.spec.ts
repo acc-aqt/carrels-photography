@@ -271,6 +271,37 @@ test.describe("home page on a desktop", () => {
     expect(await settledPrintsInView(page)).toEqual(before);
   });
 
+  test("a hint to drag shows on load and goes after the first drag", async ({ page }) => {
+    await openTable(page);
+    const hint = table(page).getByText("Drag to explore");
+    await expect(hint).toBeVisible();
+
+    await drag(page, { x: 640, y: 400 }, { x: -100, y: 0 });
+
+    await expect(hint).toBeHidden();
+  });
+
+  test("the hint goes after the first pan with the arrow keys", async ({ page }) => {
+    await openTable(page);
+    await expect(table(page).getByText("Drag to explore")).toBeVisible();
+
+    await page.keyboard.press("ArrowLeft");
+
+    await expect(table(page).getByText("Drag to explore")).toBeHidden();
+  });
+
+  test("the hint goes by itself after about four seconds", async ({ page }) => {
+    await page.clock.install();
+    await openTable(page);
+    const hint = table(page).getByText("Drag to explore");
+    await page.clock.runFor(3000);
+    await expect(hint).toBeVisible();
+
+    await page.clock.runFor(1500);
+
+    await expect(hint).toBeHidden();
+  });
+
   for (const [direction, step] of Object.entries({
     left: { x: 600, y: 0 },
     down: { x: 0, y: -400 },
