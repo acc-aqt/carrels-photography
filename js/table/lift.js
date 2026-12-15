@@ -55,7 +55,7 @@ export function createLift(table) {
   let lifted = null;
 
   function size() {
-    const isPhone = layer.clientWidth < 768;
+    const isPhone = matchMedia("(max-width: 767px)").matches;
     const { width, height } = fitWithin(
       lifted.placement,
       layer.clientWidth * (isPhone ? 0.9 : 0.8) / (1 + 2 * BORDER),
@@ -90,13 +90,18 @@ export function createLift(table) {
   function drop(lift) {
     const hadFocus = lift.figure.contains(document.activeElement);
     lift.figure.remove();
+    if (lifted?.source === lift.source) return;
     lift.source.classList.remove("is-lifted");
     if (hadFocus && lift.source.isConnected) lift.source.focus({ preventScroll: true });
   }
 
   function lift(source, { focus = false } = {}) {
-    if (lifted) drop(lifted);
+    const previous = lifted;
     lifted = { source, ...createLiftedPrint(source) };
+    if (previous) {
+      previous.figure.remove();
+      previous.source.classList.remove("is-lifted");
+    }
     layer.append(lifted.figure);
     layer.classList.add("is-active");
     source.classList.add("is-lifted");
@@ -130,5 +135,5 @@ export function createLift(table) {
     if (event.key === "Enter" && event.target.matches(".print")) lift(event.target, { focus: true });
   });
 
-  return { lift, putBack, tap };
+  return { putBack, tap };
 }
