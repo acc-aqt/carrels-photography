@@ -1,0 +1,25 @@
+# carrels.photography
+
+The photography portfolio of Alexander Carrels: public galleries of photos, a home page that shows them all at once, and private client galleries.
+
+## Home page
+
+**Table**:
+The home page's whole draggable surface, on which every portfolio photo lies as a print.
+_Avoid_: Canvas, board, wall, carousel
+
+**Tile**:
+One fixed arrangement containing every portfolio photo exactly once; the table is the tile repeated endlessly in both directions.
+_Avoid_: Pattern, page, sheet
+
+**Chunk**:
+A square region of the table that appears or disappears as a unit as the visitor pans.
+_Avoid_: Block, cell, region
+
+**Print**:
+One photo on the table, with its white border, shadow and tilt.
+_Avoid_: Card, tile, thumbnail
+
+**Lift**:
+Bringing one print forward, straight and enlarged, for a closer look; **put back** returns it to the table.
+_Avoid_: Open, zoom, expand, select
