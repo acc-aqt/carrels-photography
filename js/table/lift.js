@@ -70,29 +70,29 @@ export function createLift(table) {
   }
 
   /** Moves `image` between where the source print lies on the table and where it is now. */
-  function animateFromSource(lift, direction) {
-    if (reduceMotion.matches || !lift.source.isConnected) return null;
-    const from = lift.source.getBoundingClientRect();
-    const to = lift.image.getBoundingClientRect();
-    const scale = lift.source.offsetWidth / lift.image.offsetWidth;
+  function animateFromSource(liftedPrint, direction) {
+    if (reduceMotion.matches || !liftedPrint.source.isConnected) return null;
+    const from = liftedPrint.source.getBoundingClientRect();
+    const to = liftedPrint.image.getBoundingClientRect();
+    const scale = liftedPrint.source.offsetWidth / liftedPrint.image.offsetWidth;
     const dx = from.x + from.width / 2 - (to.x + to.width / 2);
     const dy = from.y + from.height / 2 - (to.y + to.height / 2);
-    const onTable = { transform: `translate(${dx}px, ${dy}px) rotate(${lift.placement.tilt}deg) scale(${scale})` };
+    const onTable = { transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})` };
     const keyframes = direction === "up" ? [onTable, { transform: "none" }] : [{ transform: "none" }, onTable];
-    lift.figure.querySelector("figcaption").animate([{ opacity: 0 }, { opacity: 1 }], {
+    liftedPrint.figure.querySelector("figcaption").animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 250,
       direction: direction === "up" ? "normal" : "reverse",
       fill: "both",
     });
-    return lift.image.animate(keyframes, { duration: 300, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" });
+    return liftedPrint.image.animate(keyframes, { duration: 300, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" });
   }
 
-  function drop(lift) {
-    const hadFocus = lift.figure.contains(document.activeElement);
-    lift.figure.remove();
-    if (lifted?.source === lift.source) return;
-    lift.source.classList.remove("is-lifted");
-    if (hadFocus && lift.source.isConnected) lift.source.focus({ preventScroll: true });
+  function finishPutBack(liftedPrint) {
+    const hadFocus = liftedPrint.figure.contains(document.activeElement);
+    liftedPrint.figure.remove();
+    if (lifted?.source === liftedPrint.source) return;
+    liftedPrint.source.classList.remove("is-lifted");
+    if (hadFocus && liftedPrint.source.isConnected) liftedPrint.source.focus({ preventScroll: true });
   }
 
   function lift(source, { focus = false } = {}) {
@@ -112,12 +112,12 @@ export function createLift(table) {
 
   function putBack() {
     if (!lifted) return;
-    const lift = lifted;
+    const liftedPrint = lifted;
     lifted = null;
     layer.classList.remove("is-active");
-    const animation = animateFromSource(lift, "down");
-    if (animation) animation.finished.then(() => drop(lift));
-    else drop(lift);
+    const animation = animateFromSource(liftedPrint, "down");
+    if (animation) animation.finished.then(() => finishPutBack(liftedPrint));
+    else finishPutBack(liftedPrint);
   }
 
   /** A click or tap on the table: lifts the print under the pointer, or puts the lifted one back. */
