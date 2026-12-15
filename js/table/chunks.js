@@ -21,6 +21,7 @@ function createPrint(placement, chunkLeft, chunkTop) {
   print.className = "print";
   print.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
   print.draggable = false;
+  print.tabIndex = 0;
   print.decoding = "async";
   print.style.width = `${placement.width + 2 * border}px`;
   print.style.height = `${placement.height + 2 * border}px`;

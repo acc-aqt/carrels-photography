@@ -274,6 +274,30 @@ test.describe("home page on a desktop", () => {
     expect(moved).toMatchObject({ x: print.x + 200, y: print.y + 100 });
   });
 
+  test("Tab reaches a print in view, Enter lifts it and Esc puts it back", async ({ page }) => {
+    await openTable(page);
+    const focusedPrint = () =>
+      page.evaluate(() => {
+        const print = document.activeElement?.closest(".light-table img") as HTMLImageElement | null;
+        if (!print) return null;
+        const box = print.getBoundingClientRect();
+        return {
+          src: decodeURI(new URL(print.src).pathname),
+          inView: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+        };
+      });
+    for (let presses = 0; presses < 40 && !(await focusedPrint()); presses++) await page.keyboard.press("Tab");
+    const focused = await focusedPrint();
+    expect(focused).toMatchObject({ inView: true });
+
+    await page.keyboard.press("Enter");
+    await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(photoOf(focused!.src).grid);
+
+    await page.keyboard.press("Escape");
+    await expect(liftedPrint(page)).toBeHidden();
+    expect(await focusedPrint()).toEqual(focused);
+  });
+
   for (const [direction, step] of Object.entries({
     left: { x: 600, y: 0 },
     down: { x: 0, y: -400 },

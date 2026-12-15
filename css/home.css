@@ -138,3 +138,12 @@ body {
     transition: none;
   }
 }
+
+.print:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.lifted-print:focus {
+  outline: none;
+}

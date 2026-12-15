@@ -88,17 +88,20 @@ export function createLift(table) {
   }
 
   function drop(lift) {
+    const hadFocus = lift.figure.contains(document.activeElement);
     lift.figure.remove();
     lift.source.classList.remove("is-lifted");
+    if (hadFocus && lift.source.isConnected) lift.source.focus({ preventScroll: true });
   }
 
-  function lift(source) {
+  function lift(source, { focus = false } = {}) {
     if (lifted) drop(lifted);
     lifted = { source, ...createLiftedPrint(source) };
     layer.append(lifted.figure);
     layer.classList.add("is-active");
     source.classList.add("is-lifted");
     size();
+    if (focus) lifted.figure.focus({ preventScroll: true });
     animateFromSource(lifted, "up");
   }
 
@@ -110,7 +113,6 @@ export function createLift(table) {
     const animation = animateFromSource(lift, "down");
     if (animation) animation.finished.then(() => drop(lift));
     else drop(lift);
-    return lift.source;
   }
 
   /** A click or tap on the table: lifts the print under the pointer, or puts the lifted one back. */
@@ -123,6 +125,9 @@ export function createLift(table) {
   addEventListener("resize", () => lifted && size());
   addEventListener("keydown", (event) => {
     if (event.key === "Escape") putBack();
+  });
+  table.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches(".print")) lift(event.target, { focus: true });
   });
 
   return { lift, putBack, tap };

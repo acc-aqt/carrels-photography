@@ -5,6 +5,7 @@ import { createChunkRenderer } from "./chunks.js";
 import { createPan } from "./pan.js";
 import { listenForDrags } from "./drag.js";
 import { createLift } from "./lift.js";
+import { panToFocusedPrints } from "./focus.js";
 
 const PHONE_PRINT_SCALE = 0.65;
 
@@ -45,6 +46,7 @@ const table = createTable(element, readPhotos());
 table.pan.panTo(0, 0);
 
 const lift = createLift(element);
+panToFocusedPrints(element, table.pan);
 
 listenForDrags(element, {
   onDragStart: () => lift.putBack(),
