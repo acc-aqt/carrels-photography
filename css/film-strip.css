@@ -190,3 +190,36 @@
     outline: 2px solid var(--film-edge-print);
     outline-offset: 2px;
 }
+
+/* Loupe (#48) */
+.film-loupe {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+    width: 160px;
+    height: 160px;
+    overflow: hidden;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #000;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+}
+
+.film-loupe[hidden] {
+    display: none;
+}
+
+.film-loupe-view {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    transform-origin: 0 0;
+}
+
+.film-loupe-view img {
+    display: block;
+    max-width: none;
+}

@@ -621,3 +621,116 @@ test.describe("/analog/ with the keyboard", () => {
     });
   });
 });
+
+test.describe("/analog/ loupe", () => {
+  const portraitFrame = (page: Page) => {
+    const photos = photoLists.analog.filter((photo) => photo.film === analogRolls[0]);
+    const index = photos.findIndex((photo) => photo.height > photo.width);
+    return page.getByRole("group", { name: analogRolls[0] }).getByRole("link").nth(index);
+  };
+  const loupe = (page: Page) => page.locator(".film-loupe");
+
+  const hover = async (page: Page, link: ReturnType<Page["locator"]>) => {
+    await link.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => link.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.currentSrc))
+      .toContain("/analog/images/");
+    const box = (await link.boundingBox())!;
+    const point = { x: box.x + box.width * 0.4, y: box.y + box.height * 0.6 };
+    await page.mouse.move(point.x - 5, point.y);
+    await page.mouse.move(point.x, point.y);
+    return point;
+  };
+
+  test("hovering a frame shows a round, decorative magnifier at the pointer with the frame turned as on the film", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const link = portraitFrame(page);
+    const point = await hover(page, link);
+
+    await expect(loupe(page)).toBeVisible();
+    await expect(loupe(page)).toHaveAttribute("aria-hidden", "true");
+    const style = await loupe(page).evaluate((element) => {
+      const css = getComputedStyle(element);
+      return { radius: css.borderRadius, pointerEvents: css.pointerEvents };
+    });
+    expect(style.pointerEvents).toBe("none");
+    expect(style.radius).toBe("50%");
+    const box = (await loupe(page).boundingBox())!;
+    expect(box.width).toBeGreaterThan(140);
+    expect(box.width).toBeLessThan(180);
+    expect(Math.abs(box.x + box.width / 2 - point.x)).toBeLessThan(box.width);
+    expect(Math.abs(box.y + box.height / 2 - point.y)).toBeLessThan(box.height);
+
+    const frameImage = await link.locator("img").evaluate((img) => {
+      const rect = img.getBoundingClientRect();
+      return { src: (img as HTMLImageElement).currentSrc, width: rect.width, height: rect.height };
+    });
+    const magnified = await loupe(page)
+      .locator("img")
+      .evaluate((img) => {
+        const rect = img.getBoundingClientRect();
+        return { src: (img as HTMLImageElement).currentSrc, width: rect.width, height: rect.height };
+      });
+    expect(magnified.src).toBe(frameImage.src);
+    expect(frameImage.width).toBeGreaterThan(frameImage.height);
+    expect(magnified.width / frameImage.width).toBeCloseTo(3, 1);
+    expect(magnified.height / frameImage.height).toBeCloseTo(3, 1);
+  });
+
+  test("the loupe hides when the pointer leaves the frame", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const link = portraitFrame(page);
+    await hover(page, link);
+    await expect(loupe(page)).toBeVisible();
+
+    const frame = (await link.boundingBox())!;
+    await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height + 20);
+    await expect(loupe(page)).toBeHidden();
+  });
+
+  test("the loupe hides while a roll is dragged", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const point = await hover(page, portraitFrame(page));
+    await expect(loupe(page)).toBeVisible();
+
+    await page.mouse.down();
+    await page.mouse.move(point.x - 100, point.y, { steps: 5 });
+    await expect(loupe(page)).toBeHidden();
+    await page.mouse.up();
+  });
+
+  test("clicking through the loupe opens that frame in the lightbox and the loupe stays hidden while it is open", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const link = portraitFrame(page);
+    const point = await hover(page, link);
+    await expect(loupe(page)).toBeVisible();
+
+    await page.mouse.click(point.x, point.y);
+    const lightboxImage = page.locator(".vbox-overlay img");
+    await expect(lightboxImage).toBeVisible();
+    expect(await lightboxImage.getAttribute("src")).toBe(await link.getAttribute("href"));
+    await expect(loupe(page)).toBeHidden();
+
+    await page.mouse.move(point.x + 3, point.y + 3);
+    await page.mouse.move(point.x, point.y);
+    await expect(loupe(page)).toBeHidden();
+  });
+});
+
+test.describe("/analog/ loupe on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("no loupe appears and a tap opens the lightbox", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const link = page.getByRole("group", { name: analogRolls[0] }).getByRole("link").first();
+    expect(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)).toBe(false);
+
+    await link.tap();
+    await expect(page.locator(".vbox-overlay img")).toBeVisible();
+    await expect(page.locator(".film-loupe")).toHaveCount(0);
+  });
+});
