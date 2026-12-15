@@ -7,6 +7,7 @@ import { listenForDrags } from "./drag.js";
 import { addPanningFeel } from "./panning.js";
 import { createLift } from "./lift.js";
 import { panToFocusedPrints } from "./focus.js";
+import { phone } from "./media.js";
 
 const PHONE_PRINT_SCALE = 0.65;
 
@@ -23,8 +24,7 @@ function readPhotos() {
 }
 
 function createTable(element, photos) {
-  const isPhone = matchMedia("(max-width: 767px)").matches;
-  const tile = layoutTile(photos, { scale: isPhone ? PHONE_PRINT_SCALE : 1 });
+  const tile = layoutTile(photos, { scale: phone.matches ? PHONE_PRINT_SCALE : 1 });
   const surface = document.createElement("div");
   surface.className = "table-surface";
   element.append(surface);

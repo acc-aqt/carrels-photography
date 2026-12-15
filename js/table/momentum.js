@@ -1,12 +1,12 @@
 // Momentum: after a drag is let go while moving, the table carries on and slows to a stop.
 
+import { reducedMotion } from "./media.js";
+
 const VELOCITY_WINDOW = 100;
 const MIN_SAMPLE_SPAN = 16;
 const MAX_SPEED = 3;
 const DECAY_TIME = 325;
 const STOP_SPEED = 0.02;
-
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Pans `pan` on after a drag. Feed it the drag's moves with `track`, then call `release` on letting go. */
 export function createMomentum(pan) {

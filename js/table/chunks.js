@@ -1,7 +1,8 @@
 // Chunks: square regions of the endlessly repeated tile, rendered only near the viewport.
 
+import { sizePrint } from "./print.js";
+
 const CELLS_PER_CHUNK = 3;
-const BORDER = 0.04;
 
 const placements = new WeakMap();
 
@@ -16,16 +17,13 @@ function modulo(value, divisor) {
 
 function createPrint(placement, chunkLeft, chunkTop) {
   const { photo } = placement;
-  const border = Math.round(placement.width * BORDER);
   const print = document.createElement("img");
   print.className = "print";
   print.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
   print.draggable = false;
   print.tabIndex = 0;
   print.decoding = "async";
-  print.style.width = `${placement.width + 2 * border}px`;
-  print.style.height = `${placement.height + 2 * border}px`;
-  print.style.padding = `${border}px`;
+  sizePrint(print, placement.width, placement.height);
   print.style.left = `${placement.x - chunkLeft}px`;
   print.style.top = `${placement.y - chunkTop}px`;
   print.style.setProperty("--tilt", `${placement.tilt}deg`);

@@ -2,8 +2,8 @@
 // The lifted print is a copy laid over the table, so it survives its chunk being removed.
 
 import { placementOf } from "./chunks.js";
-
-const BORDER = 0.04;
+import { phone, reducedMotion } from "./media.js";
+import { PRINT_BORDER, sizePrint } from "./print.js";
 const CAPTION_HEIGHT = 48;
 
 function fitWithin(placement, maxWidth, maxHeight) {
@@ -51,27 +51,20 @@ export function createLift(table) {
   const layer = document.createElement("div");
   layer.className = "lift-layer";
   table.after(layer);
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let lifted = null;
 
   function size() {
-    const isPhone = matchMedia("(max-width: 767px)").matches;
     const { width, height } = fitWithin(
       lifted.placement,
-      layer.clientWidth * (isPhone ? 0.9 : 0.8) / (1 + 2 * BORDER),
-      (layer.clientHeight * 0.85 - CAPTION_HEIGHT) / (1 + 2 * BORDER),
+      layer.clientWidth * (phone.matches ? 0.9 : 0.8) / (1 + 2 * PRINT_BORDER),
+      (layer.clientHeight * 0.85 - CAPTION_HEIGHT) / (1 + 2 * PRINT_BORDER),
     );
-    const border = Math.round(width * BORDER);
-    Object.assign(lifted.image.style, {
-      width: `${width + 2 * border}px`,
-      height: `${height + 2 * border}px`,
-      padding: `${border}px`,
-    });
+    sizePrint(lifted.image, width, height);
   }
 
   /** Moves `image` between where the source print lies on the table and where it is now. */
   function animateFromSource(liftedPrint, direction) {
-    if (reduceMotion.matches || !liftedPrint.source.isConnected) return null;
+    if (reducedMotion.matches || !liftedPrint.source.isConnected) return null;
     const from = liftedPrint.source.getBoundingClientRect();
     const to = liftedPrint.image.getBoundingClientRect();
     const scale = liftedPrint.source.offsetWidth / liftedPrint.image.offsetWidth;
