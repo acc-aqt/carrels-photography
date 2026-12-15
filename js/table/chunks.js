@@ -1,0 +1,92 @@
+// Chunks: square regions of the endlessly repeated tile, rendered only near the viewport.
+
+const CELLS_PER_CHUNK = 3;
+const BORDER = 0.04;
+
+const placements = new WeakMap();
+
+/** The tile placement a print element shows (its photo, size and tilt). */
+export function placementOf(print) {
+  return placements.get(print);
+}
+
+function modulo(value, divisor) {
+  return ((value % divisor) + divisor) % divisor;
+}
+
+function createPrint(placement, chunkLeft, chunkTop) {
+  const { photo } = placement;
+  const border = Math.round(placement.width * BORDER);
+  const print = document.createElement("img");
+  print.className = "print";
+  print.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
+  print.draggable = false;
+  print.decoding = "async";
+  print.style.width = `${placement.width + 2 * border}px`;
+  print.style.height = `${placement.height + 2 * border}px`;
+  print.style.padding = `${border}px`;
+  print.style.left = `${placement.x - chunkLeft}px`;
+  print.style.top = `${placement.y - chunkTop}px`;
+  print.style.setProperty("--tilt", `${placement.tilt}deg`);
+  print.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
+  print.src = photo.thumb;
+  placements.set(print, placement);
+  return print;
+}
+
+/**
+ * Renders the tile repeated endlessly onto `surface`, a layer in table coordinates.
+ * `render(view)` keeps exactly the chunks within the view plus one chunk of margin in the DOM.
+ */
+export function createChunkRenderer(surface, tile) {
+  const chunksPerSide = Math.max(1, Math.round(tile.size / (tile.cellSize * CELLS_PER_CHUNK)));
+  const chunkSize = tile.size / chunksPerSide;
+  const tileChunks = Array.from({ length: chunksPerSide * chunksPerSide }, () => []);
+  for (const placement of tile.placements) {
+    const column = Math.min(chunksPerSide - 1, Math.floor(placement.x / chunkSize));
+    const row = Math.min(chunksPerSide - 1, Math.floor(placement.y / chunkSize));
+    tileChunks[row * chunksPerSide + column].push(placement);
+  }
+
+  const rendered = new Map();
+
+  function createChunk(column, row) {
+    const tileColumn = modulo(column, chunksPerSide);
+    const tileRow = modulo(row, chunksPerSide);
+    const chunk = document.createElement("div");
+    chunk.className = "chunk";
+    chunk.style.transform = `translate(${column * chunkSize}px, ${row * chunkSize}px)`;
+    for (const placement of tileChunks[tileRow * chunksPerSide + tileColumn]) {
+      chunk.append(createPrint(placement, tileColumn * chunkSize, tileRow * chunkSize));
+    }
+    return chunk;
+  }
+
+  function render(view) {
+    const first = { column: Math.floor(view.x / chunkSize) - 1, row: Math.floor(view.y / chunkSize) - 1 };
+    const last = {
+      column: Math.floor((view.x + view.width) / chunkSize) + 1,
+      row: Math.floor((view.y + view.height) / chunkSize) + 1,
+    };
+    const wanted = new Set();
+    for (let row = first.row; row <= last.row; row++) {
+      for (let column = first.column; column <= last.column; column++) {
+        const key = `${column},${row}`;
+        wanted.add(key);
+        if (!rendered.has(key)) {
+          const chunk = createChunk(column, row);
+          rendered.set(key, chunk);
+          surface.append(chunk);
+        }
+      }
+    }
+    for (const [key, chunk] of rendered) {
+      if (!wanted.has(key)) {
+        chunk.remove();
+        rendered.delete(key);
+      }
+    }
+  }
+
+  return { render };
+}

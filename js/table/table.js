@@ -1,0 +1,48 @@
+// The home page's infinite table: wires the tile layout, chunk rendering, pan state and input.
+
+import { layoutTile } from "./layout.js";
+import { createChunkRenderer } from "./chunks.js";
+import { createPan } from "./pan.js";
+import { listenForDrags } from "./drag.js";
+
+const PHONE_PRINT_SCALE = 0.65;
+
+function readPhotos() {
+  const galleries = JSON.parse(document.getElementById("table-galleries").textContent);
+  return galleries.flatMap((gallery) =>
+    gallery.photos.map((photo) => ({
+      ...photo,
+      gallery: { slug: gallery.slug, name: gallery.name, url: gallery.url },
+      thumb: gallery.images + photo.thumb,
+      grid: gallery.images + photo.grid,
+    })),
+  );
+}
+
+function createTable(element, photos) {
+  const isPhone = matchMedia("(max-width: 767px)").matches;
+  const tile = layoutTile(photos, { scale: isPhone ? PHONE_PRINT_SCALE : 1 });
+  const surface = document.createElement("div");
+  surface.className = "table-surface";
+  element.append(surface);
+  const chunks = createChunkRenderer(surface, tile);
+
+  function render({ x, y }) {
+    surface.style.transform = `translate(${-x}px, ${-y}px)`;
+    chunks.render({ x, y, width: element.clientWidth, height: element.clientHeight });
+  }
+
+  const pan = createPan(render);
+  addEventListener("resize", () => render(pan.offset()));
+  return { element, tile, pan };
+}
+
+const element = document.querySelector(".light-table");
+element.hidden = false;
+element.closest(".table-page").classList.add("has-table");
+const table = createTable(element, readPhotos());
+table.pan.panTo(0, 0);
+
+listenForDrags(element, {
+  onDragMove: (dx, dy) => table.pan.panBy(-dx, -dy),
+});

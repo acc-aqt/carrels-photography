@@ -1,54 +1,87 @@
-import { test, expect } from "@playwright/test";
-import { expectSharedFooter, expectSharedHeader } from "./site";
+import { test, expect, type Page } from "@playwright/test";
+import portfolio from "../_data/portfolio.json";
+import { expectSharedFooter, expectSharedHeader, photoLists } from "./site";
 
-const carouselAsBeforeJekyll = [
-  { gallery: "/analog/", cover: "/analog/images/L1044063-3_med.jpg" },
-  { gallery: "/peru/", cover: "/peru/images/L1012145-Bearbeitet-4_med.jpg" },
-  { gallery: "/eastern_adriatic/", cover: "/eastern_adriatic/images/L1002335-Bearbeitet_med.jpg" },
-  { gallery: "/lisbon/", cover: "/lisbon/images/DSC3308-Bearbeitet_med.jpg" },
-  { gallery: "/nepal/", cover: "/nepal/images/DSC0113-Bearbeitet-2_med.jpg" },
-  { gallery: "/newyork/", cover: "/newyork/images/DSC7977_med.jpg" },
-  { gallery: "/norway-skitouring/", cover: "/norway-skitouring/images/DSC1932-Bearbeitet-2-3_med.jpg" },
-  { gallery: "/jordan/", cover: "/jordan/images/DSC7979-Bearbeitet-7_med.jpg" },
-];
+const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
+
+const thumbnails = new Set(
+  Object.entries(photoLists).flatMap(([slug, photos]) => photos.map((photo) => `/${slug}/images/${photo.thumb}`)),
+);
+
+type Print = { src: string; alt: string; x: number; y: number; width: number; height: number };
+
+/** Replaces Math.random with a fixed sequence so every visit lays out and starts the table the same way. */
+async function stubRandom(page: Page) {
+  await page.addInitScript(() => {
+    let seed = 42;
+    Math.random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+  });
+}
+
+async function openTable(page: Page) {
+  await stubRandom(page);
+  await page.goto("/");
+  await expect(table(page).getByRole("img").first()).toBeVisible();
+}
+
+function table(page: Page) {
+  return page.getByRole("region", { name: "Prints" });
+}
+
+/** The prints whose centre is inside the viewport, with their image path and on-screen box. */
+async function printsInView(page: Page): Promise<Print[]> {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images
+        .map((image) => {
+          const box = image.getBoundingClientRect();
+          return {
+            src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+            alt: (image as HTMLImageElement).alt,
+            x: Math.round(box.x),
+            y: Math.round(box.y),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          };
+        })
+        .filter(
+          (print) =>
+            print.x + print.width / 2 > 0 &&
+            print.x + print.width / 2 < innerWidth &&
+            print.y + print.height / 2 > 0 &&
+            print.y + print.height / 2 < innerHeight,
+        ),
+    );
+}
+
+async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+function galleryOf(print: Print) {
+  return print.src.split("/")[1];
+}
 
 test.describe("home page as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the carousel shows the same galleries and covers in the same order as before", async ({ page }) => {
+  test("a visible list links to every menu gallery and no table is shown", async ({ page }) => {
     await page.goto("/");
+    const galleryList = page.getByRole("navigation", { name: "Galleries" });
 
-    const galleryLinks = await page.getByRole("link", { name: "view gallery" }).evaluateAll((links) =>
-      links.map((link) => new URL((link as HTMLAnchorElement).href).pathname),
+    await expect(galleryList).toBeVisible();
+    const links = await galleryList.getByRole("link").evaluateAll((links) =>
+      links.map((link) => ({ name: link.textContent, path: new URL((link as HTMLAnchorElement).href).pathname })),
     );
-    const covers = await page.locator("body > :not(header) img").evaluateAll((images) =>
-      images.map((image) => decodeURI(new URL((image as HTMLImageElement).src).pathname)),
-    );
-    const slides = galleryLinks.map((gallery, i) => ({ gallery, cover: covers[i] }));
-
-    expect(covers).toHaveLength(galleryLinks.length);
-    expect(slides).toEqual(carouselAsBeforeJekyll);
-  });
-
-  test("the carousel headings are the same as before, including the Norway line break", async ({ page }) => {
-    await page.goto("/");
-
-    const headings = await page.locator(".images-carousel h2").evaluateAll((headings) =>
-      headings.map((heading) =>
-        [...heading.childNodes].map((node) => (node.nodeName === "BR" ? "\n" : node.textContent)).join(""),
-      ),
-    );
-
-    expect(headings).toEqual([
-      "Analog",
-      "Peru '25",
-      "Eastern Adriatic '25",
-      "Lisbon '25",
-      "Nepal '24",
-      "New York '24",
-      "Skitouring Norway\n'23 & '24",
-      "Jordan '22",
-    ]);
+    expect(links).toEqual(menuGalleries.map((gallery) => ({ name: gallery.name, path: `/${gallery.slug}/` })));
+    await expect(page.getByRole("region", { name: "Prints" })).toBeHidden();
   });
 
   test("has the shared header and footer", async ({ page }) => {
@@ -65,41 +98,97 @@ test.describe("home page as served (JavaScript disabled)", () => {
   });
 });
 
-test.describe("home page in the browser", () => {
+test.describe("home page on a desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("the carousel's next button brings later galleries into view", async ({ page }) => {
-    await page.goto("/", { waitUntil: "load" });
-    const galleryLinks = page.getByRole("link", { name: "view gallery" });
-    const lastGallery = galleryLinks.last();
-    await expect(galleryLinks.first()).toBeInViewport();
-    await expect(lastGallery).not.toBeInViewport();
+  test("shows thumbnails from many galleries with alt text on load", async ({ page }) => {
+    await openTable(page);
+    const prints = await printsInView(page);
 
-    for (let i = 0; i < carouselAsBeforeJekyll.length; i++) {
-      await page.locator(".images-carousel .swiper-button-next").click({ force: true });
-    }
-
-    await expect(lastGallery).toBeInViewport();
-    await expect(galleryLinks.first()).not.toBeInViewport();
+    expect(prints.length).toBeGreaterThan(8);
+    expect(prints.filter((print) => !thumbnails.has(print.src))).toEqual([]);
+    expect(prints.filter((print) => print.alt.trim() === "")).toEqual([]);
+    expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
-  test("the portfolio menu opens from the header", async ({ page }) => {
-    await page.goto("/", { waitUntil: "load" });
+  test("the same prints appear in the same places on every visit", async ({ page, context }) => {
+    await openTable(page);
+    const secondVisit = await context.newPage();
+    await openTable(secondVisit);
+
+    expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
+  });
+
+  test("the table fills the space between header and footer", async ({ page }) => {
+    await openTable(page);
+    const header = await page.locator("header").boundingBox();
+    const footer = await page.locator("footer").boundingBox();
+    const tableBox = await table(page).boundingBox();
+
+    expect(tableBox).toEqual({ x: 0, y: header!.height, width: 1280, height: footer!.y - header!.height });
+    expect(footer!.y + footer!.height).toBe(800);
+  });
+
+  test("the portfolio menu opens over the table", async ({ page }) => {
+    await openTable(page);
     await page.getByRole("button", { name: "Portfolio" }).click();
 
-    await expect(page.locator("header").getByRole("link", { name: "Analog", exact: true })).toBeVisible();
+    await page.locator("header").getByRole("link", { name: "Analog", exact: true }).click();
+    await expect(page).toHaveURL("/analog/");
   });
+
+  test("dragging moves the prints with the pointer", async ({ page }) => {
+    await openTable(page);
+    const [print] = await printsInView(page);
+
+    await drag(page, { x: 640, y: 400 }, { x: -300, y: -200 });
+
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 300, y: print.y - 200 });
+  });
+
+  for (const [direction, step] of Object.entries({
+    left: { x: 600, y: 0 },
+    down: { x: 0, y: -400 },
+    "up and to the right": { x: -500, y: 300 },
+  })) {
+    test(`panning several tiles ${direction} keeps showing prints with a bounded number in the page`, async ({ page }) => {
+      await openTable(page);
+      const counts = [];
+      for (let distance = 0; distance < 25_000; distance += Math.hypot(step.x, step.y)) {
+        await drag(page, { x: 640 - step.x / 2, y: 400 - step.y / 2 }, step);
+        expect((await printsInView(page)).length).toBeGreaterThan(4);
+        counts.push(await table(page).getByRole("img").count());
+      }
+
+      expect(Math.max(...counts)).toBeLessThan(400);
+    });
+  }
 });
 
 test.describe("home page on a phone", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("the galleries are stacked and reached by scrolling", async ({ page }) => {
-    await page.goto("/", { waitUntil: "load" });
-    const lastGallery = page.getByRole("link", { name: "view gallery" }).last();
-    await expect(lastGallery).not.toBeInViewport();
+  test("one-finger drag pans the table and the page does not scroll", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 150 && print.y > 450)!;
+    const touch = await page.context().newCDPSession(page);
+    const touchAt = (type: string, x: number, y: number) =>
+      touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
 
-    await lastGallery.scrollIntoViewIfNeeded();
-    await expect(lastGallery).toBeInViewport();
+    await touchAt("touchStart", 200, 600);
+    for (let step = 1; step <= 5; step++) await touchAt("touchMove", 200 - step * 20, 600 - step * 60);
+    await touchAt("touchEnd", 100, 300);
+
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 100, y: print.y - 300 });
+    expect(await page.evaluate(() => [scrollX, scrollY, document.scrollingElement!.scrollTop])).toEqual([0, 0, 0]);
+  });
+
+  test("prints are smaller than on a desktop", async ({ page }) => {
+    await openTable(page);
+    const longEdges = (await printsInView(page)).map((print) => Math.max(print.width, print.height));
+
+    expect(Math.max(...longEdges)).toBeLessThan(220);
   });
 });

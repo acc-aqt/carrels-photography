@@ -1,44 +1,40 @@
 ---
 layout: base
-vendor_stylesheets:
-  - /css/swiper.css
-  - /css/aos.css
 stylesheets:
   - /css/home.css
 scripts:
-  - /js/jquery-3.2.1.min.js
-  - /js/scripts.js
-  - /js/swiper.min.js
-  - /js/aos.js
-  - /js/index.js
   - /js/menu.js
+module_scripts:
+  - /js/table/table.js
 ---
-<div class="site-wrap">
-  <div class="container-fluid" data-aos="fade" data-aos-delay="500">
-    <div class="swiper-container images-carousel">
-      <div class="swiper-wrapper">
-        {%- for slug in site.data.portfolio.carousel %}
-        {%- assign gallery = site.data.portfolio.galleries | where: "slug", slug | first %}
-        {%- assign gallery_url = slug | append: "/" %}
-        <div class="swiper-slide">
-          <div class="image-wrap">
-            <div class="image-info">
-              <h2 class="mb-3">
-                {%- if gallery.carousel_heading -%}
-                {%- for line in gallery.carousel_heading -%}{% unless forloop.first %}<br />{% endunless %}{{ line | escape }}{%- endfor -%}
-                {%- else -%}
-                {{ gallery.name | escape }}
-                {%- endif -%}
-              </h2>
-              <a href="{{ gallery_url | relative_url }}" class="btn btn-outline-white py-2 px-4">view gallery</a>
-            </div>
-            <img src="{{ gallery.cover | uri_escape | prepend: 'images/' | prepend: gallery_url | relative_url }}" alt="{{ gallery.name | escape }}" />
-          </div>
-        </div>
-        {%- endfor %}
-      </div>
-      <div class="swiper-button-prev"></div>
-      <div class="swiper-button-next"></div>
-    </div>
-  </div>
-</div>
+<main class="table-page">
+  <nav class="gallery-index" aria-label="Galleries">
+    <ul>
+      {%- for gallery in site.data.portfolio.galleries %}
+      {%- if gallery.menu %}
+      <li><a href="{{ gallery.slug | append: '/' | relative_url }}">{{ gallery.name | escape }}</a></li>
+      {%- endif %}
+      {%- endfor %}
+    </ul>
+  </nav>
+
+  <div class="light-table" role="region" aria-label="Prints" hidden></div>
+
+  <script type="application/json" id="table-galleries">
+    [
+    {%- assign separator = "" %}
+    {%- for gallery in site.data.portfolio.galleries %}
+    {%- assign photos = site.data.photos[gallery.slug] %}
+    {%- if photos %}
+    {%- assign gallery_url = gallery.slug | append: "/" | relative_url %}
+    {{ separator }}{"slug": {{ gallery.slug | jsonify }}, "name": {{ gallery.name | jsonify }}, "url": {{ gallery_url | jsonify }}, "images": {{ gallery_url | append: "images/" | jsonify }}, "photos": [
+      {%- for photo in photos %}
+      {"thumb": {{ photo.thumb | uri_escape | jsonify }}, "grid": {{ photo.grid | uri_escape | jsonify }}, "width": {{ photo.width }}, "height": {{ photo.height }}, "title": {{ photo.title | jsonify }}, "alt": {{ photo.alt | jsonify }}}{% unless forloop.last %},{% endunless %}
+      {%- endfor %}
+    ]}
+    {%- assign separator = "," %}
+    {%- endif %}
+    {%- endfor %}
+    ]
+  </script>
+</main>
