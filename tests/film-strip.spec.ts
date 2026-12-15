@@ -162,6 +162,48 @@ test.describe("/analog/ on a desktop", () => {
     });
   }
 
+  test("each roll's negative zone covers the right 40% of the strip in view and stays put as the roll scrolls", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const rolls = await page.getByRole("group").all();
+    expect(rolls).toHaveLength(analogRolls.length);
+    for (const roll of rolls) {
+      const zoneAt = (scrollLeft: number) =>
+        roll.evaluate((rollElement, scrollLeft) => {
+          rollElement.scrollLeft = scrollLeft;
+          const view = rollElement.getBoundingClientRect();
+          const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
+          const layers = [...rollElement.querySelectorAll(".negative-layer")].map((layer) => {
+            const box = layer.getBoundingClientRect();
+            return {
+              hidden: layer.getAttribute("aria-hidden"),
+              pointerEvents: getComputedStyle(layer).pointerEvents,
+              left: (box.left - view.left) / rollElement.clientWidth,
+              right: (box.right - view.left) / rollElement.clientWidth,
+              top: box.top - strip.top,
+              bottom: box.bottom - strip.bottom,
+            };
+          });
+          return { layers, scrolled: rollElement.scrollLeft };
+        }, scrollLeft);
+
+      const atStart = await zoneAt(0);
+      const scrolled = await zoneAt(400);
+      expect(scrolled.scrolled).toBeGreaterThan(300);
+      expect(atStart.layers).toHaveLength(3);
+      for (const layer of atStart.layers) {
+        expect(layer.hidden).toBe("true");
+        expect(layer.pointerEvents).toBe("none");
+        expect(layer.left).toBeCloseTo(0.6, 2);
+        expect(layer.right).toBeCloseTo(1, 2);
+        expect(layer.top).toBeCloseTo(0, 0);
+        expect(layer.bottom).toBeCloseTo(0, 0);
+      }
+      expect(scrolled.layers).toEqual(atStart.layers);
+    }
+  });
+
   test("a frame opens its photo upright in the lightbox, and next follows the sheet order", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const firstRoll = photoLists.analog.filter((photo) => photo.film === analogRolls[0]);

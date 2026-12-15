@@ -13,11 +13,16 @@
     --hole-pitch: 36px;
     --hole-offset: 16px;
     --negative-zone: 0.4;
+    --negative-edge: 20px;
+    --negative-lift: 0.25;
+    --negative-mask: #e0955a;
     container-type: inline-size;
     padding-bottom: 40px;
 }
 
 .film-roll {
+    display: grid;
+    isolation: isolate;
     overflow-x: auto;
     overflow-y: hidden;
     margin-bottom: 24px;
@@ -38,6 +43,11 @@
         var(--sprockets) left 0 top var(--hole-offset) / 100% var(--hole-h) no-repeat,
         var(--sprockets) left 0 bottom var(--hole-offset) / 100% var(--hole-h) no-repeat,
         var(--film-base);
+}
+
+.film-strip,
+.negative-layer {
+    grid-area: 1 / 1;
 }
 
 .film-frame {
@@ -102,6 +112,33 @@
     bottom: calc(2px - var(--rebate));
 }
 
+/* Negative zone: layers added by the script that show the film in the right part of each roll as a colour negative. */
+
+.negative-layer {
+    position: sticky;
+    left: calc((1 - var(--negative-zone)) * 100cqi);
+    justify-self: start;
+    align-self: start;
+    width: calc(var(--negative-zone) * 100cqi);
+    height: calc(var(--frame-h) + 2 * var(--rebate));
+    pointer-events: none;
+    mask-image: linear-gradient(to right, transparent, #000 var(--negative-edge));
+}
+
+.negative-invert {
+    background: #fff;
+    mix-blend-mode: difference;
+}
+
+.negative-lift {
+    background: rgb(255 255 255 / var(--negative-lift));
+}
+
+.negative-orange {
+    background: var(--negative-mask);
+    mix-blend-mode: multiply;
+}
+
 /* 120 rolls: square frames, wider rebate, no sprocket holes */
 
 .film-roll[data-format="120"] {
@@ -125,6 +162,10 @@
     .film-sheet,
     .film-roll[data-format="120"] {
         --frame-h: calc(75vw - 2 * var(--rebate));
+    }
+
+    .negative-layer {
+        display: none;
     }
 
     .film-roll {
