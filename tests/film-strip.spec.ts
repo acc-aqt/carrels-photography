@@ -449,6 +449,32 @@ test.describe("/analog/ on a phone", () => {
     expect(strayLayers).toEqual([]);
   });
 
+  test("tapping a frame inside the negative zone opens its positive photo upright, and next follows the sheet order", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const firstRoll = photoLists.analog.filter((photo) => photo.film === analogRolls[0]);
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    await roll.evaluate((rollElement) => window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top));
+    const box = (await roll.boundingBox())!;
+    const inZone = { x: box.x + box.width / 2, y: page.viewportSize()!.height * 0.8 };
+    const frameIndex = await roll.evaluate(
+      (rollElement, { x, y }) =>
+        [...rollElement.querySelectorAll(".film-frame-link")].indexOf(document.elementFromPoint(x, y)!.closest("a")!),
+      inZone,
+    );
+    expect(frameIndex).toBeGreaterThanOrEqual(0);
+    const lightboxImage = page.locator(".vbox-overlay img");
+    const shownPhoto = async () => decodeURI(new URL((await lightboxImage.getAttribute("src"))!, page.url()).pathname);
+
+    await page.mouse.click(inZone.x, inZone.y);
+    await expect(lightboxImage).toBeVisible();
+    expect(await shownPhoto()).toBe(`/analog/images/${firstRoll[frameIndex].full}`);
+    expect(await lightboxImage.evaluate((img) => getComputedStyle(img).transform)).toBe("none");
+    await page.locator(".vbox-next").click();
+    await expect.poll(shownPhoto).toBe(`/analog/images/${firstRoll[frameIndex + 1].full}`);
+  });
+
   test("landscape photos lie sideways, all turned the same way, and portrait photos stand upright", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: "Kodak Portra 160" });
