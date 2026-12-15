@@ -1,14 +1,27 @@
-// How panning feels beyond the drag itself: momentum after letting go, and the scroll wheel.
+// How panning feels beyond the drag itself: momentum after letting go, the scroll wheel and the arrow keys.
 
 import { listenForDrags } from "./drag.js";
 import { createMomentum } from "./momentum.js";
 
 const LINE_HEIGHT = 16;
+const ARROW_STEP = 120;
+const ARROW_DIRECTIONS = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
 
 function wheelDistance(event) {
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return { x: event.deltaX * LINE_HEIGHT, y: event.deltaY * LINE_HEIGHT };
   if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return { x: event.deltaX * innerWidth, y: event.deltaY * innerHeight };
   return { x: event.deltaX, y: event.deltaY };
+}
+
+/** Arrow keys pan only when nothing else has focus or focus is on the table, so other controls keep their keys. */
+function isForTable(event, element) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+  return event.target === document.body || element.contains(event.target);
 }
 
 export function addPanningFeel(element, pan) {
@@ -31,4 +44,12 @@ export function addPanningFeel(element, pan) {
     },
     { passive: false },
   );
+
+  document.addEventListener("keydown", (event) => {
+    const direction = ARROW_DIRECTIONS[event.key];
+    if (!direction || !isForTable(event, element)) return;
+    event.preventDefault();
+    momentum.stop();
+    pan.panBy(direction.x * ARROW_STEP, direction.y * ARROW_STEP);
+  });
 }

@@ -245,6 +245,32 @@ test.describe("home page on a desktop", () => {
     expect(await page.evaluate(() => [scrollX, scrollY, document.scrollingElement!.scrollTop])).toEqual([0, 0, 0]);
   });
 
+  test("the arrow keys pan the table", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 400 && print.y > 300)!;
+
+    await page.keyboard.press("ArrowRight");
+    const afterRight = (await settledPrintsInView(page)).find((candidate) => candidate.src === print.src)!;
+    expect(afterRight.x).toBeLessThan(print.x);
+    expect(afterRight.y).toBe(print.y);
+
+    await page.keyboard.press("ArrowDown");
+    const afterDown = (await settledPrintsInView(page)).find((candidate) => candidate.src === print.src)!;
+    expect(afterDown.x).toBe(afterRight.x);
+    expect(afterDown.y).toBeLessThan(afterRight.y);
+  });
+
+  test("the arrow keys leave the table alone while focus is outside it", async ({ page }) => {
+    await openTable(page);
+    const before = await printsInView(page);
+
+    await page.locator("header").getByRole("link").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+
+    expect(await settledPrintsInView(page)).toEqual(before);
+  });
+
   for (const [direction, step] of Object.entries({
     left: { x: 600, y: 0 },
     down: { x: 0, y: -400 },
