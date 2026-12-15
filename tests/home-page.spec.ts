@@ -58,7 +58,47 @@ async function printsInView(page: Page): Promise<Print[]> {
     );
 }
 
+/** Where a print is on screen, also when it is rendered outside the viewport. */
+async function printWithSource(page: Page, src: string) {
+  const all = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const box = image.getBoundingClientRect();
+        return { src: decodeURI(new URL((image as HTMLImageElement).src).pathname), x: Math.round(box.x), y: Math.round(box.y) };
+      }),
+    );
+  return all.find((print) => print.src === src);
+}
+
+/** The prints in view once the table has stopped moving. */
+async function settledPrintsInView(page: Page) {
+  let previous = "";
+  await expect
+    .poll(
+      async () => {
+        const current = JSON.stringify(await printsInView(page));
+        const settled = current === previous;
+        previous = current;
+        return settled;
+      },
+      { intervals: [200] },
+    )
+    .toBe(true);
+  return JSON.parse(previous) as Print[];
+}
+
+/** Drags and holds still before letting go, so the table does not carry on moving. */
 async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+}
+
+/** Drags and lets go while still moving. */
+async function fling(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
@@ -157,6 +197,41 @@ test.describe("home page on a desktop", () => {
     expect(moved).toMatchObject({ x: print.x - 300, y: print.y - 200 });
   });
 
+  test("releasing a fast drag keeps the table moving in the same direction until it stops", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 700 && print.x < 1000)!;
+
+    await fling(page, { x: 640, y: 400 }, { x: -200, y: 0 });
+    await settledPrintsInView(page);
+
+    const moved = await printWithSource(page, print.src);
+    expect(moved!.x).toBeLessThan(print.x - 300);
+    expect(moved!.y).toBe(print.y);
+  });
+
+  test("pressing on the table stops it moving", async ({ page }) => {
+    await openTable(page);
+
+    await fling(page, { x: 640, y: 400 }, { x: -200, y: 0 });
+    await page.mouse.down();
+    const held = await printsInView(page);
+    await page.waitForTimeout(300);
+
+    expect(await printsInView(page)).toEqual(held);
+    await page.mouse.up();
+  });
+
+  test("with reduced motion, the table stops as soon as a fast drag is released", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 400 && print.y > 300)!;
+
+    await fling(page, { x: 640, y: 400 }, { x: -300, y: -200 });
+
+    const moved = (await settledPrintsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 300, y: print.y - 200 });
+  });
+
   for (const [direction, step] of Object.entries({
     left: { x: 600, y: 0 },
     down: { x: 0, y: -400 },
@@ -188,6 +263,7 @@ test.describe("home page on a phone", () => {
 
     await touchAt("touchStart", 200, 600);
     for (let step = 1; step <= 5; step++) await touchAt("touchMove", 200 - step * 20, 600 - step * 60);
+    await page.waitForTimeout(150);
     await touchAt("touchEnd", 100, 300);
 
     const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);

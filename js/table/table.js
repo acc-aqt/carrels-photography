@@ -4,6 +4,7 @@ import { layoutTile } from "./layout.js";
 import { createChunkRenderer } from "./chunks.js";
 import { createPan } from "./pan.js";
 import { listenForDrags } from "./drag.js";
+import { addPanningFeel } from "./panning.js";
 
 const PHONE_PRINT_SCALE = 0.65;
 
@@ -46,3 +47,4 @@ table.pan.panTo(Math.random() * table.tile.size, Math.random() * table.tile.size
 listenForDrags(element, {
   onDragMove: (dx, dy) => table.pan.panBy(-dx, -dy),
 });
+addPanningFeel(element, table.pan);
