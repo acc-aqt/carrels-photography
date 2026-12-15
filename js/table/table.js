@@ -4,6 +4,7 @@ import { layoutTile } from "./layout.js";
 import { createChunkRenderer } from "./chunks.js";
 import { createPan } from "./pan.js";
 import { listenForDrags } from "./drag.js";
+import { createLift } from "./lift.js";
 
 const PHONE_PRINT_SCALE = 0.65;
 
@@ -43,6 +44,10 @@ element.closest(".table-page").classList.add("has-table");
 const table = createTable(element, readPhotos());
 table.pan.panTo(0, 0);
 
+const lift = createLift(element);
+
 listenForDrags(element, {
+  onDragStart: () => lift.putBack(),
   onDragMove: (dx, dy) => table.pan.panBy(-dx, -dy),
+  onTap: (event) => lift.tap(event),
 });

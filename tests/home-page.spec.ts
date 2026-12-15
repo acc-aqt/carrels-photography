@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
 import { expectSharedFooter, expectSharedHeader, photoLists } from "./site";
 
@@ -67,6 +67,50 @@ async function drag(page: Page, from: { x: number; y: number }, by: { x: number;
 
 function galleryOf(print: Print) {
   return print.src.split("/")[1];
+}
+
+/** The photo a thumbnail path shows, with its gallery's name and page. */
+function photoOf(src: string) {
+  const slug = src.split("/")[1];
+  const photo = photoLists[slug].find((candidate) => `/${slug}/images/${candidate.thumb}` === src)!;
+  const gallery = portfolio.galleries.find((candidate) => candidate.slug === slug)!;
+  return { ...photo, slug, galleryName: gallery.name, grid: `/${slug}/images/${photo.grid}` };
+}
+
+/** A point in the view where the topmost print shows a photo matching `wanted`, and that photo. */
+async function printPoint(page: Page, wanted: (photo: ReturnType<typeof photoOf>) => boolean) {
+  for (const print of await printsInView(page)) {
+    const point = { x: print.x + print.width / 2, y: print.y + print.height / 2 };
+    const src = await page.evaluate(({ x, y }) => {
+      const image = document.elementFromPoint(x, y)?.closest(".light-table img") as HTMLImageElement | null;
+      return image && decodeURI(new URL(image.src).pathname);
+    }, point);
+    if (src && wanted(photoOf(src))) return { point, photo: photoOf(src) };
+  }
+  throw new Error("no matching print in view");
+}
+
+/** A point on the table, outside the lifted print, where no print lies. */
+async function emptyPoint(page: Page) {
+  const point = await table(page).evaluate((table) => {
+    const box = table.getBoundingClientRect();
+    for (let y = box.top + 10; y < box.bottom; y += 10) {
+      for (let x = box.left + 10; x < box.right; x += 10) {
+        const target = document.elementFromPoint(x, y)!;
+        if (table.contains(target) && !target.closest("img")) return { x, y };
+      }
+    }
+  });
+  if (!point) throw new Error("no empty spot on the table");
+  return point;
+}
+
+async function imagePath(image: Locator) {
+  return image.evaluate((image) => decodeURI(new URL((image as HTMLImageElement).src).pathname));
+}
+
+function liftedPrint(page: Page) {
+  return page.getByRole("figure");
 }
 
 test.describe("home page as served (JavaScript disabled)", () => {
@@ -145,6 +189,89 @@ test.describe("home page on a desktop", () => {
 
     const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
     expect(moved).toMatchObject({ x: print.x - 300, y: print.y - 200 });
+  });
+
+  test("clicking a print lifts it with its grid image and a caption linking to its gallery", async ({ page }) => {
+    await openTable(page);
+    const { point, photo } = await printPoint(page, (photo) => photo.title !== "");
+
+    await page.mouse.click(point.x, point.y);
+
+    const lifted = liftedPrint(page);
+    await expect(lifted).toBeVisible();
+    await expect.poll(() => imagePath(lifted.getByRole("img"))).toBe(photo.grid);
+    await expect(lifted.locator("figcaption")).toHaveText(`${photo.title} · ${photo.galleryName} →`);
+    await expect(lifted.getByRole("link")).toHaveAccessibleName(photo.galleryName);
+    await expect(lifted.getByRole("link")).toHaveAttribute("href", `/${photo.slug}/`);
+  });
+
+  test("an untitled print's caption shows only the link to its gallery", async ({ page }) => {
+    await openTable(page);
+    const { point, photo } = await printPoint(page, (photo) => photo.title === "");
+
+    await page.mouse.click(point.x, point.y);
+
+    await expect(liftedPrint(page).locator("figcaption")).toHaveText(`${photo.galleryName} →`);
+  });
+
+  test("a movement of a few pixels still lifts, a longer drag does not", async ({ page }) => {
+    await openTable(page);
+    const { point, photo } = await printPoint(page, () => true);
+
+    await drag(page, point, { x: 4, y: 0 });
+    await expect(liftedPrint(page).getByRole("img")).toHaveAttribute("alt", photo.alt || photo.title || /./);
+    await page.keyboard.press("Escape");
+    await expect(liftedPrint(page)).toBeHidden();
+
+    await drag(page, point, { x: 12, y: 0 });
+    await page.waitForTimeout(300);
+    await expect(liftedPrint(page)).toBeHidden();
+  });
+
+  test("clicking another print while one is lifted swaps to it", async ({ page }) => {
+    await openTable(page);
+    const first = await printPoint(page, (photo) => photo.title !== "");
+    await page.mouse.click(first.point.x, first.point.y);
+    await expect(liftedPrint(page)).toBeVisible();
+    const second = await printPoint(page, (photo) => photo.thumb !== first.photo.thumb);
+
+    await page.mouse.click(second.point.x, second.point.y);
+
+    await expect(liftedPrint(page)).toHaveCount(1);
+    await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(second.photo.grid);
+  });
+
+  for (const [way, putBack] of Object.entries({
+    "pressing Esc": (page: Page) => page.keyboard.press("Escape"),
+    "clicking the table": async (page: Page) => {
+      const point = await emptyPoint(page);
+      await page.mouse.click(point.x, point.y);
+    },
+    "starting a drag": (page: Page) => drag(page, { x: 20, y: 400 }, { x: 0, y: 100 }),
+  })) {
+    test(`${way} puts the lifted print back`, async ({ page }) => {
+      await openTable(page);
+      const { point, photo } = await printPoint(page, () => true);
+      await page.mouse.click(point.x, point.y);
+      await expect(liftedPrint(page)).toBeVisible();
+
+      await putBack(page);
+
+      await expect(liftedPrint(page)).toBeHidden();
+      expect((await printsInView(page)).map((print) => print.src)).toContain(`/${photo.slug}/images/${photo.thumb}`);
+    });
+  }
+
+  test("a drag that puts the print back also pans the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+    await page.mouse.click(point.x, point.y);
+    const print = (await printsInView(page)).find((print) => print.x < 800 && print.y < 400)!;
+
+    await drag(page, { x: 20, y: 400 }, { x: 200, y: 100 });
+
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x + 200, y: print.y + 100 });
   });
 
   for (const [direction, step] of Object.entries({

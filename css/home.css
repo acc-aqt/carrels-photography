@@ -83,3 +83,58 @@ body {
     transition: none;
   }
 }
+
+.table-page {
+  isolation: isolate;
+}
+
+.print.is-lifted {
+  visibility: hidden;
+}
+
+.lift-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: background-color 0.3s ease;
+}
+
+.lift-layer.is-active {
+  background: rgba(20, 16, 14, 0.6);
+}
+
+.lifted-print {
+  grid-area: 1 / 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.lifted-print img {
+  max-width: none;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 24px 48px rgba(0, 0, 0, 0.3);
+}
+
+.lifted-print figcaption {
+  margin-top: 14px;
+  color: #fff;
+  font-size: 15px;
+  text-align: center;
+}
+
+.lifted-print a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lift-layer {
+    transition: none;
+  }
+}
