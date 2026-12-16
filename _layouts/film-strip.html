@@ -58,8 +58,10 @@ scripts:
         {% include photo-link.html photo=photo image_folder=image_folder class="film-frame-link" %}
         <span class="film-edge film-edge-number" aria-hidden="true">
           <span>{{ frame_number }}</span>
+          {%- unless format == "120" %}
           <span class="film-dx"></span>
           <span>▸ {{ frame_number }}A</span>
+          {%- endunless %}
         </span>
       </div>
       {%- endif %}

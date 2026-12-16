@@ -73,14 +73,21 @@ test.describe("/analog/ as served (JavaScript disabled)", () => {
     }
   });
 
-  test("35mm frames carry a DX barcode between the frame number and its half-frame mark, 120 frames don't", async ({
-    page,
-  }) => {
+  test("35mm frames carry a DX barcode between the frame number and its half-frame mark", async ({ page }) => {
     await page.goto("/analog/");
     const numberEdge = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }).locator(".film-edge-number").first();
     await expect(numberEdge.locator(":scope > *")).toHaveText(["1", "", "▸ 1A"]);
     await expect(numberEdge.locator(".film-dx")).toBeVisible();
-    await expect(page.getByRole("group", { name: "Ilford HP5+, 120 film" }).locator(".film-dx").first()).toBeHidden();
+  });
+
+  test("120 frames carry only their frame number, with no DX barcode or half-frame mark", async ({ page }) => {
+    await page.goto("/analog/");
+    const numberEdges = page.getByRole("group", { name: "Ilford HP5+, 120 film" }).locator(".film-edge-number");
+    expect(await numberEdges.count()).toBeGreaterThan(1);
+    for (const [index, numberEdge] of (await numberEdges.all()).entries()) {
+      await expect(numberEdge).toHaveText(String(index + 1));
+      await expect(numberEdge.locator(".film-dx")).toBeHidden();
+    }
   });
 
   test("marks FP4+ and HP5+ rolls black and white and every other roll colour", async ({ page }) => {
@@ -455,7 +462,6 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
     );
     await expect(page.getByRole("group", { name: /120 film$/ })).toHaveCount(1);
     await expect(mediumFormat).toContainText("ILFORD HP5+");
-    await expect(mediumFormat).toContainText("▸ 1A");
 
     const roll120 = await rollShape(mediumFormat);
     const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));

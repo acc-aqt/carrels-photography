@@ -188,7 +188,7 @@
     display: none;
 }
 
-/* 120 rolls: square frames, wider rebate, no sprocket holes or DX barcode */
+/* 120 rolls: square frames, wider rebate, no sprocket holes */
 
 .film-roll[data-format="120"] {
     --frame-w: var(--frame-h);
@@ -197,10 +197,6 @@
 
 .film-roll[data-format="120"] .film-strip::before {
     content: none;
-}
-
-.film-roll[data-format="120"] .film-dx {
-    display: none;
 }
 
 .film-roll[data-format="120"] .film-frame img {
