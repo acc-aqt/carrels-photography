@@ -160,6 +160,45 @@ function liftedPrint(page: Page) {
   return page.getByRole("figure");
 }
 
+type Shadow = { layers: number; offset: number; blur: number };
+
+/** The layers of a computed `box-shadow`, and the longest offset and widest blur among them. */
+function parseShadow(boxShadow: string): Shadow {
+  const layers = boxShadow === "none" ? [] : boxShadow.split(/,(?![^(]*\))/);
+  const lengths = layers.map((layer) => [...layer.replace(/rgba?\([^)]*\)/, "").matchAll(/-?[\d.]+px/g)].map((match) => parseFloat(match[0])));
+  return {
+    layers: layers.length,
+    offset: Math.max(0, ...lengths.map(([x, y]) => Math.hypot(x, y))),
+    blur: Math.max(0, ...lengths.map(([, , blur]) => blur)),
+  };
+}
+
+/** The prints in view with how they stack (within their chunk), their shadow and their tape, if any. */
+async function printDepths(page: Page) {
+  const prints = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images
+        .filter((image) => {
+          const box = image.getBoundingClientRect();
+          return box.x + box.width / 2 > 0 && box.x + box.width / 2 < innerWidth && box.y + box.height / 2 > 0 && box.y + box.height / 2 < innerHeight;
+        })
+        .map((image) => {
+          const print = image.closest(".print")!;
+          const chunks = [...document.querySelectorAll(".light-table .chunk")];
+          const tape = print.querySelector(".tape") as HTMLImageElement | null;
+          return {
+            src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+            chunk: chunks.indexOf(print.closest(".chunk")!),
+            stack: Number(getComputedStyle(print).zIndex),
+            boxShadow: getComputedStyle(print).boxShadow,
+            tape: tape && { src: decodeURI(new URL(tape.src).pathname), transform: getComputedStyle(tape).transform },
+          };
+        }),
+    );
+  return prints.map(({ boxShadow, ...print }) => ({ ...print, shadow: parseShadow(boxShadow) }));
+}
+
 /** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
 async function tableTexture(page: Page) {
   return table(page).evaluate(async (table) => {
@@ -237,12 +276,30 @@ test.describe("home page on a desktop", () => {
     expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
-  test("visits with the same Math.random show the same prints in the same places", async ({ page, context }) => {
+  test("visits with the same Math.random show the same prints in the same places, stacked and shadowed alike", async ({
+    page,
+    context,
+  }) => {
     await openTable(page);
     const secondVisit = await context.newPage();
     await openTable(secondVisit);
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
+    expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+  });
+
+  test("of two prints in the same chunk, the one lying higher casts the longer, softer shadow", async ({ page }) => {
+    await openTable(page);
+    const prints = await printDepths(page);
+    const pairs = prints.flatMap((higher) =>
+      prints.filter((lower) => lower.chunk === higher.chunk && lower.stack < higher.stack).map((lower) => ({ higher, lower })),
+    );
+
+    expect(pairs.length).toBeGreaterThan(10);
+    for (const { higher, lower } of pairs) {
+      expect(higher.shadow.blur, `${higher.src} over ${lower.src}`).toBeGreaterThan(lower.shadow.blur);
+      expect(higher.shadow.offset, `${higher.src} over ${lower.src}`).toBeGreaterThan(lower.shadow.offset);
+    }
   });
 
   test("each visit starts at a point on the table chosen by Math.random", async ({ page, context }) => {

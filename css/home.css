@@ -76,8 +76,15 @@ body {
 .print {
   position: absolute;
   max-width: none;
+  /* The light falls from the top left; the offset turns against the tilt so every shadow falls the same way. */
+  --drop: calc(2px + 14px * var(--elevation));
+  --shadow-x: calc(var(--drop) * (0.4 * cos(var(--tilt)) + sin(var(--tilt))));
+  --shadow-y: calc(var(--drop) * (cos(var(--tilt)) - 0.4 * sin(var(--tilt))));
   background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 6px 16px rgba(0, 0, 0, 0.14);
+  box-shadow:
+    0 0 1px rgb(0 0 0 / 0.25),
+    calc(0.25 * var(--shadow-x)) calc(0.25 * var(--shadow-y)) calc(2px + 4px * var(--elevation)) rgb(0 0 0 / 0.16),
+    var(--shadow-x) var(--shadow-y) calc(6px + 22px * var(--elevation)) rgb(0 0 0 / calc(0.12 + 0.06 * var(--elevation)));
   transform: translate(-50%, -50%) rotate(var(--tilt));
   opacity: 0;
   transition: opacity 0.4s ease;

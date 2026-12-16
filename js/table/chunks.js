@@ -1,6 +1,7 @@
 import { sizePrint } from "./print.js";
 
 const CELLS_PER_CHUNK = 3;
+const STACKING_STEPS = 1000;
 
 const placements = new WeakMap();
 
@@ -25,6 +26,8 @@ function createPrint(placement, chunkLeft, chunkTop) {
   print.style.left = `${placement.x - chunkLeft}px`;
   print.style.top = `${placement.y - chunkTop}px`;
   print.style.setProperty("--tilt", `${placement.tilt}deg`);
+  print.style.setProperty("--elevation", placement.elevation);
+  print.style.zIndex = Math.round(placement.elevation * STACKING_STEPS);
   print.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   print.src = photo.thumb;
   placements.set(print, placement);

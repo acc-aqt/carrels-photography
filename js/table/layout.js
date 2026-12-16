@@ -1,4 +1,5 @@
 const TILE_SEED = 35;
+const DEPTH_SEED = 64;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 const CELL_SIZE = 230;
@@ -41,9 +42,12 @@ function printSize(photo, longEdge) {
  * Lays out a square tile of cells, one print per cell, galleries shuffled together.
  * `scale` shrinks prints and cells alike (smaller on phones).
  * Each placement's x and y are the print's centre in tile coordinates; tilt is in degrees.
+ * Its elevation, from 0 to 1, is how high it lies above the table; it comes from its own seeded sequence,
+ * so it never changes the positions, sizes and tilts.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
   const random = createRandom(TILE_SEED);
+  const depthRandom = createRandom(DEPTH_SEED);
   const columns = Math.ceil(Math.sqrt(photos.length));
   const cellSize = CELL_SIZE * scale;
   const cells = shuffled(
@@ -60,6 +64,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       y: (cell.row + 0.5) * cellSize + between(random, -jitter, jitter),
       ...printSize(photo, between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
       tilt: between(random, -MAX_TILT, MAX_TILT),
+      elevation: depthRandom(),
     };
   });
 
