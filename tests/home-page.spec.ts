@@ -287,37 +287,39 @@ async function allLoad(page: Page, selector: string) {
 }
 
 type Point = { x: number; y: number };
-/** A point to click or drag from, and the photo of the print it is on. */
-type Spot = { point: Point; src: string };
+/** A point to click or drag from, and the photo of the print it is on, or null for a point on the bare table. */
+type Spot = { point: Point; src: string | null };
 
 /** Points the visitor might use, found among the prints rendered on the table. */
-type SpotFinder = (page: Page) => Promise<Spot[]>;
+type SpotFinder<S extends Spot> = (page: Page) => Promise<S[]>;
 
-/** The first spot in view where its print lies on top; wheels on until there is one. */
-async function searchTable(page: Page, what: string, find: SpotFinder) {
+/** The first spot in view that shows what it says (its print on top, or the bare table); wheels on until there is one. */
+async function searchTable<S extends Spot>(page: Page, what: string, find: SpotFinder<S>): Promise<S> {
   for (let tries = 0; tries < 40; tries++) {
-    const found = await firstOnTop(page, await find(page));
+    const found = await firstShowing(page, await find(page));
     if (found) return found;
     await page.mouse.move(640, 400);
     await page.mouse.wheel(640, 0);
   }
-  throw new Error(`no ${what} found on top of its print`);
+  throw new Error(`no ${what} found in view`);
 }
 
-async function firstOnTop(page: Page, spots: Spot[]) {
-  return table(page).evaluate((table, spots) => {
-    return (
-      spots.find(({ point, src }) => {
-        const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
-        const photo = document.elementFromPoint(point.x, point.y)?.closest(".print")?.querySelector("img");
-        return inView && photo && decodeURI(new URL(photo.src).pathname) === src;
-      }) ?? null
-    );
+/** The first of `spots` in view where the visitor sees its print on top, or the bare table, looking past tape, pins and wear. */
+async function firstShowing<S extends Spot>(page: Page, spots: S[]): Promise<S | null> {
+  const index = await table(page).evaluate((table, spots) => {
+    return spots.findIndex(({ point, src }) => {
+      const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
+      const under = document.elementsFromPoint(point.x, point.y).find((element) => !element.matches(".print > [aria-hidden]"));
+      const photo = under?.closest(".print")?.querySelector("img");
+      if (src === null) return inView && table.contains(under!) && !photo;
+      return inView && photo && decodeURI(new URL(photo.src).pathname) === src;
+    });
   }, spots);
+  return spots[index] ?? null;
 }
 
 /** A point on each print's tape, just inside the print. */
-const onTape: SpotFinder = (page) =>
+const onTape: SpotFinder<Spot & { src: string }> = (page) =>
   table(page).evaluate((table) =>
     [...table.querySelectorAll(".tape")].map((tape) => {
       const print = tape.closest(".print")!;
@@ -332,7 +334,7 @@ const onTape: SpotFinder = (page) =>
   );
 
 /** A point on each element matching `selector` on a print, such as a pin or creases. */
-function onPart(selector: string): SpotFinder {
+function onPart(selector: string): SpotFinder<Spot & { src: string }> {
   return (page) =>
     table(page).evaluate(
       (table, selector) =>
@@ -346,7 +348,7 @@ function onPart(selector: string): SpotFinder {
 }
 
 /** The centre of each print matching `selector`. */
-function atCentreOf(selector: string): SpotFinder {
+function atCentreOf(selector: string): SpotFinder<Spot & { src: string }> {
   return (page) =>
     table(page).evaluate(
       (table, selector) =>
@@ -358,6 +360,36 @@ function atCentreOf(selector: string): SpotFinder {
       selector,
     );
 }
+
+/** A point on the bare table just past the top edge of each pinned print, within its pin's image, above the head. */
+const pastPinnedEdge: SpotFinder<Spot> = (page) =>
+  table(page).evaluate((table) =>
+    [...table.querySelectorAll(".pin")].flatMap((pin) => {
+      const print = pin.closest(".print") as HTMLElement;
+      const { a, b } = new DOMMatrix(getComputedStyle(print).transform);
+      const angle = Math.atan2(b, a);
+      const centreOf = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      const printCentre = centreOf(print);
+      const pinCentre = centreOf(pin);
+      const toPrint = (x: number, y: number) => ({
+        x: Math.cos(angle) * x + Math.sin(angle) * y,
+        y: -Math.sin(angle) * x + Math.cos(angle) * y,
+      });
+      const pinOnPrint = toPrint(pinCentre.x - printCentre.x, pinCentre.y - printCentre.y);
+      const pinTop = pinOnPrint.y - (pin as HTMLElement).offsetHeight / 2;
+      const printTop = -print.offsetHeight / 2;
+      if (pinTop > printTop - 2) return [];
+      const y = (pinTop + printTop) / 2;
+      const point = {
+        x: printCentre.x + Math.cos(angle) * pinOnPrint.x - Math.sin(angle) * y,
+        y: printCentre.y + Math.sin(angle) * pinOnPrint.x + Math.cos(angle) * y,
+      };
+      return [{ point, src: null }];
+    }),
+  );
 
 /** The lifted print's crease and tear, like those of a print on the table, and whether it has a pin or tape. */
 async function liftedWear(page: Page) {
@@ -639,6 +671,14 @@ test.describe("home page on a desktop", () => {
       expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
     });
   }
+
+  test("a pin catches no clicks past its print's edge, where the table shows", async ({ page }) => {
+    await openTable(page);
+    const { point } = await searchTable(page, "pin reaching past its print", pastPinnedEdge);
+
+    await page.mouse.click(point.x, point.y);
+    await expect(liftedPrint(page)).toHaveCount(0);
+  });
 
   test("a lifted print keeps its creases and tear, but not its pin or tape", async ({ page }) => {
     await openTable(page);
