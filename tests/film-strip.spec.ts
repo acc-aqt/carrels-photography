@@ -127,7 +127,7 @@ test.describe("/analog/ on a desktop", () => {
     test("the half-frame arrow points along the strip to the next frame, to the right", async ({ page }) => {
       await page.goto("/analog/", { waitUntil: "load" });
       const roll = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
-      expect(await halfFrameArrowPoints(page, roll)).toBe("right");
+      expect(await halfFrameArrowDirection(page, roll)).toBe("right");
     });
   });
 
@@ -443,9 +443,8 @@ async function rollShape(roll: Locator) {
   });
 }
 
-/** How a frame shows its photo: the cell's shape and colour and whether the whole photo fits inside it, upright. */
 /** Which way the "▸" of a roll's first half-frame mark points on screen, read from where its ink lies: a triangle's ink sits towards its base. */
-async function halfFrameArrowPoints(page: Page, roll: Locator) {
+async function halfFrameArrowDirection(page: Page, roll: Locator) {
   const mark = roll.locator(".film-edge-number").first().getByText(/^▸/);
   const box = await mark.evaluate((element) => {
     const range = document.createRange();
@@ -499,6 +498,7 @@ async function dxTrackDistances(roll: Locator) {
   return { clock: await distance(frame.locator(".film-dx-clock")), data: await distance(frame.locator(".film-dx-data")) };
 }
 
+/** How a frame shows its photo: the cell's shape and colour and whether the whole photo fits inside it, upright. */
 async function frameFit(link: Locator) {
   return link.evaluate((linkElement) => {
     const img = linkElement.querySelector("img")!;
@@ -592,7 +592,7 @@ test.describe("/analog/ on a phone", () => {
     test("the half-frame arrow points along the strip to the next frame, down the page", async ({ page }) => {
       await page.goto("/analog/", { waitUntil: "load" });
       const roll = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
-      expect(await halfFrameArrowPoints(page, roll)).toBe("down");
+      expect(await halfFrameArrowDirection(page, roll)).toBe("down");
     });
   });
 
