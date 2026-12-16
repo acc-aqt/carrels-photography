@@ -25,6 +25,18 @@ function createPhoto(photo, width, height) {
   return image;
 }
 
+function createTape({ piece, spot, angle }) {
+  const tape = document.createElement("img");
+  tape.className = `tape tape-${spot}`;
+  tape.alt = "";
+  tape.setAttribute("aria-hidden", "true");
+  tape.draggable = false;
+  tape.decoding = "async";
+  tape.style.setProperty("--tape-angle", `${angle}deg`);
+  tape.src = `/textures/tape-${piece}.webp`;
+  return tape;
+}
+
 function createPrint(placement, chunkLeft, chunkTop) {
   const print = document.createElement("div");
   print.className = "print";
@@ -38,6 +50,7 @@ function createPrint(placement, chunkLeft, chunkTop) {
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;
   print.append(image);
+  if (placement.tape) print.append(createTape(placement.tape));
   placements.set(print, placement);
   return print;
 }

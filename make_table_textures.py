@@ -22,10 +22,10 @@ OUTPUT = Path("textures")
 TABLE_COLOUR = "#e8e5de"
 GRAIN_SIZE = 256
 GRAIN_SEED = 64
-TAPE_COLOUR = "#e2d4b0"
+TAPE_COLOUR = "#e3cf9e"
 TAPE_WIDTH = 220
 TAPE_HEIGHT = 64
-TAPE_OPACITY = 0.74
+TAPE_OPACITY = 0.86
 TAPE_SEEDS = (11, 23, 37)
 MAGICK_HINT = "Install ImageMagick 7 with Homebrew: brew install imagemagick"
 

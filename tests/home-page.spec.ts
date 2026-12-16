@@ -221,6 +221,48 @@ async function printPapers(page: Page) {
     .map(({ boxShadow, ...paper }) => ({ ...paper, shadowLayers: parseShadow(boxShadow).layers }));
 }
 
+/** Every print in the page, and whether it has tape. */
+async function renderedTape(page: Page) {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => ({
+        src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+        taped: image.closest(".print")!.querySelector(".tape") !== null,
+      })),
+    );
+}
+
+/** A point in view on a print's tape, just inside the print, where that print lies on top; wheels on until there is one. */
+async function pointOnTape(page: Page) {
+  for (let tries = 0; tries < 20; tries++) {
+    const found = await pointOnTapeInView(page);
+    if (found) return found;
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(640, 0);
+  }
+  throw new Error("no tape found on top of its print");
+}
+
+async function pointOnTapeInView(page: Page) {
+  return table(page).evaluate((table) => {
+    for (const tape of table.querySelectorAll(".tape")) {
+      const print = tape.closest(".print")!;
+      const tapeBox = tape.getBoundingClientRect();
+      const printBox = print.getBoundingClientRect();
+      const centre = { x: tapeBox.x + tapeBox.width / 2, y: tapeBox.y + tapeBox.height / 2 };
+      const inward = { x: printBox.x + printBox.width / 2 - centre.x, y: printBox.y + printBox.height / 2 - centre.y };
+      const length = Math.hypot(inward.x, inward.y);
+      const point = { x: centre.x + (inward.x / length) * 5, y: centre.y + (inward.y / length) * 5 };
+      const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
+      if (inView && document.elementFromPoint(point.x, point.y)?.closest(".print") === print) {
+        return { point, src: decodeURI(new URL(print.querySelector("img")!.src).pathname) };
+      }
+    }
+    return null;
+  });
+}
+
 /** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
 async function tableTexture(page: Page) {
   return table(page).evaluate(async (table) => {
@@ -375,6 +417,45 @@ test.describe("home page on a desktop", () => {
       expect(paper.shadowLayers, paper.src).toBeGreaterThanOrEqual(3);
     }
     expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
+  });
+
+  test("about 1 print in 10 has a strip of tape, and every tape image loads", async ({ page }) => {
+    await openTable(page);
+    const taped = new Map<string, boolean>();
+    await page.mouse.move(640, 400);
+    for (let row = 0; row < 4; row++) {
+      for (let column = 0; column < 5; column++) {
+        for (const print of await renderedTape(page)) taped.set(print.src, print.taped);
+        await page.mouse.wheel(1280, 0);
+      }
+      await page.mouse.wheel(-5 * 1280, 800);
+    }
+
+    const share = [...taped.values()].filter(Boolean).length / taped.size;
+    expect(taped.size).toBeGreaterThan(300);
+    expect(share).toBeGreaterThan(0.06);
+    expect(share).toBeLessThan(0.14);
+    const tapeLoads = await table(page)
+      .locator(".tape")
+      .evaluateAll((tapes) => Promise.all(tapes.map((tape) => (tape as HTMLImageElement).decode().then(() => true, () => false))));
+    expect(tapeLoads.length).toBeGreaterThan(0);
+    expect(tapeLoads.filter((loaded) => !loaded)).toEqual([]);
+  });
+
+  test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {
+    await openTable(page);
+    const { point, src } = await pointOnTape(page);
+    expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
+
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(photoOf(src).grid);
+    await page.keyboard.press("Escape");
+    await expect(liftedPrint(page)).toBeHidden();
+
+    const before = (await printWithSource(page, src))!;
+    await drag(page, point, { x: -100, y: 40 });
+    await expect(liftedPrint(page)).toBeHidden();
+    expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
   });
 
   test("the portfolio menu opens over the table", async ({ page }) => {

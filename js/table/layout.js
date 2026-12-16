@@ -5,6 +5,10 @@ const LONGEST_LONG_EDGE = 300;
 const CELL_SIZE = 230;
 const JITTER = 0.3;
 const MAX_TILT = 6;
+const TAPE_SHARE = 0.1;
+const TAPE_PIECES = 3;
+const MAX_TAPE_TILT = 10;
+const TAPE_SPOTS = { top: 0, "top-left": -40, "top-right": 40, "bottom-right": -40, "bottom-left": 40 };
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
 function createRandom(seed) {
@@ -31,6 +35,18 @@ function between(random, min, max) {
   return min + random() * (max - min);
 }
 
+/** About one print in ten gets a strip of tape: one of the tape pieces, across its top edge or a corner, at an angle. */
+function tapeFor(random) {
+  if (random() >= TAPE_SHARE) return null;
+  const spots = Object.keys(TAPE_SPOTS);
+  const spot = spots[Math.floor(random() * spots.length)];
+  return {
+    piece: 1 + Math.floor(random() * TAPE_PIECES),
+    spot,
+    angle: TAPE_SPOTS[spot] + between(random, -MAX_TAPE_TILT, MAX_TAPE_TILT),
+  };
+}
+
 function printSize(photo, longEdge) {
   const ratio = photo.width / photo.height;
   return ratio >= 1
@@ -42,8 +58,9 @@ function printSize(photo, longEdge) {
  * Lays out a square tile of cells, one print per cell, galleries shuffled together.
  * `scale` shrinks prints and cells alike (smaller on phones).
  * Each placement's x and y are the print's centre in tile coordinates; tilt is in degrees.
- * Its elevation, from 0 to 1, is how high it lies above the table, and its tone, from 0 to 1, how warm its paper is.
- * They come from their own seeded sequence, so they never change the positions, sizes and tilts.
+ * Its elevation, from 0 to 1, is how high it lies above the table, its tone, from 0 to 1, how warm its paper is,
+ * and its tape is null or the strip of tape stuck on it. They come from their own seeded sequence,
+ * so they never change the positions, sizes and tilts.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
   const random = createRandom(TILE_SEED);
@@ -66,6 +83,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       tilt: between(random, -MAX_TILT, MAX_TILT),
       elevation: depthRandom(),
       tone: depthRandom(),
+      tape: tapeFor(depthRandom),
     };
   });
 
