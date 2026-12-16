@@ -660,6 +660,30 @@ test.describe("home page on a desktop", () => {
     expect(liftedShadow.offset).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.offset)));
   });
 
+  test("a lifting print's shadow starts out looking just like its shadow on the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    const start = await liftedPrint(page).evaluate((figure) => {
+      const keyframes = figure
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
+        .find((candidate) => candidate.some((keyframe) => "boxShadow" in keyframe))!;
+      return {
+        boxShadow: String(keyframes[0].boxShadow),
+        scale: Number(String(keyframes[0].transform).match(/scale\(([\d.]+)\)/)![1]),
+        source: getComputedStyle(document.querySelector(".light-table .is-lifted")!).boxShadow,
+      };
+    });
+
+    const onScreen = parseShadow(start.boxShadow);
+    const source = parseShadow(start.source);
+    expect(start.scale).toBeLessThan(1);
+    expect(onScreen.blur * start.scale).toBeCloseTo(source.blur, 0);
+    expect(onScreen.offset * start.scale).toBeCloseTo(source.offset, 0);
+  });
+
   test.describe("with reduced motion preferred", () => {
     test.use({ reducedMotion: "reduce" });
 

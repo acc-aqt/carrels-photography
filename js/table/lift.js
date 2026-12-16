@@ -10,6 +10,11 @@ function fitWithin(placement, maxWidth, maxHeight) {
   return { width: Math.round(placement.width * scale), height: Math.round(placement.height * scale) };
 }
 
+/** `boxShadow` with every length divided by `scale`, so it looks the same on an element scaled by `scale`. */
+function unscaledShadow(boxShadow, scale) {
+  return boxShadow.replace(/(-?[\d.]+)px/g, (_, length) => `${Number(length) / scale}px`);
+}
+
 function createCaption(photo) {
   const caption = document.createElement("figcaption");
   if (photo.title) {
@@ -72,7 +77,7 @@ export function createLift(table) {
     const dy = from.y + from.height / 2 - (to.y + to.height / 2);
     const onTable = {
       transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})`,
-      boxShadow: getComputedStyle(liftedPrint.source).boxShadow,
+      boxShadow: unscaledShadow(getComputedStyle(liftedPrint.source).boxShadow, scale),
     };
     const lifted = { transform: "none", boxShadow: getComputedStyle(liftedPrint.image).boxShadow };
     const keyframes = direction === "up" ? [onTable, lifted] : [lifted, onTable];
