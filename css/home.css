@@ -255,9 +255,8 @@ body {
   }
 }
 
-/* Above every print, whose --stack runs from 0 to 1000. */
 .print:has(.print-photo:focus-visible) {
-  z-index: 1001;
+  z-index: var(--top-stack);
 }
 
 .print-photo:focus-visible {

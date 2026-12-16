@@ -1,6 +1,7 @@
 import { sizePrint } from "./print.js";
 
 const CELLS_PER_CHUNK = 3;
+/** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
 const STACKING_STEPS = 1000;
 
 const placements = new WeakMap();
@@ -79,6 +80,7 @@ export function createChunkRenderer(surface, tile) {
     tileChunks[row * chunksPerSide + column].push(placement);
   }
 
+  surface.style.setProperty("--top-stack", STACKING_STEPS + 1);
   const rendered = new Map();
 
   function createChunk(column, row) {
