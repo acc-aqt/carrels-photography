@@ -70,8 +70,12 @@ export function createLift(table) {
     const scale = liftedPrint.source.offsetWidth / liftedPrint.image.offsetWidth;
     const dx = from.x + from.width / 2 - (to.x + to.width / 2);
     const dy = from.y + from.height / 2 - (to.y + to.height / 2);
-    const onTable = { transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})` };
-    const keyframes = direction === "up" ? [onTable, { transform: "none" }] : [{ transform: "none" }, onTable];
+    const onTable = {
+      transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})`,
+      boxShadow: getComputedStyle(liftedPrint.source).boxShadow,
+    };
+    const lifted = { transform: "none", boxShadow: getComputedStyle(liftedPrint.image).boxShadow };
+    const keyframes = direction === "up" ? [onTable, lifted] : [lifted, onTable];
     liftedPrint.figure.querySelector("figcaption").animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 250,
       direction: direction === "up" ? "normal" : "reverse",

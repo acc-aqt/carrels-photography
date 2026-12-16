@@ -623,6 +623,28 @@ test.describe("home page on a desktop", () => {
     expect(await liftedPrint(page).evaluate((figure) => figure.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
   });
 
+  test("a lifted print casts the deepest shadow on the page, growing from its shadow on the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    const shadowAnimation = await liftedPrint(page).evaluate((figure) =>
+      figure
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
+        .find((keyframes) => keyframes.some((keyframe) => "boxShadow" in keyframe)),
+    );
+    await liftFinished(page);
+
+    expect(shadowAnimation).toBeDefined();
+    const [onTable, lifted] = [shadowAnimation![0], shadowAnimation!.at(-1)!].map((keyframe) => parseShadow(String(keyframe.boxShadow)));
+    expect(lifted.blur).toBeGreaterThan(onTable.blur);
+    const liftedShadow = parseShadow(await liftedPrint(page).getByRole("img").evaluate((image) => getComputedStyle(image).boxShadow));
+    const onTheTable = await printDepths(page);
+    expect(liftedShadow.blur).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.blur)));
+    expect(liftedShadow.offset).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.offset)));
+  });
+
   test.describe("with reduced motion preferred", () => {
     test.use({ reducedMotion: "reduce" });
 
