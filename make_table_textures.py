@@ -58,7 +58,7 @@ def make_grain(path: Path) -> None:
         *noise(size, size, GRAIN_SEED, 0.9, "-blur 0x0.4"), "-compose", "overlay", "-composite",
         *noise(size, size, GRAIN_SEED + 1, 1.4, "-motion-blur 0x4+30"), "-compose", "overlay", "-composite",
         *noise(size, size, GRAIN_SEED + 3, 1.4, "-motion-blur 0x4+115"), "-compose", "overlay", "-composite",
-        *noise(size, size, GRAIN_SEED + 2, 3, "-blur 0x14 -level 40%,60% +level 47%,53%"), "-compose", "overlay", "-composite",
+        *noise(size, size, GRAIN_SEED + 2, 3, "-blur 0x14 -level 40%,60% +level 48.5%,51.5%"), "-compose", "overlay", "-composite",
         "-quality", "92", str(path),
     )
 
