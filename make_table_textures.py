@@ -20,6 +20,7 @@ on the home page and commit them with the script.
 
 from __future__ import annotations
 
+import math
 import random
 import subprocess
 import sys
@@ -38,8 +39,10 @@ TAPE_SEEDS = (11, 23, 37)
 CREASE_SIZE = 512
 CREASE_MARGIN = 12  # drawn and cut off again, so no crease stops short of an edge
 CREASE_SEEDS = (5, 17, 29)
-CREASE_STRENGTH = 8  # how strongly a crease's slope lightens or darkens the print
-CREASE_DEEPEST = 0.3  # the most a crease's light or shadow covers the print
+CREASE_STEPS = 32  # segments per crease, each a little stronger towards its middle
+CREASE_LIGHTEST = 0.25  # the most a crease's glint lightens the print
+CREASE_DEEPEST = 0.38  # the most a crease's shadow darkens the print
+CREASE_LIGHT = (-math.sqrt(0.5), -math.sqrt(0.5))  # the direction the light comes from: the top left
 PIN_SIZE = 128
 PIN_HEAD = (52, 52, 26)  # centre x, centre y and radius; mirrored in css/home.css (.pin's --pin-head)
 PIN_COLOURS = {"red": "#a4473d", "white": "#e4e0d6", "black": "#34322f", "yellow": "#cfa444"}
@@ -146,51 +149,81 @@ def make_tape(path: Path, seed: int) -> None:
     )
 
 
-def fold_line(rng: random.Random, size: int) -> list[tuple[float, float]]:
-    """A fold right across the print: a nearly straight line from one side to the opposite one."""
-    start, end = rng.uniform(-0.1, 1.1) * size, rng.uniform(-0.1, 1.1) * size
-    if rng.random() < 0.5:
-        return [(-10, start), (size / 2, (start + end) / 2 + rng.uniform(-12, 12)), (size + 10, end)]
-    return [(start, -10), ((start + end) / 2 + rng.uniform(-12, 12), size / 2), (end, size + 10)]
-
-
 def polyline(points: list[tuple[float, float]]) -> str:
     return "polyline " + " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
 
 
-def facets(rng: random.Random, size: int, count: int) -> list[str]:
-    """Paper crumpled into facets: a patchwork of flat cells at slightly different heights, whose edges become creases."""
+def crease_path(rng: random.Random, size: int, length: float) -> list[tuple[float, float]]:
+    """Points along one crease: a gently curving line `length` long, in any direction, somewhere on the print."""
+    cx, cy = rng.uniform(0.1, 0.9) * size, rng.uniform(0.1, 0.9) * size
+    angle = rng.uniform(0, math.pi)
+    bend = rng.uniform(-0.12, 0.12) * length
+    dx, dy = math.cos(angle), math.sin(angle)
     points = []
-    for _ in range(count):
-        points += [f"{rng.uniform(0, size):.0f},{rng.uniform(0, size):.0f}", f"gray({rng.uniform(42, 58):.1f}%)"]
-    return ["-sparse-color", "voronoi", " ".join(points)]
+    for step in range(CREASE_STEPS + 1):
+        t = step / CREASE_STEPS - 0.5
+        sideways = bend * (1 - 4 * t * t) + rng.uniform(-1, 1)
+        points.append((cx + dx * t * length - dy * sideways, cy + dy * t * length + dx * sideways))
+    return points
 
 
-def fold_lines(rng: random.Random, size: int) -> list[str]:
-    """Draw commands for the one or two folds right across the print, as ridges or valleys."""
-    commands = []
-    for _ in range(rng.randint(1, 2)):
-        rise = rng.choice([-1, 1]) * rng.uniform(4, 7)
-        commands += ["-stroke", f"gray{50 + rise:.0f}", "-strokewidth", "3", "-draw", polyline(fold_line(rng, size))]
-    return commands
+def crease_side(points: list[tuple[float, float]], offset: float, step: int) -> tuple[float, float, float, float]:
+    """The segment `step` of a crease, moved `offset` pixels sideways (positive is to the left of its direction)."""
+    (x1, y1), (x2, y2) = points[step], points[step + 1]
+    length = math.hypot(x2 - x1, y2 - y1) or 1
+    nx, ny = -(y2 - y1) / length * offset, (x2 - x1) / length * offset
+    return x1 + nx, y1 + ny, x2 + nx, y2 + ny
+
+
+def crease_strokes(points: list[tuple[float, float]], valley: bool, width: float) -> tuple[list[str], list[str]]:
+    """Draw commands for a crease's glint and its shadow, on either side of it, strongest in its middle and fading out
+    towards both ends. A ridge catches the light on the side facing CREASE_LIGHT, a valley on the other side."""
+    (x1, y1), (x2, y2) = points[0], points[-1]
+    length = math.hypot(x2 - x1, y2 - y1) or 1
+    left_x, left_y = -(y2 - y1) / length, (x2 - x1) / length
+    facing = left_x * CREASE_LIGHT[0] + left_y * CREASE_LIGHT[1]  # 1 when its left side faces the light head on
+    lit_side = 1 if (facing > 0) != valley else -1
+    strength = 0.5 + 0.5 * abs(facing)
+    glint, shadow = [], []
+    for step in range(CREASE_STEPS):
+        fade = math.sin(math.pi * (step + 0.5) / CREASE_STEPS) ** 1.5 * strength
+        glint += ["-stroke", f"gray({fade * 100:.1f}%)", "-strokewidth", f"{width * 0.5:.1f}",
+                  "-draw", "line %.1f,%.1f %.1f,%.1f" % crease_side(points, lit_side * width * 0.5, step)]
+        shadow += ["-stroke", f"gray({fade * 100:.1f}%)", "-strokewidth", f"{width:.1f}",
+                   "-draw", "line %.1f,%.1f %.1f,%.1f" % crease_side(points, -lit_side * width, step)]
+    return glint, shadow
+
+
+def creases(rng: random.Random, size: int) -> tuple[list[str], list[str]]:
+    """The glints and shadows of one or two long folds across most of the print and a few short wrinkles."""
+    lengths = [rng.uniform(0.7, 1.1) * size for _ in range(rng.randint(1, 2))]
+    lengths += [rng.uniform(0.12, 0.35) * size for _ in range(rng.randint(4, 7))]
+    glints, shadows = [], []
+    for length in lengths:
+        width = 3 if length > 0.5 * size else 2
+        glint, shadow = crease_strokes(crease_path(rng, size, length), rng.random() < 0.5, width)
+        glints += glint
+        shadows += shadow
+    return glints, shadows
 
 
 def make_crease(path: Path, seed: int) -> None:
-    """Light and shadow of creases: white where a crease faces the light, black where it faces away, otherwise clear.
+    """Light and shadow of creases: a thin white glint on the side of a crease facing the light and a softer,
+    wider black shadow on the side facing away, otherwise clear.
 
-    Laid over a print normally, this lightens and darkens it exactly as a hard-light blend of a grey map would,
-    but needs no blend mode, which the lifted print's separate wear layer would keep from reaching the photo.
+    Laid over a print normally, this lightens and darkens it with no blend mode,
+    which the lifted print's separate wear layer would keep from reaching the photo.
     """
     rng = random.Random(seed)
     size = CREASE_SIZE + 2 * CREASE_MARGIN
-    flat = "0.7071"  # what -shade gives a flat surface lit at 45 degrees
+    glints, shadows = creases(rng, size)
+    canvas = ["-size", f"{size}x{size}", "xc:black", "-fill", "none", "-draw", "stroke-linecap round"]
     magick(
-        "-size", f"{size}x{size}", "xc:gray50", *facets(rng, size, 22), "-fill", "none", *fold_lines(rng, size),
-        "-virtual-pixel", "edge", "-blur", "0x3",
-        "-shade", "135x45", "-blur", "0x0.6",
-        "(", "-clone", "0", "-fx", f"u > {flat} ? 1 : 0", ")",
-        "(", "-clone", "0", "-fx", f"min({CREASE_DEEPEST}, abs(u - {flat}) * {CREASE_STRENGTH})", ")",
-        "-delete", "0", "-alpha", "off", "-compose", "copy_opacity", "-composite",
+        "(", *canvas, *glints, "-blur", "0x0.8", "-evaluate", "multiply", str(CREASE_LIGHTEST), ")",
+        "(", *canvas, *shadows, "-blur", "0x2.5", "-evaluate", "multiply", str(CREASE_DEEPEST), ")",
+        "(", "-clone", "0,1", "-fx", "u > v ? 1 : 0", ")",
+        "(", "-clone", "0,1", "-fx", "max(u, v)", ")",
+        "-delete", "0,1", "-alpha", "off", "-compose", "copy_opacity", "-composite",
         "-shave", f"{CREASE_MARGIN}x{CREASE_MARGIN}", "+repage",
         "-quality", "70", "-define", "webp:alpha-quality=60", str(path),
     )
