@@ -3,7 +3,7 @@
 import { createDecoration } from "./print.js";
 
 /** The light and shadow of a print's creases, laid over the whole print. */
-export function createCrease({ map, flipX, flipY }) {
+function createCrease({ map, flipX, flipY }) {
   const crease = createDecoration("crease", `/textures/crease-${map}.webp`);
   crease.style.setProperty("--crease-x", flipX ? -1 : 1);
   crease.style.setProperty("--crease-y", flipY ? -1 : 1);
@@ -16,7 +16,7 @@ export function createPin({ colour, spot }) {
 }
 
 /** The white, fibrous paper along a print's torn edge. */
-export function createTornEdge({ shape, edge }) {
+function createTornEdge({ shape, edge }) {
   return createDecoration(`tear tear-${edge}`, `/textures/tear-${shape}-${edge}.webp`);
 }
 
@@ -25,4 +25,13 @@ export function tearAway(element, { shape, edge, along }) {
   element.classList.add("is-torn", `is-torn-${edge}`);
   element.style.setProperty("--tear-gap", `url("/textures/tear-${shape}-${edge}-gap.webp")`);
   element.style.setProperty("--tear-along", along);
+}
+
+/** Gives `element`, a print or the wear layer of a lifted print, the creases and tear of a placement on the table. */
+export function addWear(element, { crease, tear }) {
+  if (crease) element.append(createCrease(crease));
+  if (tear) {
+    tearAway(element, tear);
+    element.append(createTornEdge(tear));
+  }
 }

@@ -3,7 +3,7 @@
 import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
 import { PRINT_BORDER, sizePrint } from "./print.js";
-import { createCrease, createTornEdge, tearAway } from "./wear.js";
+import { addWear, tearAway } from "./wear.js";
 const CAPTION_HEIGHT = 48;
 
 function fitWithin(placement, maxWidth, maxHeight) {
@@ -38,15 +38,11 @@ function createCaption(photo) {
 }
 
 /** The same creases and tear as the print on the table, in a layer laid over the lifted photo. Pins and tape stay behind. */
-function createWear({ crease, tear }) {
-  const wear = document.createElement("div");
-  wear.className = "lifted-wear";
-  if (crease) wear.append(createCrease(crease));
-  if (tear) {
-    tearAway(wear, tear);
-    wear.append(createTornEdge(tear));
-  }
-  return wear;
+function createWear(placement) {
+  const layer = document.createElement("div");
+  layer.className = "lifted-wear";
+  addWear(layer, placement);
+  return layer;
 }
 
 function createLiftedPrint(source) {
