@@ -338,6 +338,42 @@ async function pointOnWear(page: Page, selector: ".pin" | ".crease") {
   throw new Error(`no ${selector} found on top of its print`);
 }
 
+/** A point in view at the centre of a print matching `selector`, where that print lies on top; wheels on until there is one. */
+async function pointOnPrint(page: Page, selector: string) {
+  for (let tries = 0; tries < 40; tries++) {
+    const found = await table(page).evaluate((table, selector) => {
+      for (const print of table.querySelectorAll(selector)) {
+        const box = print.querySelector("img")!.getBoundingClientRect();
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
+        if (inView && document.elementFromPoint(point.x, point.y)?.closest(".print") === print) {
+          return { point, src: decodeURI(new URL(print.querySelector("img")!.src).pathname) };
+        }
+      }
+      return null;
+    }, selector);
+    if (found) return found;
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(640, 0);
+  }
+  throw new Error(`no ${selector} found on top`);
+}
+
+/** The lifted print's crease and tear, like those of a print on the table, and whether it has a pin or tape. */
+async function liftedWear(page: Page) {
+  return liftedPrint(page).evaluate((figure) => {
+    const crease = figure.querySelector(".crease") as HTMLImageElement | null;
+    const tear = figure.querySelector(".tear") as HTMLImageElement | null;
+    const photo = figure.querySelector("img:not([aria-hidden])")!;
+    return {
+      crease: crease && { src: decodeURI(new URL(crease.src).pathname), transform: getComputedStyle(crease).transform },
+      tear: tear && { src: decodeURI(new URL(tear.src).pathname), mask: getComputedStyle(photo).maskImage },
+      pinned: figure.querySelector(".pin") !== null,
+      taped: figure.querySelector(".tape") !== null,
+    };
+  });
+}
+
 /** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
 async function tableTexture(page: Page) {
   return table(page).evaluate(async (table) => {
@@ -603,6 +639,21 @@ test.describe("home page on a desktop", () => {
       expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
     });
   }
+
+  test("a lifted print keeps its creases and tear, but not its pin or tape", async ({ page }) => {
+    await openTable(page);
+
+    for (const selector of [".print:has(.crease)", ".print:has(.tear):has(.pin, .tape)"]) {
+      const { point, src } = await pointOnPrint(page, selector);
+      const onTable = (await renderedWear(page)).find((print) => print.src === src)!;
+      await page.mouse.click(point.x, point.y);
+      await liftFinished(page);
+
+      expect(await liftedWear(page), src).toEqual({ crease: onTable.crease, tear: onTable.tear, pinned: false, taped: false });
+      await page.keyboard.press("Escape");
+      await expect(liftedPrint(page)).toBeHidden();
+    }
+  });
 
   test("creases, tears and pins are hidden from assistive technology", async ({ page }) => {
     await openTable(page);

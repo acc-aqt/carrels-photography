@@ -3,6 +3,7 @@
 import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
 import { PRINT_BORDER, sizePrint } from "./print.js";
+import { createCrease, createTornEdge, tearAway } from "./wear.js";
 const CAPTION_HEIGHT = 48;
 
 function fitWithin(placement, maxWidth, maxHeight) {
@@ -36,6 +37,18 @@ function createCaption(photo) {
   return caption;
 }
 
+/** The same creases and tear as the print on the table, in a layer laid over the lifted photo. Pins and tape stay behind. */
+function createWear({ crease, tear }) {
+  const wear = document.createElement("div");
+  wear.className = "lifted-wear";
+  if (crease) wear.append(createCrease(crease));
+  if (tear) {
+    tearAway(wear, tear);
+    wear.append(createTornEdge(tear));
+  }
+  return wear;
+}
+
 function createLiftedPrint(source) {
   const placement = placementOf(source);
   const sourcePhoto = photoOf(source);
@@ -43,13 +56,19 @@ function createLiftedPrint(source) {
   figure.className = "lifted-print";
   figure.tabIndex = -1;
   const image = document.createElement("img");
+  image.className = "lifted-photo";
   image.alt = sourcePhoto.alt;
   image.src = sourcePhoto.src;
+  if (placement.tear) tearAway(image, placement.tear);
   const grid = new Image();
   grid.addEventListener("load", () => (image.src = grid.src), { once: true });
   grid.src = placement.photo.grid;
-  figure.append(image, createCaption(placement.photo));
-  return { figure, image, placement };
+  const paper = document.createElement("div");
+  paper.className = "lifted-paper";
+  const wear = createWear(placement);
+  paper.append(image, wear);
+  figure.append(paper, createCaption(placement.photo));
+  return { figure, image, wear, placement };
 }
 
 export function createLift(table) {
@@ -81,12 +100,14 @@ export function createLift(table) {
     };
     const lifted = { transform: "none", boxShadow: getComputedStyle(liftedPrint.image).boxShadow };
     const keyframes = direction === "up" ? [onTable, lifted] : [lifted, onTable];
+    const movement = { duration: 300, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" };
     liftedPrint.figure.querySelector("figcaption").animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 250,
       direction: direction === "up" ? "normal" : "reverse",
       fill: "both",
     });
-    return liftedPrint.image.animate(keyframes, { duration: 300, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" });
+    liftedPrint.wear.animate(keyframes.map(({ transform }) => ({ transform })), movement);
+    return liftedPrint.image.animate(keyframes, movement);
   }
 
   function finishPutBack(liftedPrint) {
