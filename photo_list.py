@@ -14,7 +14,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent
 FILM_KEYS = ("film", "format")
 IMAGE_KEYS = ("full", "grid", "thumb")
-PHOTO_KEYS = IMAGE_KEYS + ("width", "height", "title", "alt") + FILM_KEYS
+TABLE_KEY = "table"
+PHOTO_KEYS = IMAGE_KEYS + ("width", "height", "title", "alt") + FILM_KEYS + (TABLE_KEY,)
 
 
 class PhotoListError(Exception):

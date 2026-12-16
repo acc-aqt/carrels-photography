@@ -102,6 +102,26 @@ class ReorderTest(PhotoListTestCase):
             ],
         )
 
+    def test_keeps_table_after_film_and_format(self) -> None:
+        self.list_file.write_text(
+            '[{"crop": 2, "table": false, "format": "120", "film": "Ilford HP5+", "alt": "", "title": "", '
+            '"height": 1, "width": 1, "grid": "A_q80.jpg", "full": "A.jpg"}, '
+            '{"table": false, "full": "B.jpg", "grid": "B_q80.jpg", "width": 1, "height": 1, "title": "", "alt": ""}]',
+            encoding="utf-8",
+        )
+
+        photo_list.reorder("munich", ["B.jpg", "A.jpg"], site_root=self.site)
+
+        self.assertEqual(
+            [list(photo.items()) for photo in self.saved_photos()],
+            [
+                [("full", "B.jpg"), ("grid", "B_q80.jpg"), ("width", 1), ("height", 1), ("title", ""), ("alt", ""),
+                 ("table", False)],
+                [("full", "A.jpg"), ("grid", "A_q80.jpg"), ("width", 1), ("height", 1), ("title", ""), ("alt", ""),
+                 ("film", "Ilford HP5+"), ("format", "120"), ("table", False), ("crop", 2)],
+            ],
+        )
+
     def test_keeps_thumb_right_after_grid(self) -> None:
         self.list_file.write_text(
             '[{"format": "120", "film": "Ilford HP5+", "alt": "", "title": "", "height": 1, "width": 1, '
