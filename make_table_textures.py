@@ -20,7 +20,6 @@ on the home page and commit them with the script.
 
 from __future__ import annotations
 
-import math
 import random
 import subprocess
 import sys
@@ -45,6 +44,7 @@ PIN_COLOURS = {"red": "#a4473d", "white": "#e4e0d6", "black": "#34322f", "yellow
 TEAR_WIDTH = 256  # mirrored in css/home.css (.tear), which shows it at 40% of the print's width
 TEAR_HEIGHT = 64
 TEAR_SEEDS = (41, 53, 67)
+TEAR_QUALITY = ["-quality", "90", "-define", "webp:alpha-quality=90"]
 MAGICK_HINT = "Install ImageMagick 7 with Homebrew: brew install imagemagick"
 
 
@@ -244,29 +244,35 @@ def fibrous(width: int, height: int, seed: int) -> list[str]:
     ]
 
 
+def tear_path(directory: Path, number: int, edge: str, suffix: str) -> Path:
+    """Where a tear's image goes: suffix "-gap" for the torn-out piece, "" for the torn paper edge."""
+    return directory / f"tear-{number}-{edge}{suffix}.webp"
+
+
 def make_tear(directory: Path, number: int, seed: int) -> None:
     """The gap torn out of a print's top edge and the white fibrous paper along it, then both flipped for the bottom edge."""
     rng = random.Random(seed)
     width, height = TEAR_WIDTH, TEAR_HEIGHT
     line = tear_line(rng)
     canvas = ["-size", f"{width}x{height}", "xc:black"]
-    gap = directory / f"tear-{number}-top-gap.webp"
-    edge = directory / f"tear-{number}-top.webp"
+    gap = tear_path(directory, number, "top", "-gap")
+    edge = tear_path(directory, number, "top", "")
     magick(
         "-size", f"{width}x{height}", "xc:white",
         "(", *canvas, "-fill", "white", "-draw", polygon(line), "-blur", "0x1.2", *fibrous(width, height, seed), ")",
         "-alpha", "off", "-compose", "copy_opacity", "-composite",
-        "-quality", "90", "-define", "webp:alpha-quality=90", str(gap),
+        *TEAR_QUALITY, str(gap),
     )
     magick(
         "-size", f"{width}x{height}", "xc:white",
         "(", *canvas, "-fill", "none", "-stroke", "white", "-strokewidth", "5", "-draw", polyline(line[1:-1]),
         "-blur", "0x1", *fibrous(width, height, seed + 1), "-evaluate", "multiply", "0.95", ")",
         "-alpha", "off", "-compose", "copy_opacity", "-composite",
-        "-quality", "90", "-define", "webp:alpha-quality=90", str(edge),
+        *TEAR_QUALITY, str(edge),
     )
-    for top in (gap, edge):
-        magick(str(top), "-flip", "-quality", "90", "-define", "webp:alpha-quality=90", str(top).replace("-top", "-bottom"))
+    for suffix in ("-gap", ""):
+        top = tear_path(directory, number, "top", suffix)
+        magick(str(top), "-flip", *TEAR_QUALITY, str(tear_path(directory, number, "bottom", suffix)))
 
 
 def main() -> int:
