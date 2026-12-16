@@ -1,4 +1,4 @@
-// The signs of handling a print may carry: creases, a tear and a pin. All are decorative images.
+// A print's wear: its creases and its tear, drawn with decorative images and a mask.
 
 import { createDecoration } from "./print.js";
 
@@ -10,17 +10,12 @@ function createCrease({ map, flipX, flipY }) {
   return crease;
 }
 
-/** A pushpin through the print near its top. */
-export function createPin({ colour, spot }) {
-  return createDecoration(`pin pin-${spot}`, `/textures/pin-${colour}.webp`);
-}
-
 /** The white, fibrous paper along a print's torn edge. */
 function createTornEdge({ shape, edge }) {
   return createDecoration(`tear tear-${edge}`, `/textures/tear-${shape}-${edge}.webp`);
 }
 
-/** Cuts the torn-out piece away from `element`, a print or the layers of a lifted print, so whatever is below shows. */
+/** Masks the torn-out piece out of `element`, a print or the layers of a lifted print, so whatever is below shows. */
 export function tearAway(element, { shape, edge, along }) {
   element.classList.add("is-torn", `is-torn-${edge}`);
   element.style.setProperty("--tear-gap", `url("/textures/tear-${shape}-${edge}-gap.webp")`);

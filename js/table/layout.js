@@ -1,6 +1,6 @@
 const TILE_SEED = 35;
 const DEPTH_SEED = 64;
-const WEAR_SEED = 66;
+const WEAR_AND_PIN_SEED = 66;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 const CELL_SIZE = 230;
@@ -104,7 +104,7 @@ function printSize(photo, longEdge) {
 export function layoutTile(photos, { scale = 1 } = {}) {
   const random = createRandom(TILE_SEED);
   const depthRandom = createRandom(DEPTH_SEED);
-  const wearRandom = createRandom(WEAR_SEED);
+  const wearAndPinRandom = createRandom(WEAR_AND_PIN_SEED);
   const columns = Math.ceil(Math.sqrt(photos.length));
   const cellSize = CELL_SIZE * scale;
   const cells = shuffled(
@@ -127,9 +127,9 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       elevation,
       tone,
       tape,
-      crease: creaseFor(wearRandom),
-      tear: tearFor(wearRandom),
-      pin: pinFor(wearRandom, tape),
+      crease: creaseFor(wearAndPinRandom),
+      tear: tearFor(wearAndPinRandom),
+      pin: pinFor(wearAndPinRandom, tape),
     };
   });
 

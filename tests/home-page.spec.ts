@@ -233,7 +233,7 @@ async function renderedTape(page: Page) {
     );
 }
 
-type Wear = {
+type WearAndPin = {
   src: string;
   crease: { src: string; transform: string } | null;
   tear: { src: string; mask: string } | null;
@@ -242,8 +242,8 @@ type Wear = {
   taped: boolean;
 };
 
-/** Every print in the page with its crease, tear, pin and tape, if any. */
-async function renderedWear(page: Page): Promise<Wear[]> {
+/** Every print in the page with its wear (crease and tear), pin and tape, if any. */
+async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
   return table(page)
     .getByRole("img")
     .evaluateAll((images) => {
@@ -264,13 +264,13 @@ async function renderedWear(page: Page): Promise<Wear[]> {
     });
 }
 
-/** The wear of every print met wheeling across a good part of the tile. */
-async function wearAcrossTheTile(page: Page) {
-  const wear = new Map<string, Wear>();
+/** The wear and pin of every print met wheeling across a good part of the tile. */
+async function wearAndPinsAcrossTheTile(page: Page) {
+  const wear = new Map<string, WearAndPin>();
   await page.mouse.move(640, 400);
   for (let row = 0; row < 4; row++) {
     for (let column = 0; column < 5; column++) {
-      for (const print of await renderedWear(page)) wear.set(print.src, print);
+      for (const print of await renderedWearAndPins(page)) wear.set(print.src, print);
       await page.mouse.wheel(1280, 0);
     }
     await page.mouse.wheel(-5 * 1280, 800);
@@ -483,7 +483,7 @@ test.describe("home page on a desktop", () => {
     expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
-  test("visits with the same Math.random show the same prints in the same places, stacked, shadowed and worn alike", async ({
+  test("visits with the same Math.random show the same prints in the same places, stacked, shadowed, pinned and worn alike", async ({
     page,
     context,
   }) => {
@@ -493,7 +493,7 @@ test.describe("home page on a desktop", () => {
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
     expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
-    expect(await renderedWear(secondVisit)).toEqual(await renderedWear(page));
+    expect(await renderedWearAndPins(secondVisit)).toEqual(await renderedWearAndPins(page));
   });
 
   test("of two prints in the same chunk, the one lying higher casts the longer, softer shadow", async ({ page }) => {
@@ -588,7 +588,7 @@ test.describe("home page on a desktop", () => {
 
   test("about 1 print in 6 is creased, in different ways, and every crease image loads", async ({ page }) => {
     await openTable(page);
-    const wear = await wearAcrossTheTile(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
 
     const creased = wear.filter((print) => print.crease);
     expect(wear.length).toBeGreaterThan(300);
@@ -602,7 +602,7 @@ test.describe("home page on a desktop", () => {
 
   test("about 1 print in 6 is pinned, never also taped, and every pin image loads", async ({ page }) => {
     await openTable(page);
-    const wear = await wearAcrossTheTile(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
 
     const pinned = wear.filter((print) => print.pin);
     expect(pinned.length / wear.length).toBeGreaterThan(0.11);
@@ -618,7 +618,7 @@ test.describe("home page on a desktop", () => {
 
   test("about 1 print in 8 is torn, in different places and shapes, with the table showing through", async ({ page }) => {
     await openTable(page);
-    const wear = await wearAcrossTheTile(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
 
     const torn = wear.filter((print) => print.tear);
     expect(torn.length / wear.length).toBeGreaterThan(0.085);
@@ -652,11 +652,11 @@ test.describe("home page on a desktop", () => {
     expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
   });
 
-  for (const [wear, selector] of [
+  for (const [what, selector] of [
     ["a pin", ".pin"],
     ["creases", ".crease"],
   ] as const) {
-    test(`clicking or dragging over ${wear} still lifts the print or pans`, async ({ page }) => {
+    test(`clicking or dragging over ${what} still lifts the print or pans`, async ({ page }) => {
       await openTable(page);
       const { point, src } = await searchTable(page, selector, onPart(selector));
 
@@ -685,7 +685,7 @@ test.describe("home page on a desktop", () => {
 
     for (const selector of [".print:has(.crease)", ".print:has(.tear):has(.pin, .tape)"]) {
       const { point, src } = await searchTable(page, selector, atCentreOf(selector));
-      const onTable = (await renderedWear(page)).find((print) => print.src === src)!;
+      const onTable = (await renderedWearAndPins(page)).find((print) => print.src === src)!;
       await page.mouse.click(point.x, point.y);
       await liftFinished(page);
 
@@ -695,9 +695,9 @@ test.describe("home page on a desktop", () => {
     }
   });
 
-  test("creases, tears and pins are hidden from assistive technology", async ({ page }) => {
+  test("wear and pins are hidden from assistive technology", async ({ page }) => {
     await openTable(page);
-    await wearAcrossTheTile(page);
+    await wearAndPinsAcrossTheTile(page);
 
     expect(await table(page).locator(".crease, .tear, .pin").count()).toBeGreaterThan(0);
     expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
@@ -1114,14 +1114,14 @@ test.describe("home page on a phone", () => {
     expect(box.x + box.width / 2).toBeCloseTo(195, 0);
   });
 
-  test("visits with the same Math.random show the same prints, stacked, shadowed, taped and worn alike", async ({ page, context }) => {
+  test("visits with the same Math.random show the same prints, stacked, shadowed, taped, pinned and worn alike", async ({ page, context }) => {
     await openTable(page);
     const secondVisit = await context.newPage();
     await openTable(secondVisit);
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
     expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
-    expect(await renderedWear(secondVisit)).toEqual(await renderedWear(page));
+    expect(await renderedWearAndPins(secondVisit)).toEqual(await renderedWearAndPins(page));
   });
 
   test("prints have a lighter shadow of at most two layers and no sheen", async ({ page }) => {

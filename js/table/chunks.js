@@ -1,5 +1,5 @@
 import { createDecoration, sizePrint } from "./print.js";
-import { addWear, createPin } from "./wear.js";
+import { addWear } from "./wear.js";
 
 const CELLS_PER_CHUNK = 3;
 /** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
@@ -35,6 +35,11 @@ function createPhoto(photo, width, height) {
   image.decoding = "async";
   sizePrint(image, width, height);
   return image;
+}
+
+/** A pushpin through the print near its top, holding it down instead of tape. */
+function createPin({ colour, spot }) {
+  return createDecoration(`pin pin-${spot}`, `/textures/pin-${colour}.webp`);
 }
 
 function createTape({ piece, spot, angle }) {

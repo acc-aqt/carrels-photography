@@ -150,7 +150,7 @@ body {
   left: var(--tear-left);
   width: 40%;
   max-width: none;
-  /* At a corner, half the torn edge lies beyond the print: cut that half off. */
+  /* At a corner, half the torn edge lies beyond the print: clip that half off. */
   clip-path: inset(
     0 max(0%, (var(--tear-along) - 0.8) / 0.4 * 100%) 0 max(0%, (0.2 - var(--tear-along)) / 0.4 * 100%)
   );
