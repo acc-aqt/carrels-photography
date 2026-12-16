@@ -14,6 +14,7 @@ const CREASE_SHARE = 1 / 6;
 const CREASE_MAPS = 3;
 const TEAR_SHARE = 1 / 8;
 const TEAR_SHAPES = 3;
+const TEAR_EDGES = ["top", "bottom", "left", "right"];
 /** The chance that a tear takes the corner at each end of its edge, rather than a stretch of the edge between them. */
 const TEAR_AT_EACH_CORNER = 0.25;
 const PIN_SHARE = 1 / 6;
@@ -64,13 +65,13 @@ function creaseFor(random) {
 }
 
 /**
- * About one print in eight has a piece torn out of its top or bottom edge: one of the tear shapes,
- * centred `along` that edge, from 0 at its left end to 1 at its right. At 0 or 1 it takes a corner.
+ * About one print in eight has a piece torn out of one of its edges: one of the tear shapes,
+ * centred `along` that edge, from 0 at its left or top end to 1 at its right or bottom end. At 0 or 1 it takes a corner.
  */
 function tearFor(random) {
   if (random() >= TEAR_SHARE) return null;
   const shape = 1 + Math.floor(random() * TEAR_SHAPES);
-  const edge = random() < 0.5 ? "top" : "bottom";
+  const edge = TEAR_EDGES[Math.floor(random() * TEAR_EDGES.length)];
   const place = random();
   const along = place < TEAR_AT_EACH_CORNER ? 0 : place > 1 - TEAR_AT_EACH_CORNER ? 1 : between(random, 0.3, 0.7);
   return { shape, edge, along };

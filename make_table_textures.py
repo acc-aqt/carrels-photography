@@ -9,8 +9,8 @@ textures/tape-1.webp to textures/tape-<n>.webp (translucent strips of masking
 tape with torn ends) and textures/crease-<n>.webp (the light and shadow of a
 print crumpled and flattened out again) and textures/pin-<colour>.webp
 (round-head pushpins with their cast shadows). For tears it writes
-textures/tear-<n>-<edge>-gap.webp, the piece torn out of a print's top or
-bottom edge, used as a mask, and textures/tear-<n>-<edge>.webp, the white
+textures/tear-<n>-<edge>-gap.webp, the piece torn out of one edge of a
+print (top, bottom, left or right), used as a mask, and textures/tear-<n>-<edge>.webp, the white
 fibrous paper along that torn edge. Noise is seeded, but the committed
 files are the source of truth: another ImageMagick version may give slightly
 different pixels.
@@ -44,6 +44,7 @@ PIN_COLOURS = {"red": "#a4473d", "white": "#e4e0d6", "black": "#34322f", "yellow
 TEAR_WIDTH = 256  # a quarter as tall as wide, as css/home.css (.is-torn) expects
 TEAR_HEIGHT = 64
 TEAR_SEEDS = (41, 53, 67)
+TEAR_TURNS = {"bottom": ["-flip"], "left": ["-rotate", "-90"], "right": ["-rotate", "90"]}  # from the top edge to each other edge
 TEAR_QUALITY = ["-quality", "90", "-define", "webp:alpha-quality=90"]
 MAGICK_HINT = "Install ImageMagick 7 with Homebrew: brew install imagemagick"
 
@@ -250,7 +251,7 @@ def tear_path(directory: Path, number: int, edge: str, suffix: str) -> Path:
 
 
 def make_tear(directory: Path, number: int, seed: int) -> None:
-    """The gap torn out of a print's top edge and the white fibrous paper along it, then both flipped for the bottom edge."""
+    """The gap torn out of a print's top edge and the white fibrous paper along it, then both turned for the other edges."""
     rng = random.Random(seed)
     width, height = TEAR_WIDTH, TEAR_HEIGHT
     line = tear_line(rng)
@@ -272,7 +273,8 @@ def make_tear(directory: Path, number: int, seed: int) -> None:
     )
     for suffix in ("-gap", ""):
         top = tear_path(directory, number, "top", suffix)
-        magick(str(top), "-flip", *TEAR_QUALITY, str(tear_path(directory, number, "bottom", suffix)))
+        for edge, turn in TEAR_TURNS.items():
+            magick(str(top), *turn, *TEAR_QUALITY, str(tear_path(directory, number, edge, suffix)))
 
 
 def main() -> int:

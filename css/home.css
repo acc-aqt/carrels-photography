@@ -125,18 +125,32 @@ body {
   -webkit-user-drag: none;
 }
 
-/* A tear is centred --tear-along its edge, from 0 to 1, and --tear-length long, as a share of the print's width;
-   its images are a quarter as tall as long (TEAR_WIDTH and TEAR_HEIGHT in make_table_textures.py). */
+/* A tear is centred --tear-along its edge, from 0 at its left or top end to 1 at its right or bottom end, and
+   --tear-length long, as a share of that edge; its images are a quarter as deep as long
+   (TEAR_WIDTH and TEAR_HEIGHT in make_table_textures.py). */
 .is-torn {
   --tear-length: 0.4;
-  --tear-left: calc((var(--tear-along) - var(--tear-length) / 2) * 100%);
-  --tear-gap-x: calc((var(--tear-along) - var(--tear-length) / 2) / (1 - var(--tear-length)) * 100%);
+  --tear-start: calc((var(--tear-along) - var(--tear-length) / 2) * 100%);
+  --tear-gap-along: calc((var(--tear-along) - var(--tear-length) / 2) / (1 - var(--tear-length)) * 100%);
+  --tear-gap-long: calc(var(--tear-length) * 100%);
   /* The first layer reaches past the print so its shadow stays; the torn-out piece, within the print, is subtracted from it. */
   mask:
     linear-gradient(#000 0 0) -100px -100px / calc(100% + 200px) calc(100% + 200px) no-repeat,
-    var(--tear-gap) var(--tear-gap-x) var(--tear-gap-y) / calc(var(--tear-length) * 100%) auto no-repeat;
+    var(--tear-gap) var(--tear-gap-x) var(--tear-gap-y) / var(--tear-gap-size) no-repeat;
   mask-composite: subtract;
   mask-clip: no-clip, border-box;
+}
+
+.is-torn-top,
+.is-torn-bottom {
+  --tear-gap-x: var(--tear-gap-along);
+  --tear-gap-size: var(--tear-gap-long) auto;
+}
+
+.is-torn-left,
+.is-torn-right {
+  --tear-gap-y: var(--tear-gap-along);
+  --tear-gap-size: auto var(--tear-gap-long);
 }
 
 .is-torn-top {
@@ -147,18 +161,38 @@ body {
   --tear-gap-y: 100%;
 }
 
+.is-torn-left {
+  --tear-gap-x: 0%;
+}
+
+.is-torn-right {
+  --tear-gap-x: 100%;
+}
+
 .tear {
-  position: absolute;
-  left: var(--tear-left);
-  width: calc(var(--tear-length) * 100%);
-  max-width: none;
   /* At a corner, half the torn edge lies beyond the print: clip that half off. */
-  clip-path: inset(
-    0 max(0%, (var(--tear-along) - 1 + var(--tear-length) / 2) / var(--tear-length) * 100%)
-    0 max(0%, (var(--tear-length) / 2 - var(--tear-along)) / var(--tear-length) * 100%)
-  );
+  --tear-clip-start: max(0%, (var(--tear-length) / 2 - var(--tear-along)) / var(--tear-length) * 100%);
+  --tear-clip-end: max(0%, (var(--tear-along) - 1 + var(--tear-length) / 2) / var(--tear-length) * 100%);
+  position: absolute;
+  max-width: none;
   pointer-events: none;
   -webkit-user-drag: none;
+}
+
+.tear-top,
+.tear-bottom {
+  left: var(--tear-start);
+  width: calc(var(--tear-length) * 100%);
+  height: auto;
+  clip-path: inset(0 var(--tear-clip-end) 0 var(--tear-clip-start));
+}
+
+.tear-left,
+.tear-right {
+  top: var(--tear-start);
+  width: auto;
+  height: calc(var(--tear-length) * 100%);
+  clip-path: inset(var(--tear-clip-start) 0 var(--tear-clip-end) 0);
 }
 
 .tear-top {
@@ -167,6 +201,14 @@ body {
 
 .tear-bottom {
   bottom: 0;
+}
+
+.tear-left {
+  left: 0;
+}
+
+.tear-right {
+  right: 0;
 }
 
 .tape {

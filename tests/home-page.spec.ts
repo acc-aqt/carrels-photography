@@ -237,6 +237,8 @@ type WearAndPin = {
   src: string;
   crease: { src: string; transform: string } | null;
   tear: { src: string; mask: string } | null;
+  /** Which edge of the print its torn paper edge lies along. */
+  tornEdge: "top" | "bottom" | "left" | "right" | null;
   /** Where the pin's head is, as fractions of the print's width and height from its top left. */
   pin: { src: string; x: number; y: number } | null;
   taped: boolean;
@@ -248,6 +250,17 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
     .getByRole("img")
     .evaluateAll((images) => {
       const path = (image: Element) => decodeURI(new URL((image as HTMLImageElement).src).pathname);
+      const edgeOf = (part: HTMLElement, print: HTMLElement) => {
+        const at = (offset: number, position: number) => Math.abs(offset - position) <= 1;
+        if (part.offsetWidth > part.offsetHeight) {
+          if (at(part.offsetTop, 0)) return "top" as const;
+          if (at(part.offsetTop + part.offsetHeight, print.offsetHeight)) return "bottom" as const;
+        } else {
+          if (at(part.offsetLeft, 0)) return "left" as const;
+          if (at(part.offsetLeft + part.offsetWidth, print.offsetWidth)) return "right" as const;
+        }
+        return null;
+      };
       return images.map((image) => {
         const print = image.closest(".print") as HTMLElement;
         const crease = print.querySelector(".crease");
@@ -257,6 +270,7 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
           src: path(image),
           crease: crease && { src: path(crease), transform: getComputedStyle(crease).transform },
           tear: tear && { src: path(tear), mask: getComputedStyle(print).maskImage },
+          tornEdge: tear && edgeOf(tear as HTMLElement, print),
           pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
           taped: print.querySelector(".tape") !== null,
         };
@@ -616,14 +630,15 @@ test.describe("home page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
-  test("about 1 print in 8 is torn, in different places and shapes, with the table showing through", async ({ page }) => {
+  test("about 1 print in 8 is torn, on every edge and in different shapes, with the table showing through", async ({ page }) => {
     await openTable(page);
     const wear = await wearAndPinsAcrossTheTile(page);
 
     const torn = wear.filter((print) => print.tear);
     expect(torn.length / wear.length).toBeGreaterThan(0.085);
     expect(torn.length / wear.length).toBeLessThan(0.165);
-    expect(new Set(torn.map((print) => print.tear!.src)).size).toBeGreaterThanOrEqual(5);
+    expect(new Set(torn.map((print) => print.tornEdge))).toEqual(new Set(["top", "bottom", "left", "right"]));
+    expect(new Set(torn.map((print) => print.tear!.src)).size).toBeGreaterThanOrEqual(10);
     const gaps = new Set(torn.map((print) => print.tear!.mask.match(/url\("([^"]+)"\)/)?.[1]));
     expect(gaps).not.toContain(undefined);
     const gapLoads = await page.evaluate(
