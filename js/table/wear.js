@@ -9,3 +9,8 @@ export function createCrease({ map, flipX, flipY }) {
   crease.style.setProperty("--crease-y", flipY ? -1 : 1);
   return crease;
 }
+
+/** A pushpin through the print near its top. */
+export function createPin({ colour, spot }) {
+  return createDecoration(`pin pin-${spot}`, `/textures/pin-${colour}.webp`);
+}

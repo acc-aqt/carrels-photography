@@ -237,7 +237,8 @@ type Wear = {
   src: string;
   crease: { src: string; transform: string } | null;
   tear: { src: string; mask: string } | null;
-  pin: { src: string; left: string; top: string } | null;
+  /** Where the pin's head is, as fractions of the print's width and height from its top left. */
+  pin: { src: string; x: number; y: number } | null;
   taped: boolean;
 };
 
@@ -251,12 +252,12 @@ async function renderedWear(page: Page): Promise<Wear[]> {
         const print = image.closest(".print") as HTMLElement;
         const crease = print.querySelector(".crease");
         const tear = print.querySelector(".tear");
-        const pin = print.querySelector(".pin");
+        const pin = print.querySelector(".pin") as HTMLElement | null;
         return {
           src: path(image),
           crease: crease && { src: path(crease), transform: getComputedStyle(crease).transform },
           tear: tear && { src: path(tear), mask: getComputedStyle(print).maskImage },
-          pin: pin && { src: path(pin), left: getComputedStyle(pin).left, top: getComputedStyle(pin).top },
+          pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
           taped: print.querySelector(".tape") !== null,
         };
       });
@@ -504,6 +505,22 @@ test.describe("home page on a desktop", () => {
     expect(creased.length / wear.length).toBeLessThan(0.22);
     expect(new Set(creased.map((print) => JSON.stringify(print.crease))).size).toBeGreaterThanOrEqual(6);
     const loads = await allLoad(page, ".crease");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
+  test("about 1 print in 6 is pinned, never also taped, and every pin image loads", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAcrossTheTile(page);
+
+    const pinned = wear.filter((print) => print.pin);
+    expect(pinned.length / wear.length).toBeGreaterThan(0.11);
+    expect(pinned.length / wear.length).toBeLessThan(0.22);
+    expect(pinned.filter((print) => print.taped)).toEqual([]);
+    expect(new Set(pinned.map((print) => print.pin!.src)).size).toBe(4);
+    expect(new Set(pinned.map((print) => Math.round(print.pin!.x * 2)))).toEqual(new Set([0, 1, 2]));
+    expect(Math.max(...pinned.map((print) => print.pin!.y))).toBeLessThan(0.15);
+    const loads = await allLoad(page, ".pin");
     expect(loads.count).toBeGreaterThan(0);
     expect(loads.failed).toBe(0);
   });

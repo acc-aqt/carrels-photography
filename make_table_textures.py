@@ -7,7 +7,8 @@ Run from the repo root:
 Writes textures/table-grain.webp (a seamless paper grain tile),
 textures/tape-1.webp to textures/tape-<n>.webp (translucent strips of masking
 tape with torn ends) and textures/crease-<n>.webp (the light and shadow of a
-print crumpled and flattened out again). Noise is seeded, but the committed
+print crumpled and flattened out again) and textures/pin-<colour>.webp
+(round-head pushpins with their cast shadows). Noise is seeded, but the committed
 files are the source of truth: another ImageMagick version may give slightly
 different pixels.
 Needs ImageMagick 7 (the magick command). It never commits: review the images
@@ -34,6 +35,9 @@ TAPE_SEEDS = (11, 23, 37)
 CREASE_SIZE = 512
 CREASE_MARGIN = 12  # drawn and cut off again, so no crease stops short of an edge
 CREASE_SEEDS = (5, 17, 29)
+PIN_SIZE = 128
+PIN_HEAD = (52, 52, 26)  # centre x, centre y and radius; mirrored in css/home.css (.pin)
+PIN_COLOURS = {"red": "#a4473d", "white": "#e4e0d6", "black": "#34322f", "yellow": "#cfa444"}
 MAGICK_HINT = "Install ImageMagick 7 with Homebrew: brew install imagemagick"
 
 
@@ -178,6 +182,33 @@ def make_crease(path: Path, seed: int) -> None:
     )
 
 
+def circle(x: float, y: float, radius: float) -> str:
+    return f"circle {x},{y} {x + radius},{y}"
+
+
+def make_pin(path: Path, colour: str) -> None:
+    """A glossy round pushpin head seen from above, lit from the top left, casting a small shadow down and right."""
+    size = PIN_SIZE
+    x, y, radius = PIN_HEAD
+    canvas = ["-size", f"{size}x{size}", "xc:none"]
+    magick(
+        "(", *canvas, "-fill", "rgba(0,0,0,0.42)", "-draw", circle(x + 9, y + 11, radius),
+        "-stroke", "rgba(0,0,0,0.5)", "-strokewidth", "4", "-draw", f"line {x + 9},{y + 11} {x + 30},{y + 36}",
+        "-blur", "0x4", "-stroke", "none", ")",
+        "(", *canvas, "-fill", colour, "-draw", circle(x, y, radius),
+        "(", "-size", f"{size}x{size}", "-define", f"gradient:center={x - 9},{y - 9}",
+        "-define", f"gradient:radii={radius * 1.7},{radius * 1.7}", "radial-gradient:gray75-gray5", ")",
+        "-compose", "overlay", "-composite",
+        "(", *canvas, "-fill", colour, "-draw", circle(x, y, radius), "-alpha", "extract", ")",
+        "-compose", "copy_opacity", "-composite",
+        "(", *canvas, "-fill", "rgba(255,255,255,0.85)", "-draw", f"ellipse {x - 9},{y - 11} 8,5 0,360",
+        "-blur", "0x2.5", ")", "-compose", "over", "-composite",
+        ")",
+        "-compose", "over", "-composite",
+        "-quality", "85", "-define", "webp:alpha-quality=90", str(path),
+    )
+
+
 def main() -> int:
     OUTPUT.mkdir(exist_ok=True)
     try:
@@ -186,6 +217,8 @@ def main() -> int:
             make_tape(OUTPUT / f"tape-{number}.webp", seed)
         for number, seed in enumerate(CREASE_SEEDS, start=1):
             make_crease(OUTPUT / f"crease-{number}.webp", seed)
+        for name, colour in PIN_COLOURS.items():
+            make_pin(OUTPUT / f"pin-{name}.webp", colour)
     except TextureError as error:
         print(error, file=sys.stderr)
         return 1

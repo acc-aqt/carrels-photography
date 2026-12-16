@@ -160,6 +160,34 @@ body {
   left: 6px;
 }
 
+/* Sized and placed by the print's width, so pins shrink with the print. The image's head is centred
+   at 52 / 128 of its size (PIN_HEAD in make_table_textures.py); left and top place that head. */
+.pin {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: 17%;
+  max-width: none;
+  margin-top: 4%;
+  transform: translate(-40.625%, -40.625%);
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.pin-top {
+  left: 50%;
+}
+
+.pin-top-left {
+  left: 0;
+  margin-left: 7%;
+}
+
+.pin-top-right {
+  left: 100%;
+  margin-left: -7%;
+}
+
 @media (max-width: 767px) {
   .tape {
     width: 64px;

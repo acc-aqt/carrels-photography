@@ -12,6 +12,9 @@ const MAX_TAPE_TILT = 10;
 const TAPE_SPOTS = { top: 0, "top-left": -40, "top-right": 40, "bottom-right": -40, "bottom-left": 40 };
 const CREASE_SHARE = 1 / 6;
 const CREASE_MAPS = 3;
+const PIN_SHARE = 1 / 6;
+const PIN_COLOURS = ["red", "white", "black", "yellow"];
+const PIN_SPOTS = ["top", "top-left", "top-right"];
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
 function createRandom(seed) {
@@ -56,6 +59,15 @@ function creaseFor(random) {
   return { map: 1 + Math.floor(random() * CREASE_MAPS), flipX: random() < 0.5, flipY: random() < 0.5 };
 }
 
+/** About one untaped print in six is held down by a pin instead: one of the pin colours, at its top centre or a top corner. */
+function pinFor(random, tape) {
+  if (tape || random() >= PIN_SHARE) return null;
+  return {
+    colour: PIN_COLOURS[Math.floor(random() * PIN_COLOURS.length)],
+    spot: PIN_SPOTS[Math.floor(random() * PIN_SPOTS.length)],
+  };
+}
+
 function printSize(photo, longEdge) {
   const ratio = photo.width / photo.height;
   return ratio >= 1
@@ -70,8 +82,8 @@ function printSize(photo, longEdge) {
  * Its elevation, from 0 to 1, is how high it lies above the table, its tone, from 0 to 1, how warm its paper is,
  * and its tape is null or the strip of tape stuck on it. They come from their own seeded sequence,
  * so they never change the positions, sizes and tilts.
- * Its crease is null or how the print was crumpled. It comes from a third seeded sequence,
- * so it never changes anything above.
+ * Its crease is null or how the print was crumpled, and its pin null or the pin holding it down (never with tape).
+ * They come from a third seeded sequence, so they never change anything above.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
   const random = createRandom(TILE_SEED);
@@ -87,16 +99,20 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const placements = shuffled(photos, random).map((photo, index) => {
     const cell = cells[index];
     const jitter = cellSize * JITTER;
+    const elevation = depthRandom();
+    const tone = depthRandom();
+    const tape = tapeFor(depthRandom);
     return {
       photo,
       x: (cell.column + 0.5) * cellSize + between(random, -jitter, jitter),
       y: (cell.row + 0.5) * cellSize + between(random, -jitter, jitter),
       ...printSize(photo, between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
       tilt: between(random, -MAX_TILT, MAX_TILT),
-      elevation: depthRandom(),
-      tone: depthRandom(),
-      tape: tapeFor(depthRandom),
+      elevation,
+      tone,
+      tape,
       crease: creaseFor(wearRandom),
+      pin: pinFor(wearRandom, tape),
     };
   });
 
