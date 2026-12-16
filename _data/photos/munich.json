@@ -51,7 +51,8 @@
     "width": 1733,
     "height": 1153,
     "title": "Botanical Garden, 2025",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1001634_med.jpg",
@@ -60,7 +61,8 @@
     "width": 1153,
     "height": 1733,
     "title": "Botanical Garden, 2025",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1043781-2_med.jpg",
@@ -177,7 +179,8 @@
     "width": 1732,
     "height": 1155,
     "title": "Solar eclipse, August 12, 2026",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSCF0888_med.jpg",
@@ -402,7 +405,8 @@
     "width": 1730,
     "height": 1156,
     "title": "2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "11_XT206959-9_med.jpg",
@@ -447,7 +451,8 @@
     "width": 1732,
     "height": 1155,
     "title": "Hellabrunn, 2020",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSC00257_med.jpg",
@@ -456,7 +461,8 @@
     "width": 1732,
     "height": 1155,
     "title": "Hellabrunn, 2020",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSC00221_med.jpg",
@@ -474,7 +480,8 @@
     "width": 1414,
     "height": 1414,
     "title": "Hellabrunn, 2020",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSC00182_med.jpg",
@@ -483,7 +490,8 @@
     "width": 1154,
     "height": 1732,
     "title": "Hellabrunn, 2020",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSC00323_med.jpg",
@@ -492,7 +500,8 @@
     "width": 1732,
     "height": 1155,
     "title": "Hellabrunn, 2020",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "05_XT209108-3_med.jpg",
@@ -501,7 +510,8 @@
     "width": 1732,
     "height": 1155,
     "title": "Hellabrunn, 2020",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "12_XT202093-3_med.jpg",
@@ -510,7 +520,8 @@
     "width": 1794,
     "height": 1115,
     "title": "Bahnwärter, 2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "11_XT209670-4_med.jpg",
@@ -519,7 +530,8 @@
     "width": 1886,
     "height": 1061,
     "title": "Maximilianeum, 2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "10_XT209636-1_med.jpg",
@@ -528,7 +540,8 @@
     "width": 1155,
     "height": 1732,
     "title": "Fish ladder, Isar, 2020",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "09_XT209363-HDR-4_med.jpg",
@@ -537,7 +550,8 @@
     "width": 1345,
     "height": 1487,
     "title": "City Kino, 2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "08_DSCF7008-5_med.jpg",
@@ -546,7 +560,8 @@
     "width": 1886,
     "height": 1061,
     "title": "BMW Welt, 2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "07_DSCF5869-1_med.jpg",
@@ -555,7 +570,8 @@
     "width": 1155,
     "height": 1732,
     "title": "Monopterus, 2017",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "02_DSCF2214-2_med.jpg",
@@ -564,7 +580,8 @@
     "width": 1732,
     "height": 1155,
     "title": "Wittelsbacherbrunnen, 2017",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "16_XT206840-5_med.jpg",
@@ -573,7 +590,8 @@
     "width": 1155,
     "height": 1732,
     "title": "Street life festival, 2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "15_XT206801-3_med.jpg",
@@ -582,7 +600,8 @@
     "width": 1155,
     "height": 1732,
     "title": "Street life festival, 2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "13_XT201950-2_med.jpg",
@@ -591,7 +610,8 @@
     "width": 1732,
     "height": 1155,
     "title": "Father and son, 2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "11_XT201730-2_med.jpg",
@@ -600,7 +620,8 @@
     "width": 1732,
     "height": 1155,
     "title": "Eisbach, 2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "07_XT200115-1_med.jpg",
@@ -609,6 +630,7 @@
     "width": 1732,
     "height": 1155,
     "title": "2018",
-    "alt": ""
+    "alt": "",
+    "table": false
   }
 ]

@@ -60,7 +60,8 @@
     "width": 1155,
     "height": 1732,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSC3125_med.jpg",
@@ -87,7 +88,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSC2967-Bearbeitet_med.jpg",
@@ -96,7 +98,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSC3022-Bearbeitet_med.jpg",
@@ -132,6 +135,7 @@
     "width": 1155,
     "height": 1732,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   }
 ]

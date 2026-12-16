@@ -105,7 +105,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT201222-1_med.jpg",
@@ -114,7 +115,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT201963-3_med.jpg",
@@ -123,7 +125,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT201732-12_med.jpg",
@@ -132,7 +135,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT201607-1_med.jpg",
@@ -141,7 +145,8 @@
     "width": 1414,
     "height": 1414,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT201563-1_med.jpg",
@@ -168,7 +173,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT200869-1_med.jpg",
@@ -177,7 +183,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT200862-1_med.jpg",
@@ -186,7 +193,8 @@
     "width": 1155,
     "height": 1732,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT200759-1_med.jpg",
@@ -195,7 +203,8 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "XT200728-1_med.jpg",
@@ -213,6 +222,7 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   }
 ]
