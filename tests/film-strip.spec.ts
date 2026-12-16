@@ -511,7 +511,7 @@ test.describe("/analog/ on a phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
-  test("while a roll fills the lower part of the screen, its negative zone covers the lower 40% of the screen across the roll", async ({
+  test("while a roll fills the lower part of the screen, its negative zone covers the lower 30% of the screen across the roll", async ({
     page,
   }) => {
     await page.goto("/analog/", { waitUntil: "load" });
@@ -540,7 +540,7 @@ test.describe("/analog/ on a phone", () => {
       for (const layer of zone) {
         expect(layer.hidden).toBe("true");
         expect(layer.pointerEvents).toBe("none");
-        expect(layer.top).toBeCloseTo(0.6, 2);
+        expect(layer.top).toBeCloseTo(0.7, 2);
         expect(layer.bottom).toBeCloseTo(1, 2);
         expect(layer.left).toBeCloseTo(0, 0);
         expect(layer.right).toBeCloseTo(0, 0);
@@ -555,7 +555,7 @@ test.describe("/analog/ on a phone", () => {
       window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top);
       const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
       const holeCentre = (k: number) => strip.top + 36 * k + 30;
-      const zoneStart = innerHeight * 0.6 + 40;
+      const zoneStart = innerHeight * 0.7 + 40;
       const inZone = Math.ceil((zoneStart - strip.top - 30) / 36);
       const clearOfHeader = Math.ceil((innerHeight * 0.3 - strip.top - 30) / 36);
       return {
@@ -1004,7 +1004,7 @@ test.describe("/analog/ with the keyboard", () => {
       const links = frameLinks(page, analogRolls[0]);
       const clearOfZone = async (index: number) => {
         const box = (await links.nth(index).boundingBox())!;
-        return box.y >= 0 && box.y + box.height <= 844 * 0.6 + 1;
+        return box.y >= 0 && box.y + box.height <= 844 * 0.7 + 1;
       };
 
       await links.first().focus();
