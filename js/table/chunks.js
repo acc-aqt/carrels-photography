@@ -10,7 +10,7 @@ export function placementOf(print) {
   return placements.get(print);
 }
 
-function modulo(value, divisor) {
+export function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }
 

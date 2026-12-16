@@ -1,5 +1,5 @@
 import { layoutTile } from "./layout.js";
-import { createChunkRenderer } from "./chunks.js";
+import { createChunkRenderer, modulo } from "./chunks.js";
 import { createPan } from "./pan.js";
 import { listenForDrags } from "./drag.js";
 import { addPanningFeel } from "./panning.js";
@@ -20,10 +20,6 @@ function readPhotos() {
       grid: gallery.images + photo.grid,
     })),
   );
-}
-
-function modulo(value, divisor) {
-  return ((value % divisor) + divisor) % divisor;
 }
 
 /** The table's grain, one texture tile larger than the table so it can shift by up to a tile as the table pans. */
