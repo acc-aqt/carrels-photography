@@ -14,3 +14,15 @@ export function createCrease({ map, flipX, flipY }) {
 export function createPin({ colour, spot }) {
   return createDecoration(`pin pin-${spot}`, `/textures/pin-${colour}.webp`);
 }
+
+/** The white, fibrous paper along a print's torn edge. */
+export function createTornEdge({ shape, edge }) {
+  return createDecoration(`tear tear-${edge}`, `/textures/tear-${shape}-${edge}.webp`);
+}
+
+/** Cuts the torn-out piece away from `element`, a print or the layers of a lifted print, so whatever is below shows. */
+export function tearAway(element, { shape, edge, along }) {
+  element.classList.add("is-torn", `is-torn-${edge}`);
+  element.style.setProperty("--tear-gap", `url("/textures/tear-${shape}-${edge}-gap.webp")`);
+  element.style.setProperty("--tear-along", along);
+}

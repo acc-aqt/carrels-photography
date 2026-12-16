@@ -525,6 +525,26 @@ test.describe("home page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
+  test("about 1 print in 8 is torn, in different places and shapes, with the table showing through", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAcrossTheTile(page);
+
+    const torn = wear.filter((print) => print.tear);
+    expect(torn.length / wear.length).toBeGreaterThan(0.08);
+    expect(torn.length / wear.length).toBeLessThan(0.17);
+    expect(new Set(torn.map((print) => print.tear!.src)).size).toBeGreaterThanOrEqual(5);
+    const gaps = new Set(torn.map((print) => print.tear!.mask.match(/url\("([^"]+)"\)/)?.[1]));
+    expect(gaps).not.toContain(undefined);
+    const gapLoads = await page.evaluate(
+      (urls) => Promise.all(urls.map((url) => Object.assign(new Image(), { src: url }).decode().then(() => true, () => false))),
+      [...gaps] as string[],
+    );
+    expect(gapLoads.filter((loaded) => !loaded)).toEqual([]);
+    const loads = await allLoad(page, ".tear");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
   test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {
     await openTable(page);
     const { point, src } = await pointOnTape(page);

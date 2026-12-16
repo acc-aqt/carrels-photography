@@ -8,7 +8,10 @@ Writes textures/table-grain.webp (a seamless paper grain tile),
 textures/tape-1.webp to textures/tape-<n>.webp (translucent strips of masking
 tape with torn ends) and textures/crease-<n>.webp (the light and shadow of a
 print crumpled and flattened out again) and textures/pin-<colour>.webp
-(round-head pushpins with their cast shadows). Noise is seeded, but the committed
+(round-head pushpins with their cast shadows). For tears it writes
+textures/tear-<n>-<edge>-gap.webp, the piece torn out of a print's top or
+bottom edge, used as a mask, and textures/tear-<n>-<edge>.webp, the white
+fibrous paper along that torn edge. Noise is seeded, but the committed
 files are the source of truth: another ImageMagick version may give slightly
 different pixels.
 Needs ImageMagick 7 (the magick command). It never commits: review the images
@@ -17,6 +20,7 @@ on the home page and commit them with the script.
 
 from __future__ import annotations
 
+import math
 import random
 import subprocess
 import sys
@@ -38,6 +42,9 @@ CREASE_SEEDS = (5, 17, 29)
 PIN_SIZE = 128
 PIN_HEAD = (52, 52, 26)  # centre x, centre y and radius; mirrored in css/home.css (.pin)
 PIN_COLOURS = {"red": "#a4473d", "white": "#e4e0d6", "black": "#34322f", "yellow": "#cfa444"}
+TEAR_WIDTH = 256  # mirrored in css/home.css (.tear), which shows it at 40% of the print's width
+TEAR_HEIGHT = 64
+TEAR_SEEDS = (41, 53, 67)
 MAGICK_HINT = "Install ImageMagick 7 with Homebrew: brew install imagemagick"
 
 
@@ -209,6 +216,59 @@ def make_pin(path: Path, colour: str) -> None:
     )
 
 
+def tear_line(rng: random.Random) -> list[tuple[float, float]]:
+    """A jagged torn line that leaves the top edge, bites down into the print in uneven steps and comes back up to it."""
+    left, right = rng.uniform(10, 30), TEAR_WIDTH - rng.uniform(10, 30)
+    deepest = rng.uniform(0.38, 0.55) * TEAR_HEIGHT
+    turns = sorted(rng.uniform(left + 20, right - 20) for _ in range(rng.randint(3, 5)))
+    corners = [(left, 0.0), *((x, rng.uniform(0.5, 1) * deepest) for x in turns), (right, 0.0)]
+    points = []
+    wander = 0.0
+    for (x0, y0), (x1, y1) in zip(corners, corners[1:]):
+        x = x0
+        while x < x1:
+            wander = max(-3.0, min(3.0, wander + rng.uniform(-1.2, 1.2)))
+            y = y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+            points.append((x, max(0.0, y + wander + rng.uniform(-1.2, 1.2))))
+            x += rng.uniform(1.5, 4)
+    points[0] = (left, 0.0)
+    points.append((right, 0.0))
+    return points
+
+
+def fibrous(width: int, height: int, seed: int) -> list[str]:
+    """Roughens the soft edge of the shape drawn so far into short paper fibres."""
+    return [
+        *noise(width, height, seed, 4, ["-motion-blur", "0x3+80"]),
+        "-fx", "u > 0.02 ? u + (v - 0.5) * 0.9 : 0", "-level", "35%,65%",
+    ]
+
+
+def make_tear(directory: Path, number: int, seed: int) -> None:
+    """The gap torn out of a print's top edge and the white fibrous paper along it, then both flipped for the bottom edge."""
+    rng = random.Random(seed)
+    width, height = TEAR_WIDTH, TEAR_HEIGHT
+    line = tear_line(rng)
+    canvas = ["-size", f"{width}x{height}", "xc:black"]
+    gap = directory / f"tear-{number}-top-gap.webp"
+    edge = directory / f"tear-{number}-top.webp"
+    magick(
+        "-size", f"{width}x{height}", "xc:white",
+        "(", *canvas, "-fill", "white", "-draw", polygon(line), "-blur", "0x1.2", *fibrous(width, height, seed), ")",
+        "-alpha", "off", "-compose", "copy_opacity", "-composite",
+        "-quality", "90", "-define", "webp:alpha-quality=90", str(gap),
+    )
+    magick(
+        "-size", f"{width}x{height}", "xc:white",
+        "(", *canvas, "-fill", "none", "-stroke", "white", "-strokewidth", "5", "-draw", polyline(line[1:-1]),
+        "-blur", "0x1", *fibrous(width, height, seed + 1), "-evaluate", "multiply", "0.95", ")",
+        "-alpha", "off", "-compose", "copy_opacity", "-composite",
+        "-quality", "90", "-define", "webp:alpha-quality=90", str(edge),
+    )
+    for top in (gap, edge):
+        magick(str(top), "-flip", "-quality", "90", "-define", "webp:alpha-quality=90", str(top).replace("-top", "-bottom"))
+
+
 def main() -> int:
     OUTPUT.mkdir(exist_ok=True)
     try:
@@ -217,6 +277,8 @@ def main() -> int:
             make_tape(OUTPUT / f"tape-{number}.webp", seed)
         for number, seed in enumerate(CREASE_SEEDS, start=1):
             make_crease(OUTPUT / f"crease-{number}.webp", seed)
+        for number, seed in enumerate(TEAR_SEEDS, start=1):
+            make_tear(OUTPUT, number, seed)
         for name, colour in PIN_COLOURS.items():
             make_pin(OUTPUT / f"pin-{name}.webp", colour)
     except TextureError as error:

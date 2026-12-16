@@ -12,6 +12,8 @@ const MAX_TAPE_TILT = 10;
 const TAPE_SPOTS = { top: 0, "top-left": -40, "top-right": 40, "bottom-right": -40, "bottom-left": 40 };
 const CREASE_SHARE = 1 / 6;
 const CREASE_MAPS = 3;
+const TEAR_SHARE = 1 / 8;
+const TEAR_SHAPES = 3;
 const PIN_SHARE = 1 / 6;
 const PIN_COLOURS = ["red", "white", "black", "yellow"];
 const PIN_SPOTS = ["top", "top-left", "top-right"];
@@ -59,6 +61,19 @@ function creaseFor(random) {
   return { map: 1 + Math.floor(random() * CREASE_MAPS), flipX: random() < 0.5, flipY: random() < 0.5 };
 }
 
+/**
+ * About one print in eight has a piece torn out of its top or bottom edge: one of the tear shapes,
+ * centred `along` that edge, from 0 at its left end to 1 at its right. At 0 or 1 it takes a corner.
+ */
+function tearFor(random) {
+  if (random() >= TEAR_SHARE) return null;
+  const shape = 1 + Math.floor(random() * TEAR_SHAPES);
+  const edge = random() < 0.5 ? "top" : "bottom";
+  const place = random();
+  const along = place < 0.25 ? 0 : place > 0.75 ? 1 : between(random, 0.3, 0.7);
+  return { shape, edge, along };
+}
+
 /** About one untaped print in six is held down by a pin instead: one of the pin colours, at its top centre or a top corner. */
 function pinFor(random, tape) {
   if (tape || random() >= PIN_SHARE) return null;
@@ -82,7 +97,8 @@ function printSize(photo, longEdge) {
  * Its elevation, from 0 to 1, is how high it lies above the table, its tone, from 0 to 1, how warm its paper is,
  * and its tape is null or the strip of tape stuck on it. They come from their own seeded sequence,
  * so they never change the positions, sizes and tilts.
- * Its crease is null or how the print was crumpled, and its pin null or the pin holding it down (never with tape).
+ * Its crease is null or how the print was crumpled, its tear null or where a piece is torn out of it,
+ * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
@@ -112,6 +128,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       tone,
       tape,
       crease: creaseFor(wearRandom),
+      tear: tearFor(wearRandom),
       pin: pinFor(wearRandom, tape),
     };
   });

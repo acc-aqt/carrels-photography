@@ -1,5 +1,5 @@
 import { createDecoration, sizePrint } from "./print.js";
-import { createCrease, createPin } from "./wear.js";
+import { createCrease, createPin, createTornEdge, tearAway } from "./wear.js";
 
 const CELLS_PER_CHUNK = 3;
 /** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
@@ -57,6 +57,10 @@ function createPrint(placement, chunkLeft, chunkTop) {
   image.src = placement.photo.thumb;
   print.append(image);
   if (placement.crease) print.append(createCrease(placement.crease));
+  if (placement.tear) {
+    tearAway(print, placement.tear);
+    print.append(createTornEdge(placement.tear));
+  }
   if (placement.tape) print.append(createTape(placement.tape));
   if (placement.pin) print.append(createPin(placement.pin));
   placements.set(print, placement);
