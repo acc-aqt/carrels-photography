@@ -316,6 +316,28 @@ async function pointOnTapeInView(page: Page) {
   });
 }
 
+/** A point in view on a print's pin or, failing that, its creases, where that print lies on top; wheels on until there is one. */
+async function pointOnWear(page: Page, selector: ".pin" | ".crease") {
+  for (let tries = 0; tries < 20; tries++) {
+    const found = await table(page).evaluate((table, selector) => {
+      for (const wear of table.querySelectorAll(selector)) {
+        const print = wear.closest(".print")!;
+        const box = wear.getBoundingClientRect();
+        const point = { x: box.x + box.width * 0.4, y: box.y + box.height * 0.4 };
+        const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
+        if (inView && document.elementFromPoint(point.x, point.y)?.closest(".print") === print) {
+          return { point, src: decodeURI(new URL(print.querySelector("img")!.src).pathname) };
+        }
+      }
+      return null;
+    }, selector);
+    if (found) return found;
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(640, 0);
+  }
+  throw new Error(`no ${selector} found on top of its print`);
+}
+
 /** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
 async function tableTexture(page: Page) {
   return table(page).evaluate(async (table) => {
@@ -393,7 +415,7 @@ test.describe("home page on a desktop", () => {
     expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
-  test("visits with the same Math.random show the same prints in the same places, stacked and shadowed alike", async ({
+  test("visits with the same Math.random show the same prints in the same places, stacked, shadowed and worn alike", async ({
     page,
     context,
   }) => {
@@ -403,6 +425,7 @@ test.describe("home page on a desktop", () => {
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
     expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+    expect(await renderedWear(secondVisit)).toEqual(await renderedWear(page));
   });
 
   test("of two prints in the same chunk, the one lying higher casts the longer, softer shadow", async ({ page }) => {
@@ -559,6 +582,34 @@ test.describe("home page on a desktop", () => {
     await drag(page, point, { x: -100, y: 40 });
     await expect(liftedPrint(page)).toBeHidden();
     expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
+  });
+
+  for (const [wear, selector] of [
+    ["a pin", ".pin"],
+    ["creases", ".crease"],
+  ] as const) {
+    test(`clicking or dragging over ${wear} still lifts the print or pans`, async ({ page }) => {
+      await openTable(page);
+      const { point, src } = await pointOnWear(page, selector);
+
+      await page.mouse.click(point.x, point.y);
+      await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(photoOf(src).grid);
+      await page.keyboard.press("Escape");
+      await expect(liftedPrint(page)).toBeHidden();
+
+      const before = (await printWithSource(page, src))!;
+      await drag(page, point, { x: -100, y: 40 });
+      await expect(liftedPrint(page)).toBeHidden();
+      expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
+    });
+  }
+
+  test("creases, tears and pins are hidden from assistive technology", async ({ page }) => {
+    await openTable(page);
+    await wearAcrossTheTile(page);
+
+    expect(await table(page).locator(".crease, .tear, .pin").count()).toBeGreaterThan(0);
+    expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
   });
 
   test("the portfolio menu opens over the table", async ({ page }) => {
@@ -972,13 +1023,14 @@ test.describe("home page on a phone", () => {
     expect(box.x + box.width / 2).toBeCloseTo(195, 0);
   });
 
-  test("visits with the same Math.random show the same prints, stacked, shadowed and taped alike", async ({ page, context }) => {
+  test("visits with the same Math.random show the same prints, stacked, shadowed, taped and worn alike", async ({ page, context }) => {
     await openTable(page);
     const secondVisit = await context.newPage();
     await openTable(secondVisit);
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
     expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+    expect(await renderedWear(secondVisit)).toEqual(await renderedWear(page));
   });
 
   test("prints have a lighter shadow of at most two layers and no sheen", async ({ page }) => {
