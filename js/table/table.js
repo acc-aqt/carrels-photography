@@ -8,7 +8,7 @@ import { panToFocusedPrints } from "./focus.js";
 import { phone } from "./media.js";
 
 const PHONE_PRINT_SCALE = 0.65;
-const GRAIN_SIZE = 256;
+const GRAIN_SIZE = 256; // The tile size make_table_textures.py writes.
 
 function readPhotos() {
   const galleries = JSON.parse(document.getElementById("table-galleries").textContent);

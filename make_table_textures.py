@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 OUTPUT = Path("textures")
+# Mirrored in css/home.css (.light-table background) and js/table/table.js (GRAIN_SIZE): change them together.
 TABLE_COLOUR = "#e8e5de"
 GRAIN_SIZE = 256
 GRAIN_SEED = 64
