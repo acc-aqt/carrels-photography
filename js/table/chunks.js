@@ -1,4 +1,4 @@
-import { sizePrint } from "./print.js";
+import { createDecoration, sizePrint } from "./print.js";
 
 const CELLS_PER_CHUNK = 3;
 /** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
@@ -37,14 +37,8 @@ function createPhoto(photo, width, height) {
 }
 
 function createTape({ piece, spot, angle }) {
-  const tape = document.createElement("img");
-  tape.className = `tape tape-${spot}`;
-  tape.alt = "";
-  tape.setAttribute("aria-hidden", "true");
-  tape.draggable = false;
-  tape.decoding = "async";
+  const tape = createDecoration(`tape tape-${spot}`, `/textures/tape-${piece}.webp`);
   tape.style.setProperty("--tape-angle", `${angle}deg`);
-  tape.src = `/textures/tape-${piece}.webp`;
   return tape;
 }
 
