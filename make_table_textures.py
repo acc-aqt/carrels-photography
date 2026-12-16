@@ -38,9 +38,9 @@ TAPE_OPACITY = 0.86
 TAPE_SEEDS = (11, 23, 37)
 CREASE_SIZE = 512
 CREASE_MARGIN = 12  # drawn and cut off again, so no crease stops short of an edge
-CREASE_SEEDS = (5, 17, 29)
-CREASE_STEPS = 32  # segments per crease, each a little stronger towards its middle
-CREASE_LIGHTEST = 0.25  # the most a crease's glint lightens the print
+CREASE_SEEDS = (5, 17, 29, 41, 53, 67)
+CREASE_STEPS = 32  # straight pieces each crease is drawn in, each a little stronger towards its middle
+CREASE_LIGHTEST = 0.18  # the most a crease's glint lightens the print
 CREASE_DEEPEST = 0.38  # the most a crease's shadow darkens the print
 CREASE_LIGHT = (-math.sqrt(0.5), -math.sqrt(0.5))  # the direction the light comes from: the top left
 PIN_SIZE = 128
@@ -153,57 +153,70 @@ def polyline(points: list[tuple[float, float]]) -> str:
     return "polyline " + " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
 
 
-def crease_path(rng: random.Random, size: int, length: float) -> list[tuple[float, float]]:
-    """Points along one crease: a gently curving line `length` long, in any direction, somewhere on the print."""
+Point = tuple[float, float]
+
+
+def crease_path(rng: random.Random, size: int, length: float) -> list[Point]:
+    """Points along one crease: a line `length` long, in any direction, somewhere on the print, that bows gently
+    to one side and wavers a little along its way."""
     cx, cy = rng.uniform(0.1, 0.9) * size, rng.uniform(0.1, 0.9) * size
     angle = rng.uniform(0, math.pi)
-    bend = rng.uniform(-0.12, 0.12) * length
     dx, dy = math.cos(angle), math.sin(angle)
+    bow = rng.uniform(-0.12, 0.12) * length
+    waver, waves, phase = rng.uniform(0.01, 0.025) * length, rng.uniform(1, 2.5), rng.uniform(0, 2 * math.pi)
     points = []
     for step in range(CREASE_STEPS + 1):
         t = step / CREASE_STEPS - 0.5
-        sideways = bend * (1 - 4 * t * t) + rng.uniform(-1, 1)
+        sideways = bow * (1 - 4 * t * t) + waver * math.sin(2 * math.pi * waves * t + phase)
         points.append((cx + dx * t * length - dy * sideways, cy + dy * t * length + dx * sideways))
     return points
 
 
-def crease_side(points: list[tuple[float, float]], offset: float, step: int) -> tuple[float, float, float, float]:
-    """The segment `step` of a crease, moved `offset` pixels sideways (positive is to the left of its direction)."""
-    (x1, y1), (x2, y2) = points[step], points[step + 1]
-    length = math.hypot(x2 - x1, y2 - y1) or 1
-    nx, ny = -(y2 - y1) / length * offset, (x2 - x1) / length * offset
-    return x1 + nx, y1 + ny, x2 + nx, y2 + ny
+def across(start: Point, end: Point) -> Point:
+    """The unit vector at right angles to the line from `start` to `end`, turned clockwise on screen (y points down)."""
+    length = math.hypot(end[0] - start[0], end[1] - start[1]) or 1
+    return -(end[1] - start[1]) / length, (end[0] - start[0]) / length
 
 
-def crease_strokes(points: list[tuple[float, float]], valley: bool, width: float) -> tuple[list[str], list[str]]:
-    """Draw commands for a crease's glint and its shadow, on either side of it, strongest in its middle and fading out
-    towards both ends. A ridge catches the light on the side facing CREASE_LIGHT, a valley on the other side."""
-    (x1, y1), (x2, y2) = points[0], points[-1]
-    length = math.hypot(x2 - x1, y2 - y1) or 1
-    left_x, left_y = -(y2 - y1) / length, (x2 - x1) / length
-    facing = left_x * CREASE_LIGHT[0] + left_y * CREASE_LIGHT[1]  # 1 when its left side faces the light head on
-    lit_side = 1 if (facing > 0) != valley else -1
+def stroke(gray: float, width: float, start: Point, end: Point, offset: float) -> list[str]:
+    """Draw commands for a round-capped line from `start` to `end`, moved `offset` pixels across it."""
+    ax, ay = across(start, end)
+    x1, y1, x2, y2 = start[0] + ax * offset, start[1] + ay * offset, end[0] + ax * offset, end[1] + ay * offset
+    return [
+        "-stroke", f"gray({gray * 100:.1f}%)", "-strokewidth", f"{width:.1f}",
+        "-draw", f"stroke-linecap round line {x1:.1f},{y1:.1f} {x2:.1f},{y2:.1f}",
+    ]
+
+
+def crease_strokes(points: list[Point], ridge: bool, width: float) -> tuple[list[str], list[str]]:
+    """Draw commands for a crease's glint and its shadow, on either side of it. A ridge catches the light on its side
+    facing CREASE_LIGHT, a hollow on the other side. A crease facing the light head on shows most, one running along
+    the light half as much, and each is strongest in its middle and fades out towards both ends."""
+    ax, ay = across(points[0], points[-1])
+    facing = ax * CREASE_LIGHT[0] + ay * CREASE_LIGHT[1]  # from -1 to 1: how squarely the crease's clockwise side faces the light
+    lit_side = 1 if (facing > 0) == ridge else -1
     strength = 0.5 + 0.5 * abs(facing)
     glint, shadow = [], []
-    for step in range(CREASE_STEPS):
-        fade = math.sin(math.pi * (step + 0.5) / CREASE_STEPS) ** 1.5 * strength
-        glint += ["-stroke", f"gray({fade * 100:.1f}%)", "-strokewidth", f"{width * 0.5:.1f}",
-                  "-draw", "line %.1f,%.1f %.1f,%.1f" % crease_side(points, lit_side * width * 0.5, step)]
-        shadow += ["-stroke", f"gray({fade * 100:.1f}%)", "-strokewidth", f"{width:.1f}",
-                   "-draw", "line %.1f,%.1f %.1f,%.1f" % crease_side(points, -lit_side * width, step)]
+    for step, (start, end) in enumerate(zip(points, points[1:])):
+        middle = (step + 0.5) / CREASE_STEPS
+        gray = strength * math.sin(math.pi * middle) ** 1.5
+        glint += stroke(gray, width / 2, start, end, lit_side * width / 2)
+        shadow += stroke(gray, width, start, end, -lit_side * width)
     return glint, shadow
 
 
-def creases(rng: random.Random, size: int) -> tuple[list[str], list[str]]:
-    """The glints and shadows of one or two long folds across most of the print and a few short wrinkles."""
+def crease_layers(rng: random.Random, size: int) -> tuple[list[str], list[str]]:
+    """The glint and the shadow of one or two long creases right across the print and a few short ones, each crease
+    on its own layer, so that where two cross, the stronger shows."""
     lengths = [rng.uniform(0.7, 1.1) * size for _ in range(rng.randint(1, 2))]
     lengths += [rng.uniform(0.12, 0.35) * size for _ in range(rng.randint(4, 7))]
+    canvas = ["-size", f"{size}x{size}", "xc:black", "-fill", "none"]
     glints, shadows = [], []
     for length in lengths:
-        width = 3 if length > 0.5 * size else 2
+        width = 3 if length > size / 2 else 2
         glint, shadow = crease_strokes(crease_path(rng, size, length), rng.random() < 0.5, width)
-        glints += glint
-        shadows += shadow
+        glints += ["(", *canvas, *glint, ")"]
+        shadows += ["(", *canvas, *shadow, ")"]
     return glints, shadows
 
 
@@ -216,11 +229,10 @@ def make_crease(path: Path, seed: int) -> None:
     """
     rng = random.Random(seed)
     size = CREASE_SIZE + 2 * CREASE_MARGIN
-    glints, shadows = creases(rng, size)
-    canvas = ["-size", f"{size}x{size}", "xc:black", "-fill", "none", "-draw", "stroke-linecap round"]
+    glints, shadows = crease_layers(rng, size)
     magick(
-        "(", *canvas, *glints, "-blur", "0x0.8", "-evaluate", "multiply", str(CREASE_LIGHTEST), ")",
-        "(", *canvas, *shadows, "-blur", "0x2.5", "-evaluate", "multiply", str(CREASE_DEEPEST), ")",
+        "(", *glints, "-evaluate-sequence", "max", "-blur", "0x0.8", "-evaluate", "multiply", str(CREASE_LIGHTEST), ")",
+        "(", *shadows, "-evaluate-sequence", "max", "-blur", "0x2.5", "-evaluate", "multiply", str(CREASE_DEEPEST), ")",
         "(", "-clone", "0,1", "-fx", "u > v ? 1 : 0", ")",
         "(", "-clone", "0,1", "-fx", "max(u, v)", ")",
         "-delete", "0,1", "-alpha", "off", "-compose", "copy_opacity", "-composite",

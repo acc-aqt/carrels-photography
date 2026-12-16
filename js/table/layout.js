@@ -11,7 +11,7 @@ const TAPE_PIECES = 3;
 const MAX_TAPE_TILT = 10;
 const TAPE_SPOTS = { top: 0, "top-left": -40, "top-right": 40, "bottom-right": -40, "bottom-left": 40 };
 const CREASE_SHARE = 1 / 6;
-const CREASE_MAPS = 3;
+const CREASE_MAPS = 6;
 const TEAR_SHARE = 1 / 8;
 const TEAR_SHAPES = 3;
 const TEAR_EDGES = ["top", "bottom", "left", "right"];
@@ -58,10 +58,10 @@ function tapeFor(random) {
   };
 }
 
-/** About one print in six is creased: one of the crease maps, mirrored either way or not, so the same map looks different. */
+/** About one print in six is creased: one of the crease maps, never mirrored, so every crease is lit from the same side. */
 function creaseFor(random) {
   if (random() >= CREASE_SHARE) return null;
-  return { map: 1 + Math.floor(random() * CREASE_MAPS), flipX: random() < 0.5, flipY: random() < 0.5 };
+  return { map: 1 + Math.floor(random() * CREASE_MAPS) };
 }
 
 /**

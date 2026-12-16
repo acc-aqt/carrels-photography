@@ -603,7 +603,9 @@ test.describe("home page on a desktop", () => {
     expect(tapeLoads.filter((loaded) => !loaded)).toEqual([]);
   });
 
-  test("about 1 print in 6 is creased, in different ways, and every crease image loads", async ({ page }) => {
+  test("about 1 print in 6 is creased, in different ways but all lit from the same side, and every crease image loads", async ({
+    page,
+  }) => {
     await openTable(page);
     const wear = await wearAndPinsAcrossTheTile(page);
 
@@ -611,7 +613,8 @@ test.describe("home page on a desktop", () => {
     expect(wear.length).toBeGreaterThan(300);
     expect(creased.length / wear.length).toBeGreaterThan(0.11);
     expect(creased.length / wear.length).toBeLessThan(0.22);
-    expect(new Set(creased.map((print) => JSON.stringify(print.crease))).size).toBeGreaterThanOrEqual(6);
+    expect(new Set(creased.map((print) => print.crease!.src)).size).toBeGreaterThanOrEqual(6);
+    expect(creased.filter((print) => print.crease!.transform !== "none")).toEqual([]);
     const loads = await allLoad(page, ".crease");
     expect(loads.count).toBeGreaterThan(0);
     expect(loads.failed).toBe(0);

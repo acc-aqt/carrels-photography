@@ -3,11 +3,8 @@
 import { createDecoration, paperAspect } from "./print.js";
 
 /** The light and shadow of a print's creases, laid over the whole print. */
-function createCrease({ map, flipX, flipY }) {
-  const crease = createDecoration("crease", `/textures/crease-${map}.webp`);
-  crease.style.setProperty("--crease-x", flipX ? -1 : 1);
-  crease.style.setProperty("--crease-y", flipY ? -1 : 1);
-  return crease;
+function createCrease({ map }) {
+  return createDecoration("crease", `/textures/crease-${map}.webp`);
 }
 
 /** The white, fibrous paper along a print's torn edge. */
