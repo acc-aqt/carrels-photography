@@ -621,8 +621,8 @@ test.describe("home page on a desktop", () => {
     const wear = await wearAcrossTheTile(page);
 
     const torn = wear.filter((print) => print.tear);
-    expect(torn.length / wear.length).toBeGreaterThan(0.08);
-    expect(torn.length / wear.length).toBeLessThan(0.17);
+    expect(torn.length / wear.length).toBeGreaterThan(0.085);
+    expect(torn.length / wear.length).toBeLessThan(0.165);
     expect(new Set(torn.map((print) => print.tear!.src)).size).toBeGreaterThanOrEqual(5);
     const gaps = new Set(torn.map((print) => print.tear!.mask.match(/url\("([^"]+)"\)/)?.[1]));
     expect(gaps).not.toContain(undefined);
