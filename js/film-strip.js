@@ -74,9 +74,21 @@ function scrollFocusedFrameIntoView(roll) {
   });
 }
 
+const NEGATIVE_LAYERS = ["negative-invert", "negative-lift", "negative-orange"];
+
+function addNegativeZone(roll) {
+  for (const name of NEGATIVE_LAYERS) {
+    const layer = document.createElement("div");
+    layer.className = `negative-layer ${name}`;
+    layer.setAttribute("aria-hidden", "true");
+    roll.append(layer);
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const rolls = document.querySelectorAll(".film-roll");
   if (!rolls.length) return;
+  rolls.forEach(addNegativeZone);
   rolls.forEach(enableMouseDrag);
   rolls.forEach(enableArrowKeys);
   rolls.forEach(scrollFocusedFrameIntoView);

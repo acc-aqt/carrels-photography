@@ -12,10 +12,17 @@
     --hole-h: 16px;
     --hole-pitch: 36px;
     --hole-offset: 16px;
+    --negative-zone: 0.4;
+    --negative-edge: 20px;
+    --negative-lift: 0.25;
+    --negative-mask: #e0955a;
+    container-type: inline-size;
     padding-bottom: 40px;
 }
 
 .film-roll {
+    display: grid;
+    isolation: isolate;
     overflow-x: auto;
     overflow-y: hidden;
     margin-bottom: 24px;
@@ -28,14 +35,30 @@
         transparent 0 calc(var(--hole-pitch) - var(--hole-w)),
         var(--film-hole) calc(var(--hole-pitch) - var(--hole-w)) var(--hole-pitch)
     );
+    position: relative;
     display: flex;
     gap: var(--frame-gap);
     width: max-content;
+    min-width: 100cqi;
     padding: var(--rebate) var(--frame-gap);
+    background: var(--film-base);
+}
+
+/* Sprocket holes sit above the negative zone, so they stay white like holes on a light table. */
+.film-strip::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
     background:
         var(--sprockets) left 0 top var(--hole-offset) / 100% var(--hole-h) no-repeat,
-        var(--sprockets) left 0 bottom var(--hole-offset) / 100% var(--hole-h) no-repeat,
-        var(--film-base);
+        var(--sprockets) left 0 bottom var(--hole-offset) / 100% var(--hole-h) no-repeat;
+}
+
+.film-strip,
+.negative-layer {
+    grid-area: 1 / 1;
 }
 
 .film-frame {
@@ -43,6 +66,13 @@
     flex: none;
     width: var(--frame-w);
     height: var(--frame-h);
+    /* A frame scrolled into view by keyboard focus stops clear of the negative zone. */
+    scroll-margin-inline-end: calc(var(--negative-zone) * 100cqi);
+}
+
+.film-tail {
+    flex: none;
+    width: calc(var(--negative-zone) * 100cqi);
 }
 
 .film-frame-link {
@@ -95,6 +125,37 @@
     bottom: calc(2px - var(--rebate));
 }
 
+/* Negative zone: layers added by the script that show the film in the right part of each roll as a colour negative. */
+
+.negative-layer {
+    position: sticky;
+    left: calc((1 - var(--negative-zone)) * 100cqi);
+    justify-self: start;
+    align-self: start;
+    width: calc(var(--negative-zone) * 100cqi);
+    height: calc(var(--frame-h) + 2 * var(--rebate));
+    pointer-events: none;
+    mask-image: linear-gradient(to right, transparent, #000 var(--negative-edge));
+}
+
+.negative-invert {
+    background: #fff;
+    mix-blend-mode: difference;
+}
+
+.negative-lift {
+    background: rgb(255 255 255 / var(--negative-lift));
+}
+
+.negative-orange {
+    background: var(--negative-mask);
+    mix-blend-mode: multiply;
+}
+
+.film-roll[data-process="black-and-white"] .negative-orange {
+    display: none;
+}
+
 /* 120 rolls: square frames, wider rebate, no sprocket holes */
 
 .film-roll[data-format="120"] {
@@ -102,8 +163,8 @@
     --rebate: 56px;
 }
 
-.film-roll[data-format="120"] .film-strip {
-    background: var(--film-base);
+.film-roll[data-format="120"] .film-strip::before {
+    content: none;
 }
 
 .film-roll[data-format="120"] .film-frame img {
@@ -120,6 +181,20 @@
         --frame-h: calc(75vw - 2 * var(--rebate));
     }
 
+    /* gallery.css makes body a scroll container on phones, which would pin the sticky zone to the top of the page */
+    body:has(.film-sheet) {
+        overflow: visible;
+    }
+
+    .negative-layer {
+        top: calc((1 - var(--negative-zone)) * 100svh);
+        left: auto;
+        justify-self: stretch;
+        width: auto;
+        height: calc(var(--negative-zone) * 100svh);
+        mask-image: linear-gradient(to bottom, transparent, #000 var(--negative-edge));
+    }
+
     .film-roll {
         width: max-content;
         margin: 0 auto 24px;
@@ -133,16 +208,26 @@
             var(--film-hole) calc(var(--hole-pitch) - var(--hole-w)) var(--hole-pitch)
         );
         flex-direction: column;
+        min-width: 0;
         padding: var(--frame-gap) var(--rebate);
+    }
+
+    .film-strip::before {
         background:
             var(--sprockets) left var(--hole-offset) top 0 / var(--hole-h) 100% no-repeat,
-            var(--sprockets) right var(--hole-offset) top 0 / var(--hole-h) 100% no-repeat,
-            var(--film-base);
+            var(--sprockets) right var(--hole-offset) top 0 / var(--hole-h) 100% no-repeat;
     }
 
     .film-frame {
         width: var(--frame-h);
         height: var(--frame-w);
+        scroll-margin-inline-end: 0;
+        scroll-margin-bottom: calc(var(--negative-zone) * 100svh);
+    }
+
+    .film-tail {
+        width: auto;
+        height: calc(var(--negative-zone) * 100vh);
     }
 
     .film-frame[data-orientation="portrait"] img {

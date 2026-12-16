@@ -28,3 +28,8 @@ exclude:
   - README.md
   - AGENTS.md
   - CLAUDE.md
+
+# Film stocks developed as black and white: their rolls show no orange mask in the negative zone.
+black_and_white_stocks:
+  - "Ilford FP4+"
+  - "Ilford HP5+"

@@ -12,6 +12,8 @@ const analogRolls = [
   "Ilford HP5+",
 ];
 
+const blackAndWhiteStocks = ["Ilford FP4+", "Ilford HP5+"];
+
 test("Analog uses the film-strip layout and every other gallery keeps the grid", () => {
   for (const slug of Object.keys(photoLists)) {
     expect(galleryLayout(slug), slug).toBe(slug === "analog" ? "film-strip" : "gallery");
@@ -61,6 +63,35 @@ test.describe("/analog/ as served (JavaScript disabled)", () => {
       expect(accessibleTree).not.toContain("▸");
     }
   });
+
+  test("marks FP4+ and HP5+ rolls black and white and every other roll colour", async ({ page }) => {
+    await page.goto("/analog/");
+    const rolls = page.getByRole("group");
+    await expect(rolls).toHaveCount(analogRolls.length);
+    for (const [index, film] of analogRolls.entries()) {
+      const process = blackAndWhiteStocks.includes(film) ? "black-and-white" : "colour";
+      await expect(rolls.nth(index), film).toHaveAttribute("data-process", process);
+    }
+  });
+
+  test("shows no negative zone, only positives", async ({ page }) => {
+    await page.goto("/analog/");
+    await expect(page.getByRole("group")).toHaveCount(analogRolls.length);
+    await expect(page.locator(".negative-layer")).toHaveCount(0);
+  });
+
+  for (const path of ["/analog/", "/film-strip-fixture/"]) {
+    test(`every roll on ${path} ends in a blank tail with no edge print`, async ({ page }) => {
+      await page.goto(path);
+      const rolls = page.getByRole("group");
+      expect(await rolls.count()).toBeGreaterThan(0);
+      for (const roll of await rolls.all()) {
+        const tail = roll.locator(".film-strip > :last-child");
+        await expect(tail).toHaveClass(/\bfilm-tail\b/);
+        await expect(tail).toHaveText("");
+      }
+    });
+  }
 });
 
 test.describe("/analog/ on a desktop", () => {
@@ -127,6 +158,133 @@ test.describe("/analog/ on a desktop", () => {
     await expect.poll(() => requestedImages).toContain(lastFrame);
   });
 
+  for (const path of ["/analog/", "/film-strip-fixture/"]) {
+    test(`scrolled to the end, each roll on ${path} pulls its last frame fully left of the 40% line`, async ({
+      page,
+    }) => {
+      await page.goto(path, { waitUntil: "load" });
+      const rolls = await page.getByRole("group").all();
+      expect(rolls.length).toBeGreaterThan(0);
+      for (const roll of rolls) {
+        const { lastFrameRight, zoneLine } = await roll.evaluate((rollElement) => {
+          rollElement.scrollLeft = rollElement.scrollWidth;
+          const rollBox = rollElement.getBoundingClientRect();
+          const frames = rollElement.querySelectorAll(".film-frame");
+          return {
+            lastFrameRight: frames[frames.length - 1].getBoundingClientRect().right,
+            zoneLine: rollBox.left + rollElement.clientWidth * 0.6,
+          };
+        });
+        expect(lastFrameRight).toBeLessThanOrEqual(zoneLine);
+      }
+    });
+  }
+
+  for (const { path, width } of [
+    { path: "/film-strip-fixture/", width: 1280 },
+    { path: "/analog/", width: 2560 },
+  ]) {
+    test(`on ${path} at ${width}px wide, film runs under the whole negative zone of every roll, however few frames it holds`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path, { waitUntil: "load" });
+      const rolls = await page.getByRole("group").all();
+      expect(rolls.length).toBeGreaterThan(0);
+      for (const roll of rolls) {
+        const { stripRight, rollRight } = await roll.evaluate((rollElement) => ({
+          stripRight: rollElement.querySelector(".film-strip")!.getBoundingClientRect().right,
+          rollRight: rollElement.getBoundingClientRect().left + rollElement.clientWidth,
+        }));
+        expect(stripRight, await roll.getAttribute("aria-label")).toBeGreaterThanOrEqual(rollRight);
+      }
+    });
+  }
+
+  test("each roll's negative zone covers the right 40% of the strip in view and stays put as the roll scrolls", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const rolls = await page.getByRole("group").all();
+    expect(rolls).toHaveLength(analogRolls.length);
+    for (const roll of rolls) {
+      const zoneAt = (scrollLeft: number) =>
+        roll.evaluate((rollElement, scrollLeft) => {
+          rollElement.scrollLeft = scrollLeft;
+          const view = rollElement.getBoundingClientRect();
+          const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
+          const layers = [...rollElement.querySelectorAll(".negative-layer")]
+            .filter((layer) => layer.checkVisibility())
+            .map((layer) => {
+            const box = layer.getBoundingClientRect();
+            return {
+              hidden: layer.getAttribute("aria-hidden"),
+              pointerEvents: getComputedStyle(layer).pointerEvents,
+              left: (box.left - view.left) / rollElement.clientWidth,
+              right: (box.right - view.left) / rollElement.clientWidth,
+              top: box.top - strip.top,
+              bottom: box.bottom - strip.bottom,
+            };
+          });
+          return { layers, scrolled: rollElement.scrollLeft };
+        }, scrollLeft);
+
+      const atStart = await zoneAt(0);
+      const scrolled = await zoneAt(400);
+      expect(scrolled.scrolled).toBeGreaterThan(300);
+      expect(atStart.layers.length).toBeGreaterThanOrEqual(2);
+      for (const layer of atStart.layers) {
+        expect(layer.hidden).toBe("true");
+        expect(layer.pointerEvents).toBe("none");
+        expect(layer.left).toBeCloseTo(0.6, 2);
+        expect(layer.right).toBeCloseTo(1, 2);
+        expect(layer.top).toBeCloseTo(0, 0);
+        expect(layer.bottom).toBeCloseTo(0, 0);
+      }
+      expect(scrolled.layers).toEqual(atStart.layers);
+    }
+  });
+
+  test("only colour rolls have the orange layer; FP4+ and HP5+ show plain inverted grey film", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const rolls = page.getByRole("group");
+    await expect(rolls).toHaveCount(analogRolls.length);
+    for (const [index, film] of analogRolls.entries()) {
+      const roll = rolls.nth(index);
+      await expect(roll.locator(".negative-invert"), film).toBeVisible();
+      await expect(roll.locator(".negative-lift"), film).toBeVisible();
+      const orange = roll.locator(".negative-orange");
+      if (blackAndWhiteStocks.includes(film)) await expect(orange, film).toBeHidden();
+      else await expect(orange, film).toBeVisible();
+    }
+  });
+
+  test("sprocket holes stay white inside the negative zone and line up with the holes outside it", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
+    await roll.scrollIntoViewIfNeeded();
+    const spots = await roll.evaluate((rollElement) => {
+      const view = rollElement.getBoundingClientRect();
+      const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
+      const holeCentre = (k: number) => strip.left + 36 * k + 30;
+      const zoneStart = view.left + rollElement.clientWidth * 0.6 + 40;
+      const inZone = Math.ceil((zoneStart - strip.left - 30) / 36);
+      return {
+        top: strip.top + 24,
+        bottom: strip.bottom - 24,
+        holeInZone: holeCentre(inZone),
+        holeOutside: holeCentre(2),
+        betweenHolesOutside: holeCentre(2) - 18,
+      };
+    });
+
+    for (const y of [spots.top, spots.bottom]) {
+      expect(await pixelAt(page, spots.holeInZone, y)).toEqual(white);
+      expect(await pixelAt(page, spots.holeOutside, y)).toEqual(white);
+      expect(await pixelAt(page, spots.betweenHolesOutside, y)).toEqual(filmBase);
+    }
+  });
+
   test("a frame opens its photo upright in the lightbox, and next follows the sheet order", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const firstRoll = photoLists.analog.filter((photo) => photo.film === analogRolls[0]);
@@ -177,6 +335,15 @@ test.describe("rolls with missing film or format (test fixture, JavaScript disab
     await expect(filmless.locator(".film-edge-stock")).toHaveCount(0);
   });
 
+  test("a roll without a stock is marked colour", async ({ page }) => {
+    await page.goto("/film-strip-fixture/");
+    const rolls = page.getByRole("group");
+    await expect(rolls).toHaveCount(3);
+    await expect(rolls.nth(0)).toHaveAttribute("data-process", "colour");
+    await expect(rolls.nth(1)).toHaveAttribute("data-process", "colour");
+    await expect(rolls.nth(2)).toHaveAttribute("data-process", "black-and-white");
+  });
+
   test("a photo without format lands on the 35mm roll of its film", async ({ page }) => {
     await page.goto("/film-strip-fixture/");
     expect(await frameAlts(page.getByRole("group", { name: "Kodak Portra 400, 35mm film" }))).toEqual([
@@ -185,6 +352,40 @@ test.describe("rolls with missing film or format (test fixture, JavaScript disab
     ]);
   });
 });
+
+const white = [255, 255, 255];
+const filmBase = [0x17, 0x13, 0x0f];
+
+/** The colour on screen at a point in the viewport. */
+async function pixelAt(page: Page, x: number, y: number) {
+  const png = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, png.toString("base64"));
+}
+
+/** The colours where three sprocket holes of a 35mm strip would sit along its top or left edge, clear of the negative zone. */
+async function sprocketRow(page: Page, roll: Locator) {
+  const spots = await roll.evaluate((rollElement) => {
+    rollElement.scrollIntoView({ block: "center" });
+    const strip = rollElement.querySelector(".film-strip")!;
+    const box = strip.getBoundingClientRect();
+    if (getComputedStyle(strip).flexDirection !== "column")
+      return [0, 1, 2].map((k) => ({ x: box.left + 36 * k + 30, y: box.top + 24 }));
+    const first = Math.ceil((innerHeight * 0.3 - box.top - 30) / 36);
+    return [0, 1, 2].map((k) => ({ x: box.left + 24, y: box.top + 36 * (first + k) + 30 }));
+  });
+  const colours = [];
+  for (const { x, y } of spots) colours.push(await pixelAt(page, x, y));
+  return colours;
+}
 
 async function rollShape(roll: Locator) {
   return roll.evaluate((rollElement) => {
@@ -195,7 +396,6 @@ async function rollShape(roll: Locator) {
       rebate: frames[0].top - stripBox.top,
       sideRebate: frames[0].left - stripBox.left,
       vertical: getComputedStyle(strip).flexDirection === "column",
-      sprockets: getComputedStyle(strip).backgroundImage.includes("gradient"),
       frames: frames.map((box) => ({ width: box.width, height: box.height })),
     };
   });
@@ -240,8 +440,12 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
 
     const roll120 = await rollShape(mediumFormat);
     const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
-    expect(roll120.sprockets).toBe(false);
-    expect(roll35.sprockets).toBe(true);
+    expect(await sprocketRow(page, mediumFormat)).toEqual([filmBase, filmBase, filmBase]);
+    expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
+      white,
+      white,
+      white,
+    ]);
     expect(roll120.rebate).toBeGreaterThan(roll35.rebate);
     for (const frame of roll120.frames) {
       expect(frame.width / frame.height).toBeCloseTo(1, 2);
@@ -307,6 +511,121 @@ test.describe("/analog/ on a phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
+  test("while a roll fills the lower part of the screen, its negative zone covers the lower 40% of the screen across the roll", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const rolls = await page.getByRole("group").all();
+    expect(rolls).toHaveLength(analogRolls.length);
+    for (const roll of rolls) {
+      const zone = await roll.evaluate((rollElement) => {
+        window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top);
+        const view = rollElement.getBoundingClientRect();
+        const shown = [...rollElement.querySelectorAll(".negative-layer")].filter(
+          (layer) => getComputedStyle(layer).display !== "none",
+        );
+        return shown.map((layer) => {
+          const box = layer.getBoundingClientRect();
+          return {
+            hidden: layer.getAttribute("aria-hidden"),
+            pointerEvents: getComputedStyle(layer).pointerEvents,
+            top: box.top / innerHeight,
+            bottom: box.bottom / innerHeight,
+            left: box.left - view.left,
+            right: box.right - view.right,
+          };
+        });
+      });
+      expect(zone.length).toBeGreaterThanOrEqual(2);
+      for (const layer of zone) {
+        expect(layer.hidden).toBe("true");
+        expect(layer.pointerEvents).toBe("none");
+        expect(layer.top).toBeCloseTo(0.6, 2);
+        expect(layer.bottom).toBeCloseTo(1, 2);
+        expect(layer.left).toBeCloseTo(0, 0);
+        expect(layer.right).toBeCloseTo(0, 0);
+      }
+    }
+  });
+
+  test("sprocket holes stay white inside the negative zone and line up with the holes above it", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
+    const spots = await roll.evaluate((rollElement) => {
+      window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top);
+      const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
+      const holeCentre = (k: number) => strip.top + 36 * k + 30;
+      const zoneStart = innerHeight * 0.6 + 40;
+      const inZone = Math.ceil((zoneStart - strip.top - 30) / 36);
+      const clearOfHeader = Math.ceil((innerHeight * 0.3 - strip.top - 30) / 36);
+      return {
+        left: strip.left + 24,
+        right: strip.right - 24,
+        holeInZone: holeCentre(inZone),
+        holeOutside: holeCentre(clearOfHeader),
+        betweenHolesOutside: holeCentre(clearOfHeader) - 18,
+      };
+    });
+
+    for (const x of [spots.left, spots.right]) {
+      expect(await pixelAt(page, x, spots.holeInZone)).toEqual(white);
+      expect(await pixelAt(page, x, spots.holeOutside)).toEqual(white);
+      expect(await pixelAt(page, x, spots.betweenHolesOutside)).toEqual(filmBase);
+    }
+  });
+
+  test("scrolled anywhere down the page, the negative zone stays inside its own roll", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const strayLayers = await page.evaluate(() => {
+      const stray: string[] = [];
+      const step = innerHeight / 8;
+      for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+        window.scrollTo(0, y);
+        for (const roll of document.querySelectorAll(".film-roll")) {
+          const view = roll.getBoundingClientRect();
+          for (const layer of roll.querySelectorAll(".negative-layer")) {
+            if (getComputedStyle(layer).display === "none") continue;
+            const box = layer.getBoundingClientRect();
+            const inside =
+              box.top >= view.top - 0.5 &&
+              box.bottom <= view.bottom + 0.5 &&
+              box.left >= view.left - 0.5 &&
+              box.right <= view.right + 0.5;
+            if (!inside || box.height === 0) stray.push(`${roll.getAttribute("aria-label")} at ${Math.round(y)}`);
+          }
+        }
+      }
+      return stray;
+    });
+    expect(strayLayers).toEqual([]);
+  });
+
+  test("tapping a frame inside the negative zone opens its positive photo upright, and next follows the sheet order", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const firstRoll = photoLists.analog.filter((photo) => photo.film === analogRolls[0]);
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    await roll.evaluate((rollElement) => window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top));
+    const box = (await roll.boundingBox())!;
+    const inZone = { x: box.x + box.width / 2, y: page.viewportSize()!.height * 0.8 };
+    const frameIndex = await roll.evaluate(
+      (rollElement, { x, y }) =>
+        [...rollElement.querySelectorAll(".film-frame-link")].indexOf(document.elementFromPoint(x, y)!.closest("a")!),
+      inZone,
+    );
+    expect(frameIndex).toBeGreaterThanOrEqual(0);
+    const lightboxImage = page.locator(".vbox-overlay img");
+    const shownPhoto = async () => decodeURI(new URL((await lightboxImage.getAttribute("src"))!, page.url()).pathname);
+
+    await page.mouse.click(inZone.x, inZone.y);
+    await expect(lightboxImage).toBeVisible();
+    expect(await shownPhoto()).toBe(`/analog/images/${firstRoll[frameIndex].full}`);
+    expect(await lightboxImage.evaluate((img) => getComputedStyle(img).transform)).toBe("none");
+    await page.locator(".vbox-next").click();
+    await expect.poll(shownPhoto).toBe(`/analog/images/${firstRoll[frameIndex + 1].full}`);
+  });
+
   test("landscape photos lie sideways, all turned the same way, and portrait photos stand upright", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: "Kodak Portra 160" });
@@ -353,6 +672,20 @@ test.describe("/analog/ on a phone", () => {
     expect(stockBox.x).toBeGreaterThan(0);
   });
 
+  for (const path of ["/analog/", "/film-strip-fixture/"]) {
+    test(`scrolled to the bottom of ${path}, the last frame of the last roll lies fully above the 40% line`, async ({
+      page,
+    }) => {
+      await page.goto(path, { waitUntil: "load" });
+      const lastFrameBottom = await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const frames = document.querySelectorAll(".film-frame");
+        return frames[frames.length - 1].getBoundingClientRect().bottom;
+      });
+      expect(lastFrameBottom).toBeLessThanOrEqual(page.viewportSize()!.height * 0.6);
+    });
+  }
+
   test("frames further down the page load once scrolled into view", async ({ page }) => {
     const requestedImages: string[] = [];
     page.on("request", (request) => {
@@ -378,7 +711,12 @@ test.describe("/analog/ on a phone", () => {
     const rollWidth = (await mediumFormat.boundingBox())!.width;
 
     expect(roll120.vertical).toBe(true);
-    expect(roll120.sprockets).toBe(false);
+    expect(await sprocketRow(page, mediumFormat)).toEqual([filmBase, filmBase, filmBase]);
+    expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
+      white,
+      white,
+      white,
+    ]);
     expect(roll120.sideRebate).toBeGreaterThan(roll35.sideRebate);
     expect(rollWidth).toBeGreaterThan(390 * 0.7);
     expect(rollWidth).toBeLessThan(390 * 0.8);
@@ -467,6 +805,42 @@ test.describe("/analog/ with a mouse", () => {
     await expect(lightbox).toBeVisible();
   });
 
+  test("inside the negative zone, a drag scrolls the roll without opening the lightbox, and a click opens the positive photo", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: analogRolls[0] });
+    const box = (await roll.boundingBox())!;
+    const inZone = { x: box.x + box.width * 0.8, y: box.y + box.height / 2 };
+    const lightbox = page.locator(".vbox-overlay");
+
+    await page.mouse.move(inZone.x, inZone.y);
+    await page.mouse.down();
+    await page.mouse.move(inZone.x - 150, inZone.y, { steps: 10 });
+    await page.mouse.move(inZone.x - 20, inZone.y, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(lightbox).toHaveCount(0);
+    expect(await roll.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+
+    const frameHref = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)!.closest("a")!.getAttribute("href"),
+      inZone,
+    );
+    await page.mouse.click(inZone.x, inZone.y);
+    const lightboxImage = page.locator(".vbox-overlay img");
+    await expect(lightboxImage).toBeVisible();
+    expect(await lightboxImage.getAttribute("src")).toBe(frameHref);
+    expect(await lightboxImage.evaluate((img) => getComputedStyle(img).filter)).toBe("none");
+    const centre = (await lightboxImage.boundingBox())!;
+    expect(
+      await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)!.matches(".vbox-overlay img"),
+        { x: centre.x + centre.width / 2, y: centre.y + centre.height / 2 },
+      ),
+    ).toBe(true);
+  });
+
   test("a vertical wheel over a roll scrolls the page and leaves the roll where it is", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: analogRolls[0] });
@@ -534,28 +908,33 @@ test.describe("/analog/ with the keyboard", () => {
     await expect(frameLinks(page, analogRolls[0]).first()).toBeFocused();
   });
 
-  test("arrows and Tab both scroll the roll to show a focused frame that was out of view", async ({ page }) => {
+  test("arrows and Tab both scroll the roll to bring a focused frame out of view to rest clear of the negative zone", async ({
+    page,
+  }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: analogRolls[0] });
     const links = frameLinks(page, analogRolls[0]);
-    const insideRoll = async (index: number) => {
+    const box = async (index: number) => {
       const rollBox = (await roll.boundingBox())!;
-      const box = (await links.nth(index).boundingBox())!;
-      return box.x >= rollBox.x && box.x + box.width <= rollBox.x + rollBox.width;
+      const frame = (await links.nth(index).boundingBox())!;
+      return { left: frame.x - rollBox.x, right: frame.x + frame.width - rollBox.x, width: rollBox.width };
     };
-    expect(await insideRoll(6)).toBe(false);
+    const clearOfZone = async (index: number) => {
+      const { left, right, width } = await box(index);
+      return left >= 0 && right <= width * 0.6 + 1;
+    };
+    expect((await box(6)).right).toBeGreaterThan((await box(6)).width);
 
     await links.first().focus();
     for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
     await expect(links.nth(6)).toBeFocused();
-    await expect.poll(() => insideRoll(6)).toBe(true);
+    await expect.poll(() => clearOfZone(6)).toBe(true);
 
-    expect(await insideRoll(7)).toBe(false);
+    expect(await clearOfZone(7)).toBe(false);
     await page.keyboard.press("Tab");
     await expect(links.nth(7)).toBeFocused();
-    await expect.poll(() => insideRoll(7)).toBe(true);
+    await expect.poll(() => clearOfZone(7)).toBe(true);
   });
-
   test("Tab goes from a roll's last frame to the next roll's first frame, and Enter opens it in the lightbox", async ({
     page,
   }) => {
@@ -618,6 +997,20 @@ test.describe("/analog/ with the keyboard", () => {
       await page.keyboard.press("ArrowUp");
       await expect(links.nth(2)).toBeFocused();
       await expect.poll(() => inViewport(2)).toBe(true);
+    });
+
+    test("the page scrolls a frame focused with Down to stop clear of the negative zone", async ({ page }) => {
+      await page.goto("/analog/", { waitUntil: "load" });
+      const links = frameLinks(page, analogRolls[0]);
+      const clearOfZone = async (index: number) => {
+        const box = (await links.nth(index).boundingBox())!;
+        return box.y >= 0 && box.y + box.height <= 844 * 0.6 + 1;
+      };
+
+      await links.first().focus();
+      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+      await expect(links.nth(3)).toBeFocused();
+      await expect.poll(() => clearOfZone(3)).toBe(true);
     });
   });
 });
