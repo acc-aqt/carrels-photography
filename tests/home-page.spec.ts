@@ -869,6 +869,15 @@ test.describe("home page on a phone", () => {
     expect(box.x + box.width / 2).toBeCloseTo(195, 0);
   });
 
+  test("visits with the same Math.random show the same prints, stacked, shadowed and taped alike", async ({ page, context }) => {
+    await openTable(page);
+    const secondVisit = await context.newPage();
+    await openTable(secondVisit);
+
+    expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
+    expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+  });
+
   test("prints have a lighter shadow of at most two layers and no sheen", async ({ page }) => {
     await openTable(page);
     const papers = await printPapers(page);
