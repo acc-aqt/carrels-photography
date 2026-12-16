@@ -121,6 +121,16 @@ test.describe("/analog/ as served (JavaScript disabled)", () => {
 });
 
 test.describe("/analog/ on a desktop", () => {
+  test.describe("seen up close", () => {
+    test.use({ deviceScaleFactor: 4 });
+
+    test("the half-frame arrow points along the strip to the next frame, to the right", async ({ page }) => {
+      await page.goto("/analog/", { waitUntil: "load" });
+      const roll = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
+      expect(await halfFrameArrowPoints(page, roll)).toBe("right");
+    });
+  });
+
   test("the DX clock track runs beside the photo and the data track along the film edge", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const { clock, data } = await dxTrackDistances(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
@@ -434,6 +444,46 @@ async function rollShape(roll: Locator) {
 }
 
 /** How a frame shows its photo: the cell's shape and colour and whether the whole photo fits inside it, upright. */
+/** Which way the "▸" of a roll's first half-frame mark points on screen, read from where its ink lies: a triangle's ink sits towards its base. */
+async function halfFrameArrowPoints(page: Page, roll: Locator) {
+  const mark = roll.locator(".film-edge-number").first().getByText(/^▸/);
+  const box = await mark.evaluate((element) => {
+    const range = document.createRange();
+    range.setStart(element.firstChild!, 0);
+    range.setEnd(element.firstChild!, 1);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+  const png = await page.screenshot({ clip: box, scale: "device" });
+  const offset = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    const ink: [number, number][] = [];
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        if (pixels[(y * image.width + x) * 4] > 128) ink.push([x, y]);
+      }
+    }
+    const span = (values: number[]) => [Math.min(...values), Math.max(...values)];
+    const [left, right] = span(ink.map(([x]) => x));
+    const [top, bottom] = span(ink.map(([, y]) => y));
+    const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+    return {
+      x: (mean(ink.map(([x]) => x)) - (left + right) / 2) / (right - left + 1),
+      y: (mean(ink.map(([, y]) => y)) - (top + bottom) / 2) / (bottom - top + 1),
+    };
+  }, png.toString("base64"));
+  if (Math.abs(offset.x) > Math.abs(offset.y)) return offset.x < 0 ? "right" : "left";
+  return offset.y < 0 ? "down" : "up";
+}
+
 /** How far the DX clock and data tracks of a roll's first frame sit from the middle of its photo. */
 async function dxTrackDistances(roll: Locator) {
   const frame = roll.locator(".film-frame").first();
@@ -535,6 +585,16 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
 
 test.describe("/analog/ on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test.describe("seen up close", () => {
+    test.use({ deviceScaleFactor: 4 });
+
+    test("the half-frame arrow points along the strip to the next frame, down the page", async ({ page }) => {
+      await page.goto("/analog/", { waitUntil: "load" });
+      const roll = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
+      expect(await halfFrameArrowPoints(page, roll)).toBe("down");
+    });
+  });
 
   test("the DX clock track runs beside the photo and the data track along the film edge", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
