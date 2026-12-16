@@ -122,7 +122,39 @@
 }
 
 .film-edge-number {
+    right: 4px;
     bottom: calc(2px - var(--rebate));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* DX barcode: a regular clock track beside a data track, as labs print it along the frame-number edge of 135 film. */
+.film-dx {
+    --dx-direction: to right;
+    --dx-clock: repeating-linear-gradient(var(--dx-direction), currentColor 0 1.5px, transparent 1.5px 4px);
+    --dx-data: repeating-linear-gradient(
+        var(--dx-direction),
+        currentColor 0 3px,
+        transparent 3px 5px,
+        currentColor 5px 6px,
+        transparent 6px 10px,
+        currentColor 10px 14px,
+        transparent 14px 16px,
+        currentColor 16px 17px,
+        transparent 17px 20px,
+        currentColor 20px 22px,
+        transparent 22px 27px,
+        currentColor 27px 28px,
+        transparent 28px 30px,
+        currentColor 30px 33px,
+        transparent 33px 36px
+    );
+    flex: 0 1 50%;
+    block-size: 9px;
+    background:
+        var(--dx-clock) top / 100% 4px no-repeat,
+        var(--dx-data) bottom / 100% 4px no-repeat;
 }
 
 /* Negative zone: layers added by the script that show the film in the right part of each roll as a colour negative. */
@@ -156,7 +188,7 @@
     display: none;
 }
 
-/* 120 rolls: square frames, wider rebate, no sprocket holes */
+/* 120 rolls: square frames, wider rebate, no sprocket holes or DX barcode */
 
 .film-roll[data-format="120"] {
     --frame-w: var(--frame-h);
@@ -165,6 +197,10 @@
 
 .film-roll[data-format="120"] .film-strip::before {
     content: none;
+}
+
+.film-roll[data-format="120"] .film-dx {
+    display: none;
 }
 
 .film-roll[data-format="120"] .film-frame img {
@@ -246,22 +282,31 @@
         width: var(--frame-w);
         max-width: none;
         height: var(--frame-h);
-        transform: translate(-50%, -50%) rotate(-90deg);
+        transform: translate(-50%, -50%) rotate(90deg);
     }
 
+    /* The desktop strip turned a quarter clockwise: the top edge with the stock goes right, the numbered edge goes left. */
     .film-edge {
         top: 4px;
         writing-mode: vertical-rl;
     }
 
     .film-edge-stock {
-        left: calc(2px - var(--rebate));
+        right: calc(2px - var(--rebate));
+        left: auto;
     }
 
     .film-edge-number {
-        right: calc(2px - var(--rebate));
-        bottom: auto;
-        left: auto;
+        right: auto;
+        bottom: 4px;
+        left: calc(2px - var(--rebate));
+    }
+
+    .film-dx {
+        --dx-direction: to bottom;
+        background:
+            var(--dx-clock) left / 4px 100% no-repeat,
+            var(--dx-data) right / 4px 100% no-repeat;
     }
 }
 

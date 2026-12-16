@@ -54,14 +54,33 @@ test.describe("/analog/ as served (JavaScript disabled)", () => {
       const roll = page.getByRole("group", { name: film });
       const frameCount = photoLists.analog.filter((photo) => photo.film === film).length;
       await expect(roll).toContainText(film.toUpperCase());
-      await expect(roll).toContainText("▸ 1 ▸ 1A");
-      await expect(roll).toContainText(`▸ ${frameCount} ▸ ${frameCount}A`);
-      await expect(roll).not.toContainText(`▸ ${frameCount + 1} ▸`);
+      await expect(roll).toContainText("▸ 1A");
+      await expect(roll).toContainText(`▸ ${frameCount}A`);
+      await expect(roll).not.toContainText(`▸ ${frameCount + 1}A`);
 
       const accessibleTree = await roll.ariaSnapshot();
       expect(accessibleTree).not.toContain(film.toUpperCase());
       expect(accessibleTree).not.toContain("▸");
     }
+  });
+
+  test("the stock name runs along the edge of every frame, as it is printed all along a real roll", async ({ page }) => {
+    await page.goto("/analog/");
+    const frames = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }).locator(".film-frame");
+    expect(await frames.count()).toBeGreaterThan(3);
+    for (const frame of await frames.all()) {
+      await expect(frame.locator(".film-edge-stock")).toHaveText("KODAK PORTRA 160");
+    }
+  });
+
+  test("35mm frames carry a DX barcode between the frame number and its half-frame mark, 120 frames don't", async ({
+    page,
+  }) => {
+    await page.goto("/analog/");
+    const numberEdge = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }).locator(".film-edge-number").first();
+    await expect(numberEdge.locator(":scope > *")).toHaveText(["1", "", "▸ 1A"]);
+    await expect(numberEdge.locator(".film-dx")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Ilford HP5+, 120 film" }).locator(".film-dx").first()).toBeHidden();
   });
 
   test("marks FP4+ and HP5+ rolls black and white and every other roll colour", async ({ page }) => {
@@ -330,8 +349,8 @@ test.describe("rolls with missing film or format (test fixture, JavaScript disab
 
     const filmless = rolls.nth(1);
     expect(await frameAlts(filmless)).toEqual(["First frame without film", "Second frame without film"]);
-    await expect(filmless).toContainText("▸ 1 ▸ 1A");
-    await expect(filmless).toContainText("▸ 2 ▸ 2A");
+    await expect(filmless).toContainText("▸ 1A");
+    await expect(filmless).toContainText("▸ 2A");
     await expect(filmless.locator(".film-edge-stock")).toHaveCount(0);
   });
 
@@ -436,7 +455,7 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
     );
     await expect(page.getByRole("group", { name: /120 film$/ })).toHaveCount(1);
     await expect(mediumFormat).toContainText("ILFORD HP5+");
-    await expect(mediumFormat).toContainText("▸ 1 ▸ 1A");
+    await expect(mediumFormat).toContainText("▸ 1A");
 
     const roll120 = await rollShape(mediumFormat);
     const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
@@ -626,7 +645,7 @@ test.describe("/analog/ on a phone", () => {
     await expect.poll(shownPhoto).toBe(`/analog/images/${firstRoll[frameIndex + 1].full}`);
   });
 
-  test("landscape photos lie sideways, all turned the same way, and portrait photos stand upright", async ({ page }) => {
+  test("landscape photos lie turned a quarter clockwise, so the roll reads like the desktop strip turned, and portrait photos stand upright", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: "Kodak Portra 160" });
     const photos = photoLists.analog.filter((photo) => photo.film === "Kodak Portra 160");
@@ -649,27 +668,55 @@ test.describe("/analog/ on a phone", () => {
       expect(frame.frameTall, `frame ${index + 1}`).toBe(true);
       expect(frame.fills, `frame ${index + 1}`).toBe(true);
       expect(frame.turn[0], `frame ${index + 1}`).toBeCloseTo(landscape ? 0 : 1);
-      expect(frame.turn[1], `frame ${index + 1}`).toBeCloseTo(landscape ? -1 : 0);
+      expect(frame.turn[1], `frame ${index + 1}`).toBeCloseTo(landscape ? 1 : 0);
     }
   });
 
-  test("edge print runs down the long sides of the strip, the stock on the left and frame numbers on the right", async ({
+  test("edge print runs down the long sides of the strip, frame numbers on the left and the stock on the right, as the desktop strip turned clockwise", async ({
     page,
   }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const frame = page.getByRole("group", { name: "Kodak Portra 160" }).locator(".film-frame").first();
     const frameBox = (await frame.boundingBox())!;
     const stockBox = (await frame.getByText("KODAK PORTRA 160").boundingBox())!;
-    const numberBox = (await frame.getByText("▸ 1 ▸ 1A").boundingBox())!;
+    const numberBox = (await frame.locator(".film-edge-number").boundingBox())!;
 
     for (const box of [stockBox, numberBox]) {
       expect(box.height).toBeGreaterThan(box.width);
       expect(box.y).toBeGreaterThanOrEqual(frameBox.y);
       expect(box.y + box.height).toBeLessThanOrEqual(frameBox.y + frameBox.height);
     }
-    expect(stockBox.x + stockBox.width).toBeLessThanOrEqual(frameBox.x);
-    expect(numberBox.x).toBeGreaterThanOrEqual(frameBox.x + frameBox.width);
-    expect(stockBox.x).toBeGreaterThan(0);
+    expect(numberBox.x + numberBox.width).toBeLessThanOrEqual(frameBox.x);
+    expect(stockBox.x).toBeGreaterThanOrEqual(frameBox.x + frameBox.width);
+    expect(numberBox.x).toBeGreaterThan(0);
+
+    const frameNumber = (await frame.getByText("1", { exact: true }).boundingBox())!;
+    const halfFrameMark = (await frame.getByText("▸ 1A", { exact: true }).boundingBox())!;
+    expect(halfFrameMark.y).toBeGreaterThan(frameNumber.y);
+  });
+
+  test("edge print is turned the same way as the landscape photos, so it reads upright when the phone is turned to view them", async ({
+    page,
+  }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const roll = page.getByRole("group", { name: "Kodak Portra 160" });
+    const landscapeIndex = photoLists.analog
+      .filter((photo) => photo.film === "Kodak Portra 160")
+      .findIndex((photo) => photo.width > photo.height);
+    const frame = roll.locator(".film-frame").nth(landscapeIndex);
+    // Clockwise quarter turns from upright: vertical-rl text is already a quarter turn, plus any rotate() transform.
+    const quarterTurns = (element: Element) => {
+      const style = getComputedStyle(element);
+      const matrix = new DOMMatrix(style.transform);
+      const writingTurn = style.writingMode === "vertical-rl" ? 90 : 0;
+      const degrees = writingTurn + (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI;
+      return Math.round((((degrees % 360) + 360) % 360) / 90);
+    };
+
+    const photoTurn = await frame.locator("img").evaluate(quarterTurns);
+    for (const edge of [".film-edge-stock", ".film-edge-number"]) {
+      expect(await roll.locator(edge).first().evaluate(quarterTurns), edge).toBe(photoTurn);
+    }
   });
 
   for (const path of ["/analog/", "/film-strip-fixture/"]) {
@@ -730,11 +777,11 @@ test.describe("/analog/ on a phone", () => {
     const frame = mediumFormat.locator(".film-frame").first();
     const frameBox = (await frame.boundingBox())!;
     const stockBox = (await frame.getByText("ILFORD HP5+").boundingBox())!;
-    const numberBox = (await frame.getByText("▸ 1 ▸ 1A").boundingBox())!;
+    const numberBox = (await frame.locator(".film-edge-number").boundingBox())!;
     expect(stockBox.height).toBeGreaterThan(stockBox.width);
     expect(numberBox.height).toBeGreaterThan(numberBox.width);
-    expect(stockBox.x + stockBox.width).toBeLessThanOrEqual(frameBox.x);
-    expect(numberBox.x).toBeGreaterThanOrEqual(frameBox.x + frameBox.width);
+    expect(numberBox.x + numberBox.width).toBeLessThanOrEqual(frameBox.x);
+    expect(stockBox.x).toBeGreaterThanOrEqual(frameBox.x + frameBox.width);
 
     await page.goto("/film-strip-fixture/", { waitUntil: "load" });
     for (const link of await page.getByRole("group", { name: "Ilford HP5+, 120 film" }).getByRole("link").all()) {
@@ -777,7 +824,7 @@ test.describe("/analog/ with a mouse", () => {
   test("dragging a roll pulls it sideways without selecting its edge print", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: analogRolls[0] });
-    const edgePrint = (await roll.getByText("▸ 2 ▸ 2A").boundingBox())!;
+    const edgePrint = (await roll.getByText("▸ 2A", { exact: true }).boundingBox())!;
     const start = { x: edgePrint.x + 2, y: edgePrint.y + edgePrint.height / 2 };
 
     await page.mouse.move(start.x, start.y);
@@ -898,7 +945,7 @@ test.describe("/analog/ with the keyboard", () => {
   test("a roll takes focus when clicked between frames, and Right then moves to its first frame", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const roll = page.getByRole("group", { name: analogRolls[0] });
-    const edgePrint = (await roll.getByText("▸ 2 ▸ 2A").boundingBox())!;
+    const edgePrint = (await roll.getByText("▸ 2A", { exact: true }).boundingBox())!;
 
     await page.mouse.click(edgePrint.x + 2, edgePrint.y + edgePrint.height / 2);
     await expect(roll).toBeFocused();

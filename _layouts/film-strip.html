@@ -44,7 +44,6 @@ scripts:
       {%- for photo in photos %}
       {%- if photo_keys[forloop.index0] == roll_key %}
       {%- assign frame_number = frame_number | plus: 1 -%}
-      {%- assign stock_slot = frame_number | minus: 1 | modulo: 3 -%}
       {%- if photo.height > photo.width -%}
         {%- assign orientation = "portrait" -%}
       {%- elsif photo.height == photo.width -%}
@@ -53,11 +52,15 @@ scripts:
         {%- assign orientation = "landscape" -%}
       {%- endif %}
       <div class="film-frame" data-orientation="{{ orientation }}">
-        {%- if film != "" and stock_slot == 0 %}
+        {%- if film != "" %}
         <span class="film-edge film-edge-stock" aria-hidden="true">{{ film | upcase | escape }}</span>
         {%- endif %}
         {% include photo-link.html photo=photo image_folder=image_folder class="film-frame-link" %}
-        <span class="film-edge film-edge-number" aria-hidden="true">▸ {{ frame_number }} ▸ {{ frame_number }}A</span>
+        <span class="film-edge film-edge-number" aria-hidden="true">
+          <span>{{ frame_number }}</span>
+          <span class="film-dx"></span>
+          <span>▸ {{ frame_number }}A</span>
+        </span>
       </div>
       {%- endif %}
       {%- endfor %}
