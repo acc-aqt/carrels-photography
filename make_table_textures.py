@@ -8,7 +8,8 @@ Writes textures/table-grain.webp (a seamless paper grain tile) and
 textures/tape-1.webp to textures/tape-<n>.webp (translucent strips of masking
 tape with torn ends). Noise is seeded, but the committed files are the source
 of truth: another ImageMagick version may give slightly different pixels.
-Needs ImageMagick 7 (the magick command). Nothing is committed to git.
+Needs ImageMagick 7 (the magick command). It never commits: review the images
+on the home page and commit them with the script.
 """
 
 from __future__ import annotations
@@ -43,22 +44,27 @@ def magick(*arguments: str) -> None:
         raise TextureError(f"magick failed with exit code {result.returncode}: {result.stderr.strip()}")
 
 
-def noise(width: int, height: int, seed: int, strength: float, blur: str) -> list[str]:
+def noise(width: int, height: int, seed: int, strength: float, blur: list[str]) -> list[str]:
     """A grey noise layer around mid grey, blurred seamlessly across the image's edges."""
     return [
         "(", "-size", f"{width}x{height}", "xc:gray50", "-seed", str(seed), "-attenuate", str(strength),
-        "+noise", "Gaussian", "-colorspace", "gray", "-virtual-pixel", "tile", *blur.split(), ")",
+        "+noise", "Gaussian", "-colorspace", "gray", "-virtual-pixel", "tile", *blur, ")",
     ]
+
+
+def overlay_noise(width: int, height: int, seed: int, strength: float, blur: list[str]) -> list[str]:
+    """Overlays a noise layer onto the image so far, lightening and darkening it around its colour."""
+    return [*noise(width, height, seed, strength, blur), "-compose", "overlay", "-composite"]
 
 
 def make_grain(path: Path) -> None:
     size = GRAIN_SIZE
     magick(
         "-size", f"{size}x{size}", f"xc:{TABLE_COLOUR}",
-        *noise(size, size, GRAIN_SEED, 0.9, "-blur 0x0.4"), "-compose", "overlay", "-composite",
-        *noise(size, size, GRAIN_SEED + 1, 1.4, "-motion-blur 0x4+30"), "-compose", "overlay", "-composite",
-        *noise(size, size, GRAIN_SEED + 3, 1.4, "-motion-blur 0x4+115"), "-compose", "overlay", "-composite",
-        *noise(size, size, GRAIN_SEED + 2, 3, "-blur 0x14 -level 40%,60% +level 48.5%,51.5%"), "-compose", "overlay", "-composite",
+        *overlay_noise(size, size, GRAIN_SEED, 0.9, ["-blur", "0x0.4"]),
+        *overlay_noise(size, size, GRAIN_SEED + 1, 1.4, ["-motion-blur", "0x4+30"]),
+        *overlay_noise(size, size, GRAIN_SEED + 3, 1.4, ["-motion-blur", "0x4+115"]),
+        *overlay_noise(size, size, GRAIN_SEED + 2, 3, ["-blur", "0x14", "-level", "40%,60%", "+level", "48.5%,51.5%"]),
         "-quality", "92", str(path),
     )
 
@@ -108,11 +114,12 @@ def make_tape(path: Path, seed: int) -> None:
     width, height = TAPE_WIDTH, TAPE_HEIGHT
     magick(
         "-size", f"{width}x{height}", f"xc:{TAPE_COLOUR}",
-        *noise(width, height, seed, 0.8, "-motion-blur 0x30+0"), "-compose", "overlay", "-composite",
-        *noise(width, height, seed + 1, 0.5, "-blur 0x0.5"), "-compose", "overlay", "-composite",
+        *overlay_noise(width, height, seed, 0.8, ["-motion-blur", "0x30+0"]),
+        *overlay_noise(width, height, seed + 1, 0.5, ["-blur", "0x0.5"]),
         "(", "-size", f"{width}x{height}", "xc:black", "-fill", "white", "-draw", polygon(tape_outline(rng)),
         "-blur", "0x0.6",
-        *noise(width, height, seed + 2, 3, "-motion-blur 0x16+0 -level 30%,70% +level 82%,100%"), "-compose", "multiply", "-composite",
+        *noise(width, height, seed + 2, 3, ["-motion-blur", "0x16+0", "-level", "30%,70%", "+level", "82%,100%"]),
+        "-compose", "multiply", "-composite",
         "-evaluate", "multiply", str(TAPE_OPACITY), ")",
         "-alpha", "off", "-compose", "copy_opacity", "-composite",
         "-quality", "80", "-define", "webp:alpha-quality=80", str(path),
