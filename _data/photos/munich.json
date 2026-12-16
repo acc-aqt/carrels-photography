@@ -110,6 +110,7 @@
   {
     "full": "L1020043-2_med.jpg",
     "grid": "L1020043-2_med_q80.jpg",
+    "thumb": "L1020043-2_thumb.jpg",
     "width": 1154,
     "height": 1733,
     "title": "",
@@ -118,6 +119,7 @@
   {
     "full": "L1020055_med.jpg",
     "grid": "L1020055_med_q80.jpg",
+    "thumb": "L1020055_thumb.jpg",
     "width": 1154,
     "height": 1733,
     "title": "",
@@ -126,6 +128,7 @@
   {
     "full": "L1020127-2_med.jpg",
     "grid": "L1020127-2_med_q80.jpg",
+    "thumb": "L1020127-2_thumb.jpg",
     "width": 1733,
     "height": 1154,
     "title": "",
@@ -134,6 +137,7 @@
   {
     "full": "L1020117-2_med.jpg",
     "grid": "L1020117-2_med_q80.jpg",
+    "thumb": "L1020117-2_thumb.jpg",
     "width": 1733,
     "height": 1154,
     "title": "",
@@ -142,6 +146,7 @@
   {
     "full": "DSCF1721_med.jpg",
     "grid": "DSCF1721_med_q80.jpg",
+    "thumb": "DSCF1721_thumb.jpg",
     "width": 1155,
     "height": 1732,
     "title": "Solar eclipse, August 12, 2026",
@@ -150,6 +155,7 @@
   {
     "full": "DSCF1812_med.jpg",
     "grid": "DSCF1812_med_q80.jpg",
+    "thumb": "DSCF1812_thumb.jpg",
     "width": 1155,
     "height": 1732,
     "title": "Solar eclipse, August 12, 2026",
@@ -158,6 +164,7 @@
   {
     "full": "DSCF1794_med.jpg",
     "grid": "DSCF1794_med_q80.jpg",
+    "thumb": "DSCF1794_thumb.jpg",
     "width": 1732,
     "height": 1155,
     "title": "Solar eclipse, August 12, 2026",
@@ -166,6 +173,7 @@
   {
     "full": "DSCF1804_med.jpg",
     "grid": "DSCF1804_med_q80.jpg",
+    "thumb": "DSCF1804_thumb.jpg",
     "width": 1732,
     "height": 1155,
     "title": "Solar eclipse, August 12, 2026",
