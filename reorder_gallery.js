@@ -79,7 +79,12 @@
       const response = await fetch(config.saveUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Reorder-Token": config.token },
-        body: JSON.stringify({ order: currentItems().map((item) => item.dataset.full) }),
+        body: JSON.stringify({
+          order: currentItems().map((item) => item.dataset.full),
+          offTable: currentItems()
+            .filter((item) => !item.querySelector(".reorder-table input").checked)
+            .map((item) => item.dataset.full),
+        }),
       });
       const result = await response.json();
       if (result.saved) unsaved = false;
@@ -104,6 +109,19 @@
     const badge = document.createElement("span");
     badge.className = "reorder-badge";
     item.appendChild(badge);
+
+    const onTable = document.createElement("label");
+    onTable.className = "reorder-table";
+    onTable.innerHTML = '<input type="checkbox" /> Show on table';
+    const checkbox = onTable.querySelector("input");
+    checkbox.checked = !config.offTable.includes(item.dataset.full);
+    checkbox.addEventListener("change", () => {
+      item.classList.toggle("reorder-off-table", !checkbox.checked);
+      unsaved = true;
+      showStatus("Unsaved changes");
+    });
+    item.classList.toggle("reorder-off-table", !checkbox.checked);
+    item.appendChild(onTable);
 
     item.addEventListener("dragstart", (event) => {
       dragged = item;

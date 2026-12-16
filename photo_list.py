@@ -46,14 +46,30 @@ def photo_list_path(gallery: str, site_root: Path = REPO_ROOT) -> Path:
     return known[gallery]
 
 
-def reorder(gallery: str, ordered_full_names: list[str], site_root: Path = REPO_ROOT) -> list[dict]:
+def reorder(
+    gallery: str, ordered_full_names: list[str], off_table: list[str] | None = None, site_root: Path = REPO_ROOT
+) -> list[dict]:
+    """Save the photos in the given order; with off_table, mark exactly those photos "table": false."""
     path = photo_list_path(gallery, site_root)
     photos = load(path)
     require_permutation(photos, ordered_full_names)
     by_full = {photo["full"]: photo for photo in photos}
-    reordered = [by_full[name] for name in ordered_full_names]
+    reordered = [dict(by_full[name]) for name in ordered_full_names]
+    if off_table is not None:
+        set_table_marks(reordered, off_table)
     save(path, photos, reordered)
     return reordered
+
+
+def set_table_marks(photos: list[dict], off_table: list[str]) -> None:
+    unknown = sorted(set(off_table) - {photo["full"] for photo in photos})
+    if unknown:
+        raise PhotoListError("Not in the photo list: " + ", ".join(unknown))
+    for photo in photos:
+        if photo["full"] in off_table:
+            photo[TABLE_KEY] = False
+        else:
+            photo.pop(TABLE_KEY, None)
 
 
 def add(gallery: str, new_photos: list[dict], site_root: Path = REPO_ROOT) -> AddResult:

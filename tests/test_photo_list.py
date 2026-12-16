@@ -51,6 +51,37 @@ class ReorderTest(PhotoListTestCase):
                     photo_list.reorder("munich", order, site_root=self.site)
                 self.assertEqual(self.list_file.read_bytes(), before)
 
+    def test_marks_photos_left_off_the_table_and_clears_the_mark_on_the_others(self) -> None:
+        self.list_file.write_text(
+            json.dumps([TRAM, {**GARDEN, "table": False}, RIVER], indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+        photo_list.reorder(
+            "munich", ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG"], off_table=["L1009_med.jpg"],
+            site_root=self.site,
+        )
+
+        self.assertEqual(self.saved_photos(), [{**RIVER, "table": False}, TRAM, GARDEN])
+
+    def test_leaves_table_marks_alone_without_a_table_choice(self) -> None:
+        self.list_file.write_text(
+            json.dumps([TRAM, {**GARDEN, "table": False}, RIVER], indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+        photo_list.reorder("munich", ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG"], site_root=self.site)
+
+        self.assertEqual(self.saved_photos(), [RIVER, TRAM, {**GARDEN, "table": False}])
+
+    def test_rejects_leaving_off_a_photo_that_is_not_in_the_list_and_leaves_the_file_unchanged(self) -> None:
+        before = self.list_file.read_bytes()
+
+        with self.assertRaises(photo_list.PhotoListError):
+            photo_list.reorder(
+                "munich", ["L1000213_med.jpg", "DSC0042_med.JPG", "L1009_med.jpg"], off_table=["NEW_med.jpg"],
+                site_root=self.site,
+            )
+        self.assertEqual(self.list_file.read_bytes(), before)
+
     def test_a_no_op_reorder_leaves_the_file_byte_identical(self) -> None:
         before = self.list_file.read_bytes()
 

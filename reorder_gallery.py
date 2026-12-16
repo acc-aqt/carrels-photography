@@ -45,10 +45,12 @@ def build_site() -> None:
 
 
 def edit_layer(gallery: str, token: str) -> str:
+    photos = photo_list.load(photo_list.photo_list_path(gallery))
     config = {
         "token": token,
         "saveUrl": SAVE_PATH,
-        "photos": [photo["full"] for photo in photo_list.load(photo_list.photo_list_path(gallery))],
+        "photos": [photo["full"] for photo in photos],
+        "offTable": [photo["full"] for photo in photos if photo.get(photo_list.TABLE_KEY) is False],
     }
     config_json = json.dumps(config, ensure_ascii=False).replace("</", "<\\/")
     return (
@@ -89,13 +91,13 @@ class ReorderHandler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Missing or wrong reorder token"})
             return
         try:
-            order = self.read_order()
+            order, off_table = self.read_save()
         except ValueError as error:
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
         with self.lock:
             try:
-                photo_list.reorder(self.gallery, order)
+                photo_list.reorder(self.gallery, order, off_table=off_table)
             except photo_list.PhotoListError as error:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
                 return
@@ -106,10 +108,10 @@ class ReorderHandler(SimpleHTTPRequestHandler):
                     HTTPStatus.INTERNAL_SERVER_ERROR, {"saved": len(order), "error": f"The rebuild failed: {error}"}
                 )
                 return
-        print(f"Saved the new order of {len(order)} photos to {photo_list.photo_list_path(self.gallery)}", flush=True)
+        print(f"Saved the order and table choice of {len(order)} photos to {photo_list.photo_list_path(self.gallery)}", flush=True)
         self.send_json(HTTPStatus.OK, {"saved": len(order)})
 
-    def read_order(self) -> list[str]:
+    def read_save(self) -> tuple[list[str], list[str]]:
         length = int(self.headers.get("Content-Length") or 0)
         if not 0 < length <= MAX_SAVE_BYTES:
             raise ValueError("The request body is empty or too large")
@@ -118,9 +120,10 @@ class ReorderHandler(SimpleHTTPRequestHandler):
         except json.JSONDecodeError as error:
             raise ValueError(f"The request body is not JSON: {error}") from error
         order = body.get("order") if isinstance(body, dict) else None
-        if not isinstance(order, list) or not all(isinstance(name, str) for name in order):
-            raise ValueError('The request body must be {"order": [full image names]}')
-        return order
+        off_table = body.get("offTable") if isinstance(body, dict) else None
+        if not all(isinstance(names, list) and all(isinstance(name, str) for name in names) for names in (order, off_table)):
+            raise ValueError('The request body must be {"order": [full image names], "offTable": [full image names]}')
+        return order, off_table
 
     def send_gallery_page(self) -> None:
         page = (SITE_DIR / self.gallery / "index.html").read_text(encoding="utf-8")
