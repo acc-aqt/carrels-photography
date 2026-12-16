@@ -33,8 +33,13 @@ scripts:
   {%- assign roll_parts = roll_key | split: "|" -%}
   {%- assign film = roll_parts[0] -%}
   {%- assign format = roll_parts[1] -%}
+  {%- if site.black_and_white_stocks contains film -%}
+    {%- assign process = "black-and-white" -%}
+  {%- else -%}
+    {%- assign process = "colour" -%}
+  {%- endif -%}
   {%- assign frame_number = 0 %}
-  <div class="film-roll" role="group" tabindex="-1" aria-label="{% if film != "" %}{{ film | escape }}, {% endif %}{{ format }} film" data-film="{{ film | escape }}" data-format="{{ format }}">
+  <div class="film-roll" role="group" tabindex="-1" aria-label="{% if film != "" %}{{ film | escape }}, {% endif %}{{ format }} film" data-film="{{ film | escape }}" data-format="{{ format }}" data-process="{{ process }}">
     <div class="film-strip">
       {%- for photo in photos %}
       {%- if photo_keys[forloop.index0] == roll_key %}
@@ -56,6 +61,7 @@ scripts:
       </div>
       {%- endif %}
       {%- endfor %}
+      <div class="film-tail" aria-hidden="true"></div>
     </div>
   </div>
   {%- endfor %}
