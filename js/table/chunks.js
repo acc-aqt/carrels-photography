@@ -1,32 +1,67 @@
 import { sizePrint } from "./print.js";
 
 const CELLS_PER_CHUNK = 3;
+/** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
+const STACKING_STEPS = 1000;
 
 const placements = new WeakMap();
 
-/** The tile placement a print element shows (its photo, size and tilt). */
+/** The tile placement a print element shows (its photo, size, tilt, elevation and tone). */
 export function placementOf(print) {
   return placements.get(print);
 }
 
-function modulo(value, divisor) {
+/** The `<img>` of a print element's photo. */
+export function photoOf(print) {
+  return print.querySelector(".print-photo");
+}
+
+/** The print element that `element` is or lies within, or null. */
+export function printContaining(element) {
+  return element?.closest(".print") ?? null;
+}
+
+export function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }
 
+function createPhoto(photo, width, height) {
+  const image = document.createElement("img");
+  image.className = "print-photo";
+  image.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
+  image.draggable = false;
+  image.tabIndex = 0;
+  image.decoding = "async";
+  sizePrint(image, width, height);
+  return image;
+}
+
+function createTape({ piece, spot, angle }) {
+  const tape = document.createElement("img");
+  tape.className = `tape tape-${spot}`;
+  tape.alt = "";
+  tape.setAttribute("aria-hidden", "true");
+  tape.draggable = false;
+  tape.decoding = "async";
+  tape.style.setProperty("--tape-angle", `${angle}deg`);
+  tape.src = `/textures/tape-${piece}.webp`;
+  return tape;
+}
+
 function createPrint(placement, chunkLeft, chunkTop) {
-  const { photo } = placement;
-  const print = document.createElement("img");
+  const print = document.createElement("div");
   print.className = "print";
-  print.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
-  print.draggable = false;
-  print.tabIndex = 0;
-  print.decoding = "async";
-  sizePrint(print, placement.width, placement.height);
   print.style.left = `${placement.x - chunkLeft}px`;
   print.style.top = `${placement.y - chunkTop}px`;
   print.style.setProperty("--tilt", `${placement.tilt}deg`);
-  print.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
-  print.src = photo.thumb;
+  print.style.setProperty("--elevation", placement.elevation);
+  print.style.setProperty("--tone", placement.tone);
+  print.style.setProperty("--stack", Math.round(placement.elevation * STACKING_STEPS));
+  const image = createPhoto(placement.photo, placement.width, placement.height);
+  image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
+  image.src = placement.photo.thumb;
+  print.append(image);
+  if (placement.tape) print.append(createTape(placement.tape));
   placements.set(print, placement);
   return print;
 }
@@ -45,6 +80,7 @@ export function createChunkRenderer(surface, tile) {
     tileChunks[row * chunksPerSide + column].push(placement);
   }
 
+  surface.style.setProperty("--top-stack", STACKING_STEPS + 1);
   const rendered = new Map();
 
   function createChunk(column, row) {

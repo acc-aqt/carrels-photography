@@ -48,6 +48,7 @@ const unpublishedFiles = [
   "/node_modules/@playwright/test/package.json",
   "/delete_unreferenced_images.py",
   "/extract_gallery.py",
+  "/make_table_textures.py",
   "/photo_list.py",
   "/reorder_gallery.py",
   "/reorder_gallery.js",

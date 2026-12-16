@@ -1,6 +1,6 @@
 // The lifted print is a copy laid over the table, so it survives its chunk being removed.
 
-import { placementOf } from "./chunks.js";
+import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
 import { PRINT_BORDER, sizePrint } from "./print.js";
 const CAPTION_HEIGHT = 48;
@@ -8,6 +8,11 @@ const CAPTION_HEIGHT = 48;
 function fitWithin(placement, maxWidth, maxHeight) {
   const scale = Math.min(maxWidth / placement.width, maxHeight / placement.height);
   return { width: Math.round(placement.width * scale), height: Math.round(placement.height * scale) };
+}
+
+/** `boxShadow` with every length divided by `scale`, so it looks the same on an element scaled by `scale`. */
+function unscaledShadow(boxShadow, scale) {
+  return boxShadow.replace(/(-?[\d.]+)px/g, (_, length) => `${Number(length) / scale}px`);
 }
 
 function createCaption(photo) {
@@ -33,12 +38,13 @@ function createCaption(photo) {
 
 function createLiftedPrint(source) {
   const placement = placementOf(source);
+  const sourcePhoto = photoOf(source);
   const figure = document.createElement("figure");
   figure.className = "lifted-print";
   figure.tabIndex = -1;
   const image = document.createElement("img");
-  image.alt = source.alt;
-  image.src = source.src;
+  image.alt = sourcePhoto.alt;
+  image.src = sourcePhoto.src;
   const grid = new Image();
   grid.addEventListener("load", () => (image.src = grid.src), { once: true });
   grid.src = placement.photo.grid;
@@ -69,8 +75,12 @@ export function createLift(table) {
     const scale = liftedPrint.source.offsetWidth / liftedPrint.image.offsetWidth;
     const dx = from.x + from.width / 2 - (to.x + to.width / 2);
     const dy = from.y + from.height / 2 - (to.y + to.height / 2);
-    const onTable = { transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})` };
-    const keyframes = direction === "up" ? [onTable, { transform: "none" }] : [{ transform: "none" }, onTable];
+    const onTable = {
+      transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})`,
+      boxShadow: unscaledShadow(getComputedStyle(liftedPrint.source).boxShadow, scale),
+    };
+    const lifted = { transform: "none", boxShadow: getComputedStyle(liftedPrint.image).boxShadow };
+    const keyframes = direction === "up" ? [onTable, lifted] : [lifted, onTable];
     liftedPrint.figure.querySelector("figcaption").animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 250,
       direction: direction === "up" ? "normal" : "reverse",
@@ -84,7 +94,7 @@ export function createLift(table) {
     liftedPrint.figure.remove();
     if (lifted?.source === liftedPrint.source) return;
     liftedPrint.source.classList.remove("is-lifted");
-    if (hadFocus && liftedPrint.source.isConnected) liftedPrint.source.focus({ preventScroll: true });
+    if (hadFocus && liftedPrint.source.isConnected) photoOf(liftedPrint.source).focus({ preventScroll: true });
   }
 
   function lift(source, { focus = false } = {}) {
@@ -114,7 +124,7 @@ export function createLift(table) {
 
   /** A click or tap on the table: lifts the print under the pointer, or puts the lifted one back. */
   function tap(event) {
-    const print = document.elementFromPoint(event.clientX, event.clientY)?.closest(".print");
+    const print = printContaining(document.elementFromPoint(event.clientX, event.clientY));
     if (print && table.contains(print)) lift(print);
     else putBack();
   }
@@ -124,7 +134,8 @@ export function createLift(table) {
     if (event.key === "Escape") putBack();
   });
   table.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.target.matches(".print")) lift(event.target, { focus: true });
+    const print = printContaining(event.target);
+    if (event.key === "Enter" && print) lift(print, { focus: true });
   });
 
   return { putBack, tap };

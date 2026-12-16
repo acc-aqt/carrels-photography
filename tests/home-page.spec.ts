@@ -160,6 +160,131 @@ function liftedPrint(page: Page) {
   return page.getByRole("figure");
 }
 
+type Shadow = { layers: number; offset: number; blur: number };
+
+/** The layers of a computed `box-shadow`, and the longest offset and widest blur among them. */
+function parseShadow(boxShadow: string): Shadow {
+  const layers = boxShadow === "none" ? [] : boxShadow.split(/,(?![^(]*\))/);
+  const lengths = layers.map((layer) => [...layer.replace(/rgba?\([^)]*\)/, "").matchAll(/-?[\d.]+px/g)].map((match) => parseFloat(match[0])));
+  return {
+    layers: layers.length,
+    offset: Math.max(0, ...lengths.map(([x, y]) => Math.hypot(x, y))),
+    blur: Math.max(0, ...lengths.map(([, , blur]) => blur)),
+  };
+}
+
+/** The prints in view with how they stack (within their chunk), their shadow and their tape, if any. */
+async function printDepths(page: Page) {
+  const prints = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images
+        .filter((image) => {
+          const box = image.getBoundingClientRect();
+          return box.x + box.width / 2 > 0 && box.x + box.width / 2 < innerWidth && box.y + box.height / 2 > 0 && box.y + box.height / 2 < innerHeight;
+        })
+        .map((image) => {
+          const print = image.closest(".print")!;
+          const chunks = [...document.querySelectorAll(".light-table .chunk")];
+          const tape = print.querySelector(".tape") as HTMLImageElement | null;
+          return {
+            src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+            chunk: chunks.indexOf(print.closest(".chunk")!),
+            stack: Number(getComputedStyle(print).zIndex),
+            boxShadow: getComputedStyle(print).boxShadow,
+            tape: tape && { src: decodeURI(new URL(tape.src).pathname), transform: getComputedStyle(tape).transform },
+          };
+        }),
+    );
+  return prints.map(({ boxShadow, ...print }) => ({ ...print, shadow: parseShadow(boxShadow) }));
+}
+
+/** The paper colour, sheen and number of shadow layers of each print in view. */
+async function printPapers(page: Page) {
+  const inView = new Set((await printsInView(page)).map((print) => print.src));
+  const papers = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const print = image.closest(".print")!;
+        const after = getComputedStyle(print, "::after");
+        return {
+          src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+          tone: getComputedStyle(print).backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number),
+          sheen: after.content === "none" ? "none" : after.backgroundImage,
+          boxShadow: getComputedStyle(print).boxShadow,
+        };
+      }),
+    );
+  return papers
+    .filter((paper) => inView.has(paper.src))
+    .map(({ boxShadow, ...paper }) => ({ ...paper, shadowLayers: parseShadow(boxShadow).layers }));
+}
+
+/** Every print in the page, and whether it has tape. */
+async function renderedTape(page: Page) {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => ({
+        src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+        taped: image.closest(".print")!.querySelector(".tape") !== null,
+      })),
+    );
+}
+
+/** A point in view on a print's tape, just inside the print, where that print lies on top; wheels on until there is one. */
+async function pointOnTape(page: Page) {
+  for (let tries = 0; tries < 20; tries++) {
+    const found = await pointOnTapeInView(page);
+    if (found) return found;
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(640, 0);
+  }
+  throw new Error("no tape found on top of its print");
+}
+
+async function pointOnTapeInView(page: Page) {
+  return table(page).evaluate((table) => {
+    for (const tape of table.querySelectorAll(".tape")) {
+      const print = tape.closest(".print")!;
+      const tapeBox = tape.getBoundingClientRect();
+      const printBox = print.getBoundingClientRect();
+      const centre = { x: tapeBox.x + tapeBox.width / 2, y: tapeBox.y + tapeBox.height / 2 };
+      const inward = { x: printBox.x + printBox.width / 2 - centre.x, y: printBox.y + printBox.height / 2 - centre.y };
+      const length = Math.hypot(inward.x, inward.y);
+      const point = { x: centre.x + (inward.x / length) * 5, y: centre.y + (inward.y / length) * 5 };
+      const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
+      if (inView && document.elementFromPoint(point.x, point.y)?.closest(".print") === print) {
+        return { point, src: decodeURI(new URL(print.querySelector("img")!.src).pathname) };
+      }
+    }
+    return null;
+  });
+}
+
+/** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
+async function tableTexture(page: Page) {
+  return table(page).evaluate(async (table) => {
+    const textured = [table, ...table.querySelectorAll("*")].find((element) =>
+      getComputedStyle(element).backgroundImage.startsWith("url("),
+    );
+    if (!textured) throw new Error("no element on the table has a texture image");
+    const style = getComputedStyle(textured);
+    const image = new Image();
+    image.src = style.backgroundImage.slice(5, -2);
+    const loaded = await image.decode().then(
+      () => image.naturalWidth > 0,
+      () => false,
+    );
+    const box = textured.getBoundingClientRect();
+    return {
+      colour: getComputedStyle(table).backgroundColor,
+      texture: { loaded, x: Math.round(box.x), y: Math.round(box.y), size: parseFloat(style.backgroundSize) },
+    };
+  });
+}
+
 test.describe("home page as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -215,12 +340,30 @@ test.describe("home page on a desktop", () => {
     expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
-  test("visits with the same Math.random show the same prints in the same places", async ({ page, context }) => {
+  test("visits with the same Math.random show the same prints in the same places, stacked and shadowed alike", async ({
+    page,
+    context,
+  }) => {
     await openTable(page);
     const secondVisit = await context.newPage();
     await openTable(secondVisit);
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
+    expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+  });
+
+  test("of two prints in the same chunk, the one lying higher casts the longer, softer shadow", async ({ page }) => {
+    await openTable(page);
+    const prints = await printDepths(page);
+    const pairs = prints.flatMap((higher) =>
+      prints.filter((lower) => lower.chunk === higher.chunk && lower.stack < higher.stack).map((lower) => ({ higher, lower })),
+    );
+
+    expect(pairs.length).toBeGreaterThan(10);
+    for (const { higher, lower } of pairs) {
+      expect(higher.shadow.blur, `${higher.src} over ${lower.src}`).toBeGreaterThan(lower.shadow.blur);
+      expect(higher.shadow.offset, `${higher.src} over ${lower.src}`).toBeGreaterThan(lower.shadow.offset);
+    }
   });
 
   test("each visit starts at a point on the table chosen by Math.random", async ({ page, context }) => {
@@ -241,6 +384,78 @@ test.describe("home page on a desktop", () => {
 
     expect(tableBox).toEqual({ x: 0, y: header!.height, width: 1280, height: footer!.y - header!.height });
     expect(footer!.y + footer!.height).toBe(800);
+  });
+
+  test("the table is a light, not white, surface with a grain texture that loads", async ({ page }) => {
+    await openTable(page);
+    const surface = await tableTexture(page);
+
+    expect(surface.colour).not.toBe("rgb(255, 255, 255)");
+    expect(surface.colour).not.toBe("rgba(0, 0, 0, 0)");
+    expect(surface.texture.loaded).toBe(true);
+  });
+
+  test("the grain moves with the prints when the table is dragged", async ({ page }) => {
+    await openTable(page);
+    const before = (await tableTexture(page)).texture;
+
+    await drag(page, { x: 640, y: 400 }, { x: -37, y: -23 });
+
+    const after = (await tableTexture(page)).texture;
+    const shift = (from: number, to: number) => (((to - from) % before.size) + before.size) % before.size;
+    expect(shift(before.x, after.x)).toBe(before.size - 37);
+    expect(shift(before.y, after.y)).toBe(before.size - 23);
+  });
+
+  test("each print is off-white paper of its own tone, with a faint sheen and a shadow of several layers", async ({ page }) => {
+    await openTable(page);
+    const papers = await printPapers(page);
+
+    for (const paper of papers) {
+      expect(Math.min(...paper.tone), paper.src).toBeGreaterThanOrEqual(235);
+      expect(paper.sheen, paper.src).toContain("linear-gradient");
+      expect(paper.shadowLayers, paper.src).toBeGreaterThanOrEqual(3);
+    }
+    expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
+  });
+
+  test("about 1 print in 10 has a strip of tape, and every tape image loads", async ({ page }) => {
+    await openTable(page);
+    const taped = new Map<string, boolean>();
+    await page.mouse.move(640, 400);
+    for (let row = 0; row < 4; row++) {
+      for (let column = 0; column < 5; column++) {
+        for (const print of await renderedTape(page)) taped.set(print.src, print.taped);
+        await page.mouse.wheel(1280, 0);
+      }
+      await page.mouse.wheel(-5 * 1280, 800);
+    }
+
+    const share = [...taped.values()].filter(Boolean).length / taped.size;
+    expect(taped.size).toBeGreaterThan(300);
+    expect(share).toBeGreaterThan(0.06);
+    expect(share).toBeLessThan(0.14);
+    const tapeLoads = await table(page)
+      .locator(".tape")
+      .evaluateAll((tapes) => Promise.all(tapes.map((tape) => (tape as HTMLImageElement).decode().then(() => true, () => false))));
+    expect(tapeLoads.length).toBeGreaterThan(0);
+    expect(tapeLoads.filter((loaded) => !loaded)).toEqual([]);
+  });
+
+  test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {
+    await openTable(page);
+    const { point, src } = await pointOnTape(page);
+    expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
+
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(photoOf(src).grid);
+    await page.keyboard.press("Escape");
+    await expect(liftedPrint(page)).toBeHidden();
+
+    const before = (await printWithSource(page, src))!;
+    await drag(page, point, { x: -100, y: 40 });
+    await expect(liftedPrint(page)).toBeHidden();
+    expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
   });
 
   test("the portfolio menu opens over the table", async ({ page }) => {
@@ -387,6 +602,21 @@ test.describe("home page on a desktop", () => {
     expect(await focusedPrint()).toEqual(focused);
   });
 
+  test("a print with keyboard focus comes to the top of its chunk, so its outline shows", async ({ page }) => {
+    await openTable(page);
+    for (let presses = 0; presses < 40; presses++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement?.matches(".light-table img"))) break;
+    }
+
+    const stacking = await page.evaluate(() => {
+      const focused = document.activeElement!.closest(".print")!;
+      const others = [...focused.closest(".chunk")!.querySelectorAll(".print")].filter((print) => print !== focused);
+      return { focused: Number(getComputedStyle(focused).zIndex), highestOther: Math.max(...others.map((print) => Number(getComputedStyle(print).zIndex))) };
+    });
+    expect(stacking.focused).toBeGreaterThan(stacking.highestOther);
+  });
+
   test("lifting leaves the URL and history unchanged", async ({ page }) => {
     await openTable(page);
     const historyLength = await page.evaluate(() => history.length);
@@ -406,6 +636,52 @@ test.describe("home page on a desktop", () => {
     await page.mouse.click(point.x, point.y);
 
     expect(await liftedPrint(page).evaluate((figure) => figure.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  });
+
+  test("a lifted print casts the deepest shadow on the page, growing from its shadow on the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    const shadowAnimation = await liftedPrint(page).evaluate((figure) =>
+      figure
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
+        .find((keyframes) => keyframes.some((keyframe) => "boxShadow" in keyframe)),
+    );
+    await liftFinished(page);
+
+    expect(shadowAnimation).toBeDefined();
+    const [onTable, lifted] = [shadowAnimation![0], shadowAnimation!.at(-1)!].map((keyframe) => parseShadow(String(keyframe.boxShadow)));
+    expect(lifted.blur).toBeGreaterThan(onTable.blur);
+    const liftedShadow = parseShadow(await liftedPrint(page).getByRole("img").evaluate((image) => getComputedStyle(image).boxShadow));
+    const onTheTable = await printDepths(page);
+    expect(liftedShadow.blur).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.blur)));
+    expect(liftedShadow.offset).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.offset)));
+  });
+
+  test("a lifting print's shadow starts out looking just like its shadow on the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    const start = await liftedPrint(page).evaluate((figure) => {
+      const keyframes = figure
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
+        .find((candidate) => candidate.some((keyframe) => "boxShadow" in keyframe))!;
+      return {
+        boxShadow: String(keyframes[0].boxShadow),
+        scale: Number(String(keyframes[0].transform).match(/scale\(([\d.]+)\)/)![1]),
+        source: getComputedStyle(document.querySelector(".light-table .is-lifted")!).boxShadow,
+      };
+    });
+
+    const onScreen = parseShadow(start.boxShadow);
+    const source = parseShadow(start.source);
+    expect(start.scale).toBeLessThan(1);
+    expect(onScreen.blur * start.scale).toBeCloseTo(source.blur, 0);
+    expect(onScreen.offset * start.scale).toBeCloseTo(source.offset, 0);
   });
 
   test.describe("with reduced motion preferred", () => {
@@ -591,6 +867,27 @@ test.describe("home page on a phone", () => {
     expect(box.width / 390).toBeGreaterThan(0.85);
     expect(box.width / 390).toBeLessThan(0.95);
     expect(box.x + box.width / 2).toBeCloseTo(195, 0);
+  });
+
+  test("visits with the same Math.random show the same prints, stacked, shadowed and taped alike", async ({ page, context }) => {
+    await openTable(page);
+    const secondVisit = await context.newPage();
+    await openTable(secondVisit);
+
+    expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
+    expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+  });
+
+  test("prints have a lighter shadow of at most two layers and no sheen", async ({ page }) => {
+    await openTable(page);
+    const papers = await printPapers(page);
+
+    expect(papers.length).toBeGreaterThan(4);
+    for (const paper of papers) {
+      expect(paper.shadowLayers, paper.src).toBeGreaterThanOrEqual(1);
+      expect(paper.shadowLayers, paper.src).toBeLessThanOrEqual(2);
+      expect(paper.sheen, paper.src).toBe("none");
+    }
   });
 
   test("prints are smaller than on a desktop", async ({ page }) => {
