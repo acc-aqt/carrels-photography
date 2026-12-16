@@ -28,7 +28,8 @@ module_scripts:
     {%- if photos %}
     {%- assign gallery_url = gallery.slug | append: "/" | relative_url %}
     {{ separator }}{"slug": {{ gallery.slug | jsonify }}, "name": {{ gallery.name | jsonify }}, "url": {{ gallery_url | jsonify }}, "images": {{ gallery_url | append: "images/" | jsonify }}, "photos": [
-      {%- for photo in photos %}
+      {%- assign table_photos = photos | where_exp: "photo", "photo.table != false" %}
+      {%- for photo in table_photos %}
       {"thumb": {{ photo.thumb | default: photo.grid | uri_escape | jsonify }}, "grid": {{ photo.grid | uri_escape | jsonify }}, "width": {{ photo.width }}, "height": {{ photo.height }}, "title": {{ photo.title | jsonify }}, "alt": {{ photo.alt | jsonify }}}{% unless forloop.last %},{% endunless %}
       {%- endfor %}
     ]}

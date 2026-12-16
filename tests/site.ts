@@ -14,6 +14,7 @@ export type Photo = {
   alt: string;
   film?: string;
   format?: string;
+  table?: boolean;
 };
 
 const photoListsDir = join(__dirname, "..", "_data", "photos");

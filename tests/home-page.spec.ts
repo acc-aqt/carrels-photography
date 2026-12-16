@@ -175,6 +175,19 @@ test.describe("home page as served (JavaScript disabled)", () => {
     await expect(page.getByRole("region", { name: "Prints" })).toBeHidden();
   });
 
+  test('the table holds every photo of every gallery except those marked "table": false', async ({ page }) => {
+    await page.goto("/");
+    const galleries: { slug: string; photos: { thumb: string }[] }[] = JSON.parse(
+      (await page.locator("#table-galleries").textContent())!,
+    );
+
+    const onTable = galleries.flatMap((gallery) => gallery.photos.map((photo) => `${gallery.slug}/${decodeURI(photo.thumb)}`));
+    const expected = Object.entries(photoLists).flatMap(([slug, photos]) =>
+      photos.filter((photo) => photo.table !== false).map((photo) => `${slug}/${photo.thumb}`),
+    );
+    expect(onTable.sort()).toEqual(expected.sort());
+  });
+
   test("has the shared header and footer", async ({ page }) => {
     await page.goto("/");
     await expectSharedHeader(page);
