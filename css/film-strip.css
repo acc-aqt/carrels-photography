@@ -122,7 +122,51 @@
 }
 
 .film-edge-number {
+    right: 4px;
     bottom: calc(2px - var(--rebate));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* DX barcode: a regular clock track beside the photo and a data track along the film edge, as on the frame-number edge of 135 film.
+   The tracks stack in block order, so the phone's vertical print turns them with the strip. */
+.film-dx {
+    --dx-direction: to right;
+    display: flex;
+    flex: 0 1 50%;
+    flex-direction: column;
+    justify-content: space-between;
+    block-size: 9px;
+}
+
+.film-dx-clock,
+.film-dx-data {
+    block-size: 4px;
+}
+
+.film-dx-clock {
+    background: repeating-linear-gradient(var(--dx-direction), currentColor 0 1.5px, transparent 1.5px 4px);
+}
+
+.film-dx-data {
+    background: repeating-linear-gradient(
+        var(--dx-direction),
+        currentColor 0 3px,
+        transparent 3px 5px,
+        currentColor 5px 6px,
+        transparent 6px 10px,
+        currentColor 10px 14px,
+        transparent 14px 16px,
+        currentColor 16px 17px,
+        transparent 17px 20px,
+        currentColor 20px 22px,
+        transparent 22px 27px,
+        currentColor 27px 28px,
+        transparent 28px 30px,
+        currentColor 30px 33px,
+        transparent 33px 36px
+    );
 }
 
 /* Negative zone: layers added by the script that show the film in the right part of each roll as a colour negative. */
@@ -246,22 +290,30 @@
         width: var(--frame-w);
         max-width: none;
         height: var(--frame-h);
-        transform: translate(-50%, -50%) rotate(-90deg);
+        transform: translate(-50%, -50%) rotate(90deg);
     }
 
+    /* The desktop strip turned a quarter clockwise: the top edge with the stock goes right, the numbered edge goes left.
+       Every glyph turns sideways with the line, or symbols like ▸ would stay upright and point across the strip. */
     .film-edge {
         top: 4px;
         writing-mode: vertical-rl;
+        text-orientation: sideways;
     }
 
     .film-edge-stock {
-        left: calc(2px - var(--rebate));
+        right: calc(2px - var(--rebate));
+        left: auto;
     }
 
     .film-edge-number {
-        right: calc(2px - var(--rebate));
-        bottom: auto;
-        left: auto;
+        right: auto;
+        bottom: 4px;
+        left: calc(2px - var(--rebate));
+    }
+
+    .film-dx {
+        --dx-direction: to bottom;
     }
 }
 
