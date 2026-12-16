@@ -1,8 +1,8 @@
 const TILE_SEED = 35;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
-const CELL_SIZE = 290;
-const JITTER = 0.2;
+const CELL_SIZE = 230;
+const JITTER = 0.3;
 const MAX_TILT = 6;
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
