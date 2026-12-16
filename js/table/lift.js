@@ -33,12 +33,13 @@ function createCaption(photo) {
 
 function createLiftedPrint(source) {
   const placement = placementOf(source);
+  const sourcePhoto = source.querySelector(".print-photo");
   const figure = document.createElement("figure");
   figure.className = "lifted-print";
   figure.tabIndex = -1;
   const image = document.createElement("img");
-  image.alt = source.alt;
-  image.src = source.src;
+  image.alt = sourcePhoto.alt;
+  image.src = sourcePhoto.src;
   const grid = new Image();
   grid.addEventListener("load", () => (image.src = grid.src), { once: true });
   grid.src = placement.photo.grid;
@@ -84,7 +85,7 @@ export function createLift(table) {
     liftedPrint.figure.remove();
     if (lifted?.source === liftedPrint.source) return;
     liftedPrint.source.classList.remove("is-lifted");
-    if (hadFocus && liftedPrint.source.isConnected) liftedPrint.source.focus({ preventScroll: true });
+    if (hadFocus && liftedPrint.source.isConnected) liftedPrint.source.querySelector(".print-photo").focus({ preventScroll: true });
   }
 
   function lift(source, { focus = false } = {}) {
@@ -124,7 +125,7 @@ export function createLift(table) {
     if (event.key === "Escape") putBack();
   });
   table.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.target.matches(".print")) lift(event.target, { focus: true });
+    if (event.key === "Enter" && event.target.matches(".print-photo")) lift(event.target.closest(".print"), { focus: true });
   });
 
   return { putBack, tap };

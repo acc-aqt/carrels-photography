@@ -199,6 +199,28 @@ async function printDepths(page: Page) {
   return prints.map(({ boxShadow, ...print }) => ({ ...print, shadow: parseShadow(boxShadow) }));
 }
 
+/** The paper colour, sheen and number of shadow layers of each print in view. */
+async function printPapers(page: Page) {
+  const inView = new Set((await printsInView(page)).map((print) => print.src));
+  const papers = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const print = image.closest(".print")!;
+        const after = getComputedStyle(print, "::after");
+        return {
+          src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+          tone: getComputedStyle(print).backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number),
+          sheen: after.content === "none" ? "none" : after.backgroundImage,
+          boxShadow: getComputedStyle(print).boxShadow,
+        };
+      }),
+    );
+  return papers
+    .filter((paper) => inView.has(paper.src))
+    .map(({ boxShadow, ...paper }) => ({ ...paper, shadowLayers: parseShadow(boxShadow).layers }));
+}
+
 /** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
 async function tableTexture(page: Page) {
   return table(page).evaluate(async (table) => {
@@ -341,6 +363,18 @@ test.describe("home page on a desktop", () => {
     const shift = (from: number, to: number) => (((to - from) % before.size) + before.size) % before.size;
     expect(shift(before.x, after.x)).toBe(before.size - 37);
     expect(shift(before.y, after.y)).toBe(before.size - 23);
+  });
+
+  test("each print is off-white paper of its own tone, with a faint sheen and a shadow of several layers", async ({ page }) => {
+    await openTable(page);
+    const papers = await printPapers(page);
+
+    for (const paper of papers) {
+      expect(Math.min(...paper.tone), paper.src).toBeGreaterThanOrEqual(235);
+      expect(paper.sheen, paper.src).toContain("linear-gradient");
+      expect(paper.shadowLayers, paper.src).toBeGreaterThanOrEqual(3);
+    }
+    expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
   });
 
   test("the portfolio menu opens over the table", async ({ page }) => {
@@ -691,6 +725,18 @@ test.describe("home page on a phone", () => {
     expect(box.width / 390).toBeGreaterThan(0.85);
     expect(box.width / 390).toBeLessThan(0.95);
     expect(box.x + box.width / 2).toBeCloseTo(195, 0);
+  });
+
+  test("prints have a lighter shadow of at most two layers and no sheen", async ({ page }) => {
+    await openTable(page);
+    const papers = await printPapers(page);
+
+    expect(papers.length).toBeGreaterThan(4);
+    for (const paper of papers) {
+      expect(paper.shadowLayers, paper.src).toBeGreaterThanOrEqual(1);
+      expect(paper.shadowLayers, paper.src).toBeLessThanOrEqual(2);
+      expect(paper.sheen, paper.src).toBe("none");
+    }
   });
 
   test("prints are smaller than on a desktop", async ({ page }) => {

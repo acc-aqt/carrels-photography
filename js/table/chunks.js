@@ -5,7 +5,7 @@ const STACKING_STEPS = 1000;
 
 const placements = new WeakMap();
 
-/** The tile placement a print element shows (its photo, size and tilt). */
+/** The tile placement a print element shows (its photo, size, tilt, elevation and tone). */
 export function placementOf(print) {
   return placements.get(print);
 }
@@ -14,22 +14,30 @@ function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }
 
+function createPhoto(photo, width, height) {
+  const image = document.createElement("img");
+  image.className = "print-photo";
+  image.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
+  image.draggable = false;
+  image.tabIndex = 0;
+  image.decoding = "async";
+  sizePrint(image, width, height);
+  return image;
+}
+
 function createPrint(placement, chunkLeft, chunkTop) {
-  const { photo } = placement;
-  const print = document.createElement("img");
+  const print = document.createElement("div");
   print.className = "print";
-  print.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
-  print.draggable = false;
-  print.tabIndex = 0;
-  print.decoding = "async";
-  sizePrint(print, placement.width, placement.height);
   print.style.left = `${placement.x - chunkLeft}px`;
   print.style.top = `${placement.y - chunkTop}px`;
   print.style.setProperty("--tilt", `${placement.tilt}deg`);
   print.style.setProperty("--elevation", placement.elevation);
+  print.style.setProperty("--tone", placement.tone);
   print.style.zIndex = Math.round(placement.elevation * STACKING_STEPS);
-  print.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
-  print.src = photo.thumb;
+  const image = createPhoto(placement.photo, placement.width, placement.height);
+  image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
+  image.src = placement.photo.thumb;
+  print.append(image);
   placements.set(print, placement);
   return print;
 }

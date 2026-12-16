@@ -10,7 +10,7 @@ export function panToFocusedPrints(table, pan) {
   });
 
   table.addEventListener("focusin", (event) => {
-    if (!event.target.matches(".print:focus-visible")) return;
+    if (!event.target.matches(".print-photo:focus-visible")) return;
     const view = table.getBoundingClientRect();
     const print = event.target.getBoundingClientRect();
     if (isInside(print, view)) return;

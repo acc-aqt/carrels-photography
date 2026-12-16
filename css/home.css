@@ -74,13 +74,12 @@ body {
 }
 
 .print {
-  position: absolute;
-  max-width: none;
   /* The light falls from the top left; the offset turns against the tilt so every shadow falls the same way. */
   --drop: calc(2px + 14px * var(--elevation));
   --shadow-x: calc(var(--drop) * (0.4 * cos(var(--tilt)) + sin(var(--tilt))));
   --shadow-y: calc(var(--drop) * (cos(var(--tilt)) - 0.4 * sin(var(--tilt))));
-  background: #fff;
+  position: absolute;
+  background: hsl(40deg calc(15% + 35% * var(--tone)) calc(99% - 3% * var(--tone)));
   box-shadow:
     0 0 1px rgb(0 0 0 / 0.25),
     calc(0.25 * var(--shadow-x)) calc(0.25 * var(--shadow-y)) calc(2px + 4px * var(--elevation)) rgb(0 0 0 / 0.16),
@@ -88,11 +87,43 @@ body {
   transform: translate(-50%, -50%) rotate(var(--tilt));
   opacity: 0;
   transition: opacity 0.4s ease;
-  -webkit-user-drag: none;
+}
+
+/* The paper curls a little and catches the light. */
+.print::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    rgb(255 255 255 / 0) 30%,
+    rgb(255 255 255 / 0.07) 46%,
+    rgb(255 255 255 / 0) 62%,
+    rgb(0 0 0 / 0.03) 100%
+  );
+  pointer-events: none;
 }
 
 .print.is-loaded {
   opacity: 1;
+}
+
+.print-photo {
+  display: block;
+  max-width: none;
+  -webkit-user-drag: none;
+}
+
+@media (max-width: 767px) {
+  .print {
+    box-shadow:
+      0 0 1px rgb(0 0 0 / 0.25),
+      var(--shadow-x) var(--shadow-y) calc(4px + 14px * var(--elevation)) rgb(0 0 0 / calc(0.14 + 0.06 * var(--elevation)));
+  }
+
+  .print::after {
+    content: none;
+  }
 }
 
 .table-hint {
@@ -184,7 +215,7 @@ body {
   }
 }
 
-.print:focus-visible {
+.print-photo:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 3px;
 }
