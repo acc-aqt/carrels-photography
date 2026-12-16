@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Generate the home page table's grain texture and masking tape pieces.
+"""Generate the home page table's grain texture, masking tape pieces and print wear.
 
 Run from the repo root:
     python3 make_table_textures.py
 
-Writes textures/table-grain.webp (a seamless paper grain tile) and
+Writes textures/table-grain.webp (a seamless paper grain tile),
 textures/tape-1.webp to textures/tape-<n>.webp (translucent strips of masking
-tape with torn ends). Noise is seeded, but the committed files are the source
-of truth: another ImageMagick version may give slightly different pixels.
+tape with torn ends) and textures/crease-<n>.webp (the light and shadow of a
+print crumpled and flattened out again). Noise is seeded, but the committed
+files are the source of truth: another ImageMagick version may give slightly
+different pixels.
 Needs ImageMagick 7 (the magick command). It never commits: review the images
 on the home page and commit them with the script.
 """
@@ -29,6 +31,9 @@ TAPE_WIDTH = 220
 TAPE_HEIGHT = 64
 TAPE_OPACITY = 0.86
 TAPE_SEEDS = (11, 23, 37)
+CREASE_SIZE = 512
+CREASE_MARGIN = 12  # drawn and cut off again, so no crease stops short of an edge
+CREASE_SEEDS = (5, 17, 29)
 MAGICK_HINT = "Install ImageMagick 7 with Homebrew: brew install imagemagick"
 
 
@@ -127,12 +132,60 @@ def make_tape(path: Path, seed: int) -> None:
     )
 
 
+def fold_line(rng: random.Random, size: int) -> list[tuple[float, float]]:
+    """A fold right across the print: a nearly straight line from one side to the opposite one."""
+    start, end = rng.uniform(-0.1, 1.1) * size, rng.uniform(-0.1, 1.1) * size
+    if rng.random() < 0.5:
+        return [(-10, start), (size / 2, (start + end) / 2 + rng.uniform(-12, 12)), (size + 10, end)]
+    return [(start, -10), ((start + end) / 2 + rng.uniform(-12, 12), size / 2), (end, size + 10)]
+
+
+def polyline(points: list[tuple[float, float]]) -> str:
+    return "polyline " + " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+
+
+def facets(rng: random.Random, size: int, count: int) -> list[str]:
+    """Paper crumpled into facets: a patchwork of flat cells at slightly different heights, whose edges become creases."""
+    points = []
+    for _ in range(count):
+        points += [f"{rng.uniform(0, size):.0f},{rng.uniform(0, size):.0f}", f"gray({rng.uniform(42, 58):.1f}%)"]
+    return ["-sparse-color", "voronoi", " ".join(points)]
+
+
+def fold_lines(rng: random.Random, size: int) -> list[str]:
+    """Draw commands for the one or two folds right across the print, as ridges or valleys."""
+    commands = []
+    for _ in range(rng.randint(1, 2)):
+        rise = rng.choice([-1, 1]) * rng.uniform(4, 7)
+        commands += ["-stroke", f"gray{50 + rise:.0f}", "-strokewidth", "3", "-draw", polyline(fold_line(rng, size))]
+    return commands
+
+
+def make_crease(path: Path, seed: int) -> None:
+    """Light and shadow of creases: white where a crease faces the light, black where it faces away, otherwise clear."""
+    rng = random.Random(seed)
+    size = CREASE_SIZE + 2 * CREASE_MARGIN
+    flat = "0.7071"  # what -shade gives a flat surface lit at 45 degrees
+    magick(
+        "-size", f"{size}x{size}", "xc:gray50", *facets(rng, size, 22), "-fill", "none", *fold_lines(rng, size),
+        "-virtual-pixel", "edge", "-blur", "0x3",
+        "-shade", "135x45", "-blur", "0x0.6",
+        "(", "-clone", "0", "-fx", f"u > {flat} ? 1 : 0", ")",
+        "(", "-clone", "0", "-fx", f"min(1, abs(u - {flat}) * 6)", ")",
+        "-delete", "0", "-alpha", "off", "-compose", "copy_opacity", "-composite",
+        "-shave", f"{CREASE_MARGIN}x{CREASE_MARGIN}", "+repage",
+        "-quality", "70", "-define", "webp:alpha-quality=60", str(path),
+    )
+
+
 def main() -> int:
     OUTPUT.mkdir(exist_ok=True)
     try:
         make_grain(OUTPUT / "table-grain.webp")
         for number, seed in enumerate(TAPE_SEEDS, start=1):
             make_tape(OUTPUT / f"tape-{number}.webp", seed)
+        for number, seed in enumerate(CREASE_SEEDS, start=1):
+            make_crease(OUTPUT / f"crease-{number}.webp", seed)
     except TextureError as error:
         print(error, file=sys.stderr)
         return 1

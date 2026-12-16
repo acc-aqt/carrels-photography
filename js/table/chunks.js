@@ -1,4 +1,5 @@
 import { createDecoration, sizePrint } from "./print.js";
+import { createCrease } from "./wear.js";
 
 const CELLS_PER_CHUNK = 3;
 /** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
@@ -55,6 +56,7 @@ function createPrint(placement, chunkLeft, chunkTop) {
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;
   print.append(image);
+  if (placement.crease) print.append(createCrease(placement.crease));
   if (placement.tape) print.append(createTape(placement.tape));
   placements.set(print, placement);
   return print;

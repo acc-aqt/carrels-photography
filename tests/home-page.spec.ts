@@ -233,6 +233,58 @@ async function renderedTape(page: Page) {
     );
 }
 
+type Wear = {
+  src: string;
+  crease: { src: string; transform: string } | null;
+  tear: { src: string; mask: string } | null;
+  pin: { src: string; left: string; top: string } | null;
+  taped: boolean;
+};
+
+/** Every print in the page with its crease, tear, pin and tape, if any. */
+async function renderedWear(page: Page): Promise<Wear[]> {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) => {
+      const path = (image: Element) => decodeURI(new URL((image as HTMLImageElement).src).pathname);
+      return images.map((image) => {
+        const print = image.closest(".print") as HTMLElement;
+        const crease = print.querySelector(".crease");
+        const tear = print.querySelector(".tear");
+        const pin = print.querySelector(".pin");
+        return {
+          src: path(image),
+          crease: crease && { src: path(crease), transform: getComputedStyle(crease).transform },
+          tear: tear && { src: path(tear), mask: getComputedStyle(print).maskImage },
+          pin: pin && { src: path(pin), left: getComputedStyle(pin).left, top: getComputedStyle(pin).top },
+          taped: print.querySelector(".tape") !== null,
+        };
+      });
+    });
+}
+
+/** The wear of every print met wheeling across a good part of the tile. */
+async function wearAcrossTheTile(page: Page) {
+  const wear = new Map<string, Wear>();
+  await page.mouse.move(640, 400);
+  for (let row = 0; row < 4; row++) {
+    for (let column = 0; column < 5; column++) {
+      for (const print of await renderedWear(page)) wear.set(print.src, print);
+      await page.mouse.wheel(1280, 0);
+    }
+    await page.mouse.wheel(-5 * 1280, 800);
+  }
+  return [...wear.values()];
+}
+
+/** Whether every image matching `selector` on the table loads, and how many there are. */
+async function allLoad(page: Page, selector: string) {
+  const loads = await table(page)
+    .locator(selector)
+    .evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode().then(() => true, () => false))));
+  return { count: loads.length, failed: loads.filter((loaded) => !loaded).length };
+}
+
 /** A point in view on a print's tape, just inside the print, where that print lies on top; wheels on until there is one. */
 async function pointOnTape(page: Page) {
   for (let tries = 0; tries < 20; tries++) {
@@ -440,6 +492,20 @@ test.describe("home page on a desktop", () => {
       .evaluateAll((tapes) => Promise.all(tapes.map((tape) => (tape as HTMLImageElement).decode().then(() => true, () => false))));
     expect(tapeLoads.length).toBeGreaterThan(0);
     expect(tapeLoads.filter((loaded) => !loaded)).toEqual([]);
+  });
+
+  test("about 1 print in 6 is creased, in different ways, and every crease image loads", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAcrossTheTile(page);
+
+    const creased = wear.filter((print) => print.crease);
+    expect(wear.length).toBeGreaterThan(300);
+    expect(creased.length / wear.length).toBeGreaterThan(0.11);
+    expect(creased.length / wear.length).toBeLessThan(0.22);
+    expect(new Set(creased.map((print) => JSON.stringify(print.crease))).size).toBeGreaterThanOrEqual(6);
+    const loads = await allLoad(page, ".crease");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
   });
 
   test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {

@@ -1,5 +1,6 @@
 const TILE_SEED = 35;
 const DEPTH_SEED = 64;
+const WEAR_SEED = 66;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 const CELL_SIZE = 230;
@@ -9,6 +10,8 @@ const TAPE_SHARE = 0.1;
 const TAPE_PIECES = 3;
 const MAX_TAPE_TILT = 10;
 const TAPE_SPOTS = { top: 0, "top-left": -40, "top-right": 40, "bottom-right": -40, "bottom-left": 40 };
+const CREASE_SHARE = 1 / 6;
+const CREASE_MAPS = 3;
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
 function createRandom(seed) {
@@ -47,6 +50,12 @@ function tapeFor(random) {
   };
 }
 
+/** About one print in six is creased: one of the crease maps, mirrored either way or not, so the same map looks different. */
+function creaseFor(random) {
+  if (random() >= CREASE_SHARE) return null;
+  return { map: 1 + Math.floor(random() * CREASE_MAPS), flipX: random() < 0.5, flipY: random() < 0.5 };
+}
+
 function printSize(photo, longEdge) {
   const ratio = photo.width / photo.height;
   return ratio >= 1
@@ -61,10 +70,13 @@ function printSize(photo, longEdge) {
  * Its elevation, from 0 to 1, is how high it lies above the table, its tone, from 0 to 1, how warm its paper is,
  * and its tape is null or the strip of tape stuck on it. They come from their own seeded sequence,
  * so they never change the positions, sizes and tilts.
+ * Its crease is null or how the print was crumpled. It comes from a third seeded sequence,
+ * so it never changes anything above.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
   const random = createRandom(TILE_SEED);
   const depthRandom = createRandom(DEPTH_SEED);
+  const wearRandom = createRandom(WEAR_SEED);
   const columns = Math.ceil(Math.sqrt(photos.length));
   const cellSize = CELL_SIZE * scale;
   const cells = shuffled(
@@ -84,6 +96,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       elevation: depthRandom(),
       tone: depthRandom(),
       tape: tapeFor(depthRandom),
+      crease: creaseFor(wearRandom),
     };
   });
 
