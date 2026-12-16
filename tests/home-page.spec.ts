@@ -160,6 +160,28 @@ function liftedPrint(page: Page) {
   return page.getByRole("figure");
 }
 
+/** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
+async function tableTexture(page: Page) {
+  return table(page).evaluate(async (table) => {
+    const textured = [table, ...table.querySelectorAll("*")].find((element) =>
+      getComputedStyle(element).backgroundImage.startsWith("url("),
+    );
+    if (!textured) throw new Error("no element on the table has a texture image");
+    const style = getComputedStyle(textured);
+    const image = new Image();
+    image.src = style.backgroundImage.slice(5, -2);
+    const loaded = await image.decode().then(
+      () => image.naturalWidth > 0,
+      () => false,
+    );
+    const box = textured.getBoundingClientRect();
+    return {
+      colour: getComputedStyle(table).backgroundColor,
+      texture: { loaded, x: Math.round(box.x), y: Math.round(box.y), size: parseFloat(style.backgroundSize) },
+    };
+  });
+}
+
 test.describe("home page as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -241,6 +263,27 @@ test.describe("home page on a desktop", () => {
 
     expect(tableBox).toEqual({ x: 0, y: header!.height, width: 1280, height: footer!.y - header!.height });
     expect(footer!.y + footer!.height).toBe(800);
+  });
+
+  test("the table is a light, not white, surface with a grain texture that loads", async ({ page }) => {
+    await openTable(page);
+    const surface = await tableTexture(page);
+
+    expect(surface.colour).not.toBe("rgb(255, 255, 255)");
+    expect(surface.colour).not.toBe("rgba(0, 0, 0, 0)");
+    expect(surface.texture.loaded).toBe(true);
+  });
+
+  test("the grain moves with the prints when the table is dragged", async ({ page }) => {
+    await openTable(page);
+    const before = (await tableTexture(page)).texture;
+
+    await drag(page, { x: 640, y: 400 }, { x: -37, y: -23 });
+
+    const after = (await tableTexture(page)).texture;
+    const shift = (from: number, to: number) => (((to - from) % before.size) + before.size) % before.size;
+    expect(shift(before.x, after.x)).toBe(before.size - 37);
+    expect(shift(before.y, after.y)).toBe(before.size - 23);
   });
 
   test("the portfolio menu opens over the table", async ({ page }) => {

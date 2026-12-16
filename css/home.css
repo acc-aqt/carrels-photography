@@ -45,7 +45,7 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: var(--bg);
+  background: #e8e5de;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -54,6 +54,16 @@ body {
 
 .light-table:active {
   cursor: grabbing;
+}
+
+.table-grain {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: calc(-1 * var(--grain-size));
+  bottom: calc(-1 * var(--grain-size));
+  background: url("../textures/table-grain.webp") 0 0 / var(--grain-size);
+  pointer-events: none;
 }
 
 .table-surface,
