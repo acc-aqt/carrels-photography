@@ -10,6 +10,16 @@ export function placementOf(print) {
   return placements.get(print);
 }
 
+/** The `<img>` of a print element's photo. */
+export function photoOf(print) {
+  return print.querySelector(".print-photo");
+}
+
+/** The print element that `element` is or lies within, or null. */
+export function printContaining(element) {
+  return element?.closest(".print") ?? null;
+}
+
 export function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }

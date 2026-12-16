@@ -1,6 +1,6 @@
 // The lifted print is a copy laid over the table, so it survives its chunk being removed.
 
-import { placementOf } from "./chunks.js";
+import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
 import { PRINT_BORDER, sizePrint } from "./print.js";
 const CAPTION_HEIGHT = 48;
@@ -38,7 +38,7 @@ function createCaption(photo) {
 
 function createLiftedPrint(source) {
   const placement = placementOf(source);
-  const sourcePhoto = source.querySelector(".print-photo");
+  const sourcePhoto = photoOf(source);
   const figure = document.createElement("figure");
   figure.className = "lifted-print";
   figure.tabIndex = -1;
@@ -94,7 +94,7 @@ export function createLift(table) {
     liftedPrint.figure.remove();
     if (lifted?.source === liftedPrint.source) return;
     liftedPrint.source.classList.remove("is-lifted");
-    if (hadFocus && liftedPrint.source.isConnected) liftedPrint.source.querySelector(".print-photo").focus({ preventScroll: true });
+    if (hadFocus && liftedPrint.source.isConnected) photoOf(liftedPrint.source).focus({ preventScroll: true });
   }
 
   function lift(source, { focus = false } = {}) {
@@ -124,7 +124,7 @@ export function createLift(table) {
 
   /** A click or tap on the table: lifts the print under the pointer, or puts the lifted one back. */
   function tap(event) {
-    const print = document.elementFromPoint(event.clientX, event.clientY)?.closest(".print");
+    const print = printContaining(document.elementFromPoint(event.clientX, event.clientY));
     if (print && table.contains(print)) lift(print);
     else putBack();
   }
@@ -134,7 +134,8 @@ export function createLift(table) {
     if (event.key === "Escape") putBack();
   });
   table.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.target.matches(".print-photo")) lift(event.target.closest(".print"), { focus: true });
+    const print = printContaining(event.target);
+    if (event.key === "Enter" && print) lift(print, { focus: true });
   });
 
   return { putBack, tap };
