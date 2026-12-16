@@ -125,14 +125,16 @@ body {
   -webkit-user-drag: none;
 }
 
-/* A tear shows at 40% of the print's width (its images are a quarter as tall as wide), centred --tear-along its edge, from 0 to 1. */
+/* A tear is centred --tear-along its edge, from 0 to 1, and --tear-length long, as a share of the print's width;
+   its images are a quarter as tall as long (TEAR_WIDTH and TEAR_HEIGHT in make_table_textures.py). */
 .is-torn {
-  --tear-left: calc(var(--tear-along) * 100% - 20%);
-  --tear-gap-x: calc((var(--tear-along) - 0.2) / 0.6 * 100%);
+  --tear-length: 0.4;
+  --tear-left: calc((var(--tear-along) - var(--tear-length) / 2) * 100%);
+  --tear-gap-x: calc((var(--tear-along) - var(--tear-length) / 2) / (1 - var(--tear-length)) * 100%);
   /* The first layer reaches past the print so its shadow stays; the torn-out piece, within the print, is subtracted from it. */
   mask:
     linear-gradient(#000 0 0) -100px -100px / calc(100% + 200px) calc(100% + 200px) no-repeat,
-    var(--tear-gap) var(--tear-gap-x) var(--tear-gap-y) / 40% auto no-repeat;
+    var(--tear-gap) var(--tear-gap-x) var(--tear-gap-y) / calc(var(--tear-length) * 100%) auto no-repeat;
   mask-composite: subtract;
   mask-clip: no-clip, border-box;
 }
@@ -148,11 +150,12 @@ body {
 .tear {
   position: absolute;
   left: var(--tear-left);
-  width: 40%;
+  width: calc(var(--tear-length) * 100%);
   max-width: none;
   /* At a corner, half the torn edge lies beyond the print: clip that half off. */
   clip-path: inset(
-    0 max(0%, (var(--tear-along) - 0.8) / 0.4 * 100%) 0 max(0%, (0.2 - var(--tear-along)) / 0.4 * 100%)
+    0 max(0%, (var(--tear-along) - 1 + var(--tear-length) / 2) / var(--tear-length) * 100%)
+    0 max(0%, (var(--tear-length) / 2 - var(--tear-along)) / var(--tear-length) * 100%)
   );
   pointer-events: none;
   -webkit-user-drag: none;
@@ -201,16 +204,16 @@ body {
   left: 6px;
 }
 
-/* Sized and placed by the print's width, so pins shrink with the print. The image's head is centred
-   at 52 / 128 of its size (PIN_HEAD in make_table_textures.py); left and top place that head. */
+/* Sized and placed by the print's width, so pins shrink with the print; left and top place the pin's head. */
 .pin {
+  --pin-head: calc(52 / 128 * 100%); /* where the head's centre lies in the image: PIN_HEAD in make_table_textures.py */
   position: absolute;
   z-index: 1;
   top: 0;
   width: 17%;
   max-width: none;
   margin-top: 4%;
-  transform: translate(-40.625%, -40.625%);
+  transform: translate(calc(-1 * var(--pin-head)), calc(-1 * var(--pin-head)));
   pointer-events: none;
   -webkit-user-drag: none;
 }

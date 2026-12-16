@@ -14,6 +14,8 @@ const CREASE_SHARE = 1 / 6;
 const CREASE_MAPS = 3;
 const TEAR_SHARE = 1 / 8;
 const TEAR_SHAPES = 3;
+/** The chance that a tear takes the corner at each end of its edge, rather than a stretch of the edge between them. */
+const TEAR_AT_EACH_CORNER = 0.25;
 const PIN_SHARE = 1 / 6;
 const PIN_COLOURS = ["red", "white", "black", "yellow"];
 const PIN_SPOTS = ["top", "top-left", "top-right"];
@@ -70,7 +72,7 @@ function tearFor(random) {
   const shape = 1 + Math.floor(random() * TEAR_SHAPES);
   const edge = random() < 0.5 ? "top" : "bottom";
   const place = random();
-  const along = place < 0.25 ? 0 : place > 0.75 ? 1 : between(random, 0.3, 0.7);
+  const along = place < TEAR_AT_EACH_CORNER ? 0 : place > 1 - TEAR_AT_EACH_CORNER ? 1 : between(random, 0.3, 0.7);
   return { shape, edge, along };
 }
 

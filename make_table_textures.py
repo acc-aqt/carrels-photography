@@ -39,9 +39,9 @@ CREASE_SIZE = 512
 CREASE_MARGIN = 12  # drawn and cut off again, so no crease stops short of an edge
 CREASE_SEEDS = (5, 17, 29)
 PIN_SIZE = 128
-PIN_HEAD = (52, 52, 26)  # centre x, centre y and radius; mirrored in css/home.css (.pin)
+PIN_HEAD = (52, 52, 26)  # centre x, centre y and radius; mirrored in css/home.css (.pin's --pin-head)
 PIN_COLOURS = {"red": "#a4473d", "white": "#e4e0d6", "black": "#34322f", "yellow": "#cfa444"}
-TEAR_WIDTH = 256  # mirrored in css/home.css (.tear), which shows it at 40% of the print's width
+TEAR_WIDTH = 256  # a quarter as tall as wide, as css/home.css (.is-torn) expects
 TEAR_HEIGHT = 64
 TEAR_SEEDS = (41, 53, 67)
 TEAR_QUALITY = ["-quality", "90", "-define", "webp:alpha-quality=90"]
