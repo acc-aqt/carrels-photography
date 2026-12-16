@@ -171,7 +171,7 @@ def make_crease(path: Path, seed: int) -> None:
         "-virtual-pixel", "edge", "-blur", "0x3",
         "-shade", "135x45", "-blur", "0x0.6",
         "(", "-clone", "0", "-fx", f"u > {flat} ? 1 : 0", ")",
-        "(", "-clone", "0", "-fx", f"min(1, abs(u - {flat}) * 6)", ")",
+        "(", "-clone", "0", "-fx", f"min(1, abs(u - {flat}) * 5)", ")",
         "-delete", "0", "-alpha", "off", "-compose", "copy_opacity", "-composite",
         "-shave", f"{CREASE_MARGIN}x{CREASE_MARGIN}", "+repage",
         "-quality", "70", "-define", "webp:alpha-quality=60", str(path),
