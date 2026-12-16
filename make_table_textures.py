@@ -38,6 +38,8 @@ TAPE_SEEDS = (11, 23, 37)
 CREASE_SIZE = 512
 CREASE_MARGIN = 12  # drawn and cut off again, so no crease stops short of an edge
 CREASE_SEEDS = (5, 17, 29)
+CREASE_STRENGTH = 8  # how strongly a crease's slope lightens or darkens the print
+CREASE_DEEPEST = 0.3  # the most a crease's light or shadow covers the print
 PIN_SIZE = 128
 PIN_HEAD = (52, 52, 26)  # centre x, centre y and radius; mirrored in css/home.css (.pin's --pin-head)
 PIN_COLOURS = {"red": "#a4473d", "white": "#e4e0d6", "black": "#34322f", "yellow": "#cfa444"}
@@ -174,7 +176,11 @@ def fold_lines(rng: random.Random, size: int) -> list[str]:
 
 
 def make_crease(path: Path, seed: int) -> None:
-    """Light and shadow of creases: white where a crease faces the light, black where it faces away, otherwise clear."""
+    """Light and shadow of creases: white where a crease faces the light, black where it faces away, otherwise clear.
+
+    Laid over a print normally, this lightens and darkens it exactly as a hard-light blend of a grey map would,
+    but needs no blend mode, which the lifted print's separate wear layer would keep from reaching the photo.
+    """
     rng = random.Random(seed)
     size = CREASE_SIZE + 2 * CREASE_MARGIN
     flat = "0.7071"  # what -shade gives a flat surface lit at 45 degrees
@@ -183,7 +189,7 @@ def make_crease(path: Path, seed: int) -> None:
         "-virtual-pixel", "edge", "-blur", "0x3",
         "-shade", "135x45", "-blur", "0x0.6",
         "(", "-clone", "0", "-fx", f"u > {flat} ? 1 : 0", ")",
-        "(", "-clone", "0", "-fx", f"min(1, abs(u - {flat}) * 5)", ")",
+        "(", "-clone", "0", "-fx", f"min({CREASE_DEEPEST}, abs(u - {flat}) * {CREASE_STRENGTH})", ")",
         "-delete", "0", "-alpha", "off", "-compose", "copy_opacity", "-composite",
         "-shave", f"{CREASE_MARGIN}x{CREASE_MARGIN}", "+repage",
         "-quality", "70", "-define", "webp:alpha-quality=60", str(path),
