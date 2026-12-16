@@ -1,6 +1,7 @@
 ---
 layout: base
 vendor_stylesheets:
+  - https://fonts.googleapis.com/css2?family=Reenie+Beanie&display=swap
   - /css/venobox.css
 stylesheets:
   - /css/gallery.css
@@ -26,6 +27,11 @@ scripts:
     {%- assign roll_keys = roll_keys | push: key -%}
   {%- endunless -%}
 {%- endfor -%}
+{%- assign note_count = 0 -%}
+{%- assign note_tilts = "-3,2,-2.5,3.5" | split: "," -%}
+{%- capture note_heart -%}
+<svg class="film-note-heart" role="img" aria-label="love" viewBox="0 0 24 22"><path d="M12 20C5 14 1 10 3 5.5 5 1.5 10 2.5 12 7c1.5-4.5 7-6 9.5-2 2 4.5-3.5 9.5-9 15.5"/></svg>
+{%- endcapture -%}
 {%- include gallery-heading.html %}
 
 <section class="main-section film-sheet">
@@ -51,11 +57,32 @@ scripts:
       {%- else -%}
         {%- assign orientation = "landscape" -%}
       {%- endif %}
+      {%- assign note_id = "" -%}
+      {%- if photo.note and photo.note != "" -%}
+        {%- assign note_count = note_count | plus: 1 -%}
+        {%- assign note_id = "film-note-" | append: note_count -%}
+        {%- assign note_side = photo.note_side -%}
+        {%- unless note_side == "left" or note_side == "right" -%}
+          {%- assign note_parity = note_count | modulo: 2 -%}
+          {%- if note_parity == 1 -%}
+            {%- assign note_side = "left" -%}
+          {%- else -%}
+            {%- assign note_side = "right" -%}
+          {%- endif -%}
+        {%- endunless -%}
+        {%- assign note_tilt_index = note_count | modulo: note_tilts.size -%}
+      {%- endif %}
       <div class="film-frame" data-orientation="{{ orientation }}">
         {%- if film != "" %}
         <span class="film-edge film-edge-stock" aria-hidden="true">{{ film | upcase | escape }}</span>
         {%- endif %}
-        {% include photo-link.html photo=photo image_folder=image_folder class="film-frame-link" %}
+        {% include photo-link.html photo=photo image_folder=image_folder class="film-frame-link" describedby=note_id %}
+        {%- if note_id != "" %}
+        <p class="film-note" id="{{ note_id }}" data-side="{{ note_side }}" style="--note-tilt: {{ note_tilts[note_tilt_index] }}deg">
+          <svg class="film-note-arrow" aria-hidden="true" viewBox="0 0 30 40"><path d="M6 38C4 27 9 15 20 4M12.5 6.5 20 4l-.5 7.5"/></svg>
+          <span class="film-note-text">{{ photo.note | escape | replace: "&lt;3", note_heart }}</span>
+        </p>
+        {%- endif %}
         <span class="film-edge film-edge-number" aria-hidden="true">
           <span>{{ frame_number }}</span>
           {%- unless format == "120" %}

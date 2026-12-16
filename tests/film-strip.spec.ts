@@ -137,6 +137,20 @@ test.describe("/analog/ on a desktop", () => {
     expect(clock).toBeLessThan(data);
   });
 
+  test("each handwritten note sits under or over the strip by its own frame, in plain view, outside the film and its negative zone", async ({
+    page,
+  }) => {
+    await page.goto("/film-strip-fixture/", { waitUntil: "load" });
+    const notes = await notePlacements(page);
+    expect(notes.map((note) => note.text)).toEqual(["portra notes", "first untitled", "square one"]);
+    expect(notes.map((note) => note.side)).toEqual(["below", "above", "above"]);
+    for (const note of notes) {
+      expect(note.overlapsFrameAlongStrip, note.text).toBe(true);
+      expect(note.inPlainView, note.text).toBe(true);
+      expect(note.touchesNegativeZone, note.text).toBe(false);
+    }
+  });
+
   test("rolls scroll sideways on their own", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const [first, second] = [page.getByRole("group").nth(0), page.getByRole("group").nth(1)];
@@ -393,7 +407,83 @@ test.describe("rolls with missing film or format (test fixture, JavaScript disab
       "Portra frame without format",
     ]);
   });
+
+  test("a handwritten note describes its own frame to assistive technology, with <3 drawn as a heart", async ({
+    page,
+  }) => {
+    await page.goto("/film-strip-fixture/");
+    await expect(frameLink(page, "Portra frame with format")).toHaveAccessibleDescription(
+      "portra notes love",
+    );
+    await expect(frameLink(page, "First frame without film")).toHaveAccessibleDescription(
+      "first untitled",
+    );
+    await expect(frameLink(page, "Landscape on 120")).toHaveAccessibleDescription("square one");
+    await expect(frameLink(page, "Portra frame without format")).toHaveAccessibleDescription("");
+    await expect(page.locator(".film-sheet")).not.toContainText("<3");
+  });
 });
+
+type NotePlacement = {
+  text: string;
+  side: "above" | "below" | "left" | "right" | "on the film";
+  overlapsFrameAlongStrip: boolean;
+  inPlainView: boolean;
+  touchesNegativeZone: boolean;
+};
+
+/** Where each handwritten note lies against its own frame's strip, after scrolling it into view. */
+async function notePlacements(page: Page): Promise<NotePlacement[]> {
+  const notes = await page.locator(".film-note").all();
+  const placements: NotePlacement[] = [];
+  for (const note of notes) {
+    await note.scrollIntoViewIfNeeded();
+    placements.push(
+      await note.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const frame = element.closest(".film-frame")!.getBoundingClientRect();
+        const roll = element.closest(".film-roll")!;
+        const strip = roll.querySelector(".film-strip")!.getBoundingClientRect();
+        const side =
+          box.bottom <= strip.top
+            ? "above"
+            : box.top >= strip.bottom
+              ? "below"
+              : box.right <= strip.left
+                ? "left"
+                : box.left >= strip.right
+                  ? "right"
+                  : "on the film";
+        const alongStripIsVertical = side === "left" || side === "right";
+        const overlapsFrameAlongStrip = alongStripIsVertical
+          ? box.top < frame.bottom && box.bottom > frame.top
+          : box.left < frame.right && box.right > frame.left;
+        const view = roll.getBoundingClientRect();
+        const insideScreen =
+          box.left >= 0 && box.right <= window.innerWidth && box.top >= 0 && box.bottom <= window.innerHeight;
+        const insideRollView =
+          alongStripIsVertical || (box.top >= view.top && box.bottom <= view.bottom);
+        const centre = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+        const touchesNegativeZone = [...roll.querySelectorAll(".negative-layer")].some((layer) => {
+          const zone = layer.getBoundingClientRect();
+          return zone.width > 0 && box.left < zone.right && box.right > zone.left && box.top < zone.bottom && box.bottom > zone.top;
+        });
+        return {
+          text: element.textContent!.trim(),
+          side,
+          overlapsFrameAlongStrip,
+          inPlainView: insideScreen && insideRollView && element.contains(centre),
+          touchesNegativeZone,
+        };
+      }),
+    );
+  }
+  return placements;
+}
+
+function frameLink(page: Page, alt: string): Locator {
+  return page.locator(".film-frame-link", { has: page.getByAltText(alt, { exact: true }) });
+}
 
 const white = [255, 255, 255];
 const filmBase = [0x17, 0x13, 0x0f];
@@ -602,7 +692,7 @@ test.describe("/analog/ on a phone", () => {
     expect(clock).toBeLessThan(data);
   });
 
-  test("rolls run vertically, about three quarters of the screen wide, stacked down the page", async ({ page }) => {
+  test("rolls run vertically, about three fifths of the screen wide to leave room for notes beside them, stacked down the page", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const rolls = await page.getByRole("group").evaluateAll((groups) =>
       groups.map((roll) => {
@@ -614,14 +704,32 @@ test.describe("/analog/ on a phone", () => {
 
     expect(rolls).toHaveLength(analogRolls.length);
     for (const [index, roll] of rolls.entries()) {
-      expect(roll.width).toBeGreaterThan(390 * 0.7);
-      expect(roll.width).toBeLessThan(390 * 0.8);
+      expect(roll.width).toBeGreaterThan(390 * 0.55);
+      expect(roll.width).toBeLessThan(390 * 0.65);
       expect(roll.frames[1].top).toBeGreaterThan(roll.frames[0].bottom);
       expect(roll.frames[1].left).toBeCloseTo(roll.frames[0].left);
       if (index > 0) expect(roll.top).toBeGreaterThanOrEqual(rolls[index - 1].bottom);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
+
+  for (const path of ["/film-strip-fixture/", "/analog/"]) {
+    test(`on ${path}, each handwritten note sits left or right of the strip by its own frame, in plain view on the screen`, async ({
+      page,
+    }) => {
+      await page.goto(path, { waitUntil: "load" });
+      const notes = await notePlacements(page);
+      if (path === "/film-strip-fixture/") expect(notes.map((note) => note.side)).toEqual(["left", "right", "right"]);
+      else expect(notes.length).toBeGreaterThan(0);
+      for (const note of notes) {
+        expect(["left", "right"], note.text).toContain(note.side);
+        expect(note.overlapsFrameAlongStrip, note.text).toBe(true);
+        expect(note.inPlainView, note.text).toBe(true);
+        expect(note.touchesNegativeZone, note.text).toBe(false);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    });
+  }
 
   test("while a roll fills the lower part of the screen, its negative zone covers the lower 30% of the screen across the roll", async ({
     page,
@@ -858,8 +966,8 @@ test.describe("/analog/ on a phone", () => {
       white,
     ]);
     expect(roll120.sideRebate).toBeGreaterThan(roll35.sideRebate);
-    expect(rollWidth).toBeGreaterThan(390 * 0.7);
-    expect(rollWidth).toBeLessThan(390 * 0.8);
+    expect(rollWidth).toBeGreaterThan(390 * 0.55);
+    expect(rollWidth).toBeLessThan(390 * 0.65);
     for (const frame of roll120.frames) expect(frame.width / frame.height).toBeCloseTo(1, 2);
     for (const link of await mediumFormat.getByRole("link").all()) {
       const fit = await frameFit(link);
