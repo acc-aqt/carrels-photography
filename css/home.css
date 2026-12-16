@@ -126,13 +126,13 @@ body {
 }
 
 /* A tear is centred --tear-along its edge, from 0 at its left or top end to 1 at its right or bottom end, and
-   --tear-length long, as a share of that edge; its images are a quarter as deep as long
-   (TEAR_WIDTH and TEAR_HEIGHT in make_table_textures.py). */
+   --tear-length of the print's width long, so it is as deep on every edge: its images are a quarter as deep as long
+   (TEAR_WIDTH and TEAR_HEIGHT in make_table_textures.py). --tear-share is that length as a share of its edge. */
 .is-torn {
   --tear-length: 0.4;
-  --tear-start: calc((var(--tear-along) - var(--tear-length) / 2) * 100%);
-  --tear-gap-along: calc((var(--tear-along) - var(--tear-length) / 2) / (1 - var(--tear-length)) * 100%);
-  --tear-gap-long: calc(var(--tear-length) * 100%);
+  --tear-start: calc((var(--tear-along) - var(--tear-share) / 2) * 100%);
+  --tear-gap-along: calc((var(--tear-along) - var(--tear-share) / 2) / (1 - var(--tear-share)) * 100%);
+  --tear-gap-long: calc(var(--tear-share) * 100%);
   /* The first layer reaches past the print so its shadow stays; the torn-out piece, within the print, is subtracted from it. */
   mask:
     linear-gradient(#000 0 0) -100px -100px / calc(100% + 200px) calc(100% + 200px) no-repeat,
@@ -143,12 +143,15 @@ body {
 
 .is-torn-top,
 .is-torn-bottom {
+  --tear-share: var(--tear-length);
   --tear-gap-x: var(--tear-gap-along);
   --tear-gap-size: var(--tear-gap-long) auto;
 }
 
 .is-torn-left,
 .is-torn-right {
+  /* As long as on the top edge, but on the short side of a wide print no more than fits within it. */
+  --tear-share: min(var(--tear-length) * var(--paper-aspect), 1 - var(--tear-length));
   --tear-gap-y: var(--tear-gap-along);
   --tear-gap-size: auto var(--tear-gap-long);
 }
@@ -171,8 +174,8 @@ body {
 
 .tear {
   /* At a corner, half the torn edge lies beyond the print: clip that half off. */
-  --tear-clip-start: max(0%, (var(--tear-length) / 2 - var(--tear-along)) / var(--tear-length) * 100%);
-  --tear-clip-end: max(0%, (var(--tear-along) - 1 + var(--tear-length) / 2) / var(--tear-length) * 100%);
+  --tear-clip-start: max(0%, (var(--tear-share) / 2 - var(--tear-along)) / var(--tear-share) * 100%);
+  --tear-clip-end: max(0%, (var(--tear-along) - 1 + var(--tear-share) / 2) / var(--tear-share) * 100%);
   position: absolute;
   max-width: none;
   pointer-events: none;
@@ -182,7 +185,7 @@ body {
 .tear-top,
 .tear-bottom {
   left: var(--tear-start);
-  width: calc(var(--tear-length) * 100%);
+  width: calc(var(--tear-share) * 100%);
   height: auto;
   clip-path: inset(0 var(--tear-clip-end) 0 var(--tear-clip-start));
 }
@@ -191,7 +194,7 @@ body {
 .tear-right {
   top: var(--tear-start);
   width: auto;
-  height: calc(var(--tear-length) * 100%);
+  height: calc(var(--tear-share) * 100%);
   clip-path: inset(var(--tear-clip-start) 0 var(--tear-clip-end) 0);
 }
 

@@ -55,7 +55,7 @@ function createLiftedPrint(source) {
   image.className = "lifted-photo";
   image.alt = sourcePhoto.alt;
   image.src = sourcePhoto.src;
-  if (placement.tear) tearAway(image, placement.tear);
+  if (placement.tear) tearAway(image, placement);
   const grid = new Image();
   grid.addEventListener("load", () => (image.src = grid.src), { once: true });
   grid.src = placement.photo.grid;

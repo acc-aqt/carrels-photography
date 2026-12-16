@@ -239,6 +239,8 @@ type WearAndPin = {
   tear: { src: string; mask: string } | null;
   /** Which edge of the print its torn paper edge lies along. */
   tornEdge: "top" | "bottom" | "left" | "right" | null;
+  /** How far its torn paper edge reaches into the print, as a share of the print's width. */
+  tornDepth: number | null;
   /** Where the pin's head is, as fractions of the print's width and height from its top left. */
   pin: { src: string; x: number; y: number } | null;
   taped: boolean;
@@ -271,6 +273,7 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
           crease: crease && { src: path(crease), transform: getComputedStyle(crease).transform },
           tear: tear && { src: path(tear), mask: getComputedStyle(print).maskImage },
           tornEdge: tear && edgeOf(tear as HTMLElement, print),
+          tornDepth: tear && Math.min((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
           pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
           taped: print.querySelector(".tape") !== null,
         };
@@ -630,7 +633,7 @@ test.describe("home page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
-  test("about 1 print in 8 is torn, on every edge and in different shapes, with the table showing through", async ({ page }) => {
+  test("about 1 print in 8 is torn, on every edge and in different shapes, never deeper than a tenth of its width, with the table showing through", async ({ page }) => {
     await openTable(page);
     const wear = await wearAndPinsAcrossTheTile(page);
 
@@ -638,6 +641,7 @@ test.describe("home page on a desktop", () => {
     expect(torn.length / wear.length).toBeGreaterThan(0.085);
     expect(torn.length / wear.length).toBeLessThan(0.165);
     expect(new Set(torn.map((print) => print.tornEdge))).toEqual(new Set(["top", "bottom", "left", "right"]));
+    expect(Math.max(...torn.map((print) => print.tornDepth!))).toBeLessThan(0.105);
     expect(new Set(torn.map((print) => print.tear!.src)).size).toBeGreaterThanOrEqual(10);
     const gaps = new Set(torn.map((print) => print.tear!.mask.match(/url\("([^"]+)"\)/)?.[1]));
     expect(gaps).not.toContain(undefined);
