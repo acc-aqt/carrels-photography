@@ -61,6 +61,10 @@ def reorder(
     return reordered
 
 
+def off_table(photos: list[dict]) -> list[str]:
+    return [photo["full"] for photo in photos if photo.get(TABLE_KEY) is False]
+
+
 def set_table_marks(photos: list[dict], off_table: list[str]) -> None:
     unknown = sorted(set(off_table) - {photo["full"] for photo in photos})
     if unknown:

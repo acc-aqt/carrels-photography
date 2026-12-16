@@ -72,6 +72,13 @@
     showStatus("Unsaved changes");
   }
 
+  function saveBody(order) {
+    return {
+      order: order.map((item) => item.dataset.full),
+      offTable: order.filter((item) => !item.querySelector(".reorder-table input").checked).map((item) => item.dataset.full),
+    };
+  }
+
   async function save() {
     saveButton.disabled = true;
     showStatus("Saving and rebuilding ...");
@@ -79,12 +86,7 @@
       const response = await fetch(config.saveUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Reorder-Token": config.token },
-        body: JSON.stringify({
-          order: currentItems().map((item) => item.dataset.full),
-          offTable: currentItems()
-            .filter((item) => !item.querySelector(".reorder-table input").checked)
-            .map((item) => item.dataset.full),
-        }),
+        body: JSON.stringify(saveBody(currentItems())),
       });
       const result = await response.json();
       if (result.saved) unsaved = false;
@@ -110,10 +112,10 @@
     badge.className = "reorder-badge";
     item.appendChild(badge);
 
-    const onTable = document.createElement("label");
-    onTable.className = "reorder-table";
-    onTable.innerHTML = '<input type="checkbox" /> Show on table';
-    const checkbox = onTable.querySelector("input");
+    const tableLabel = document.createElement("label");
+    tableLabel.className = "reorder-table";
+    tableLabel.innerHTML = '<input type="checkbox" /> Show on table';
+    const checkbox = tableLabel.querySelector("input");
     checkbox.checked = !config.offTable.includes(item.dataset.full);
     checkbox.addEventListener("change", () => {
       item.classList.toggle("reorder-off-table", !checkbox.checked);
@@ -121,7 +123,7 @@
       showStatus("Unsaved changes");
     });
     item.classList.toggle("reorder-off-table", !checkbox.checked);
-    item.appendChild(onTable);
+    item.appendChild(tableLabel);
 
     item.addEventListener("dragstart", (event) => {
       dragged = item;
