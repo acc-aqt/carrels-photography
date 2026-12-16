@@ -121,6 +121,12 @@ test.describe("/analog/ as served (JavaScript disabled)", () => {
 });
 
 test.describe("/analog/ on a desktop", () => {
+  test("the DX clock track runs beside the photo and the data track along the film edge", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const { clock, data } = await dxTrackDistances(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
+    expect(clock).toBeLessThan(data);
+  });
+
   test("rolls scroll sideways on their own", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const [first, second] = [page.getByRole("group").nth(0), page.getByRole("group").nth(1)];
@@ -428,6 +434,21 @@ async function rollShape(roll: Locator) {
 }
 
 /** How a frame shows its photo: the cell's shape and colour and whether the whole photo fits inside it, upright. */
+/** How far the DX clock and data tracks of a roll's first frame sit from the middle of its photo. */
+async function dxTrackDistances(roll: Locator) {
+  const frame = roll.locator(".film-frame").first();
+  const centre = await frame.locator(".film-frame-link").evaluate((link) => {
+    const box = link.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+  const distance = (track: Locator) =>
+    track.evaluate((element, { x, y }) => {
+      const box = element.getBoundingClientRect();
+      return Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y);
+    }, centre);
+  return { clock: await distance(frame.locator(".film-dx-clock")), data: await distance(frame.locator(".film-dx-data")) };
+}
+
 async function frameFit(link: Locator) {
   return link.evaluate((linkElement) => {
     const img = linkElement.querySelector("img")!;
@@ -514,6 +535,12 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
 
 test.describe("/analog/ on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the DX clock track runs beside the photo and the data track along the film edge", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    const { clock, data } = await dxTrackDistances(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
+    expect(clock).toBeLessThan(data);
+  });
 
   test("rolls run vertically, about three quarters of the screen wide, stacked down the page", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });

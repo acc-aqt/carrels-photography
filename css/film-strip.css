@@ -129,11 +129,28 @@
     justify-content: space-between;
 }
 
-/* DX barcode: a regular clock track beside a data track, as labs print it along the frame-number edge of 135 film. */
+/* DX barcode: a regular clock track beside the photo and a data track along the film edge, as on the frame-number edge of 135 film.
+   The tracks stack in block order, so the phone's vertical print turns them with the strip. */
 .film-dx {
     --dx-direction: to right;
-    --dx-clock: repeating-linear-gradient(var(--dx-direction), currentColor 0 1.5px, transparent 1.5px 4px);
-    --dx-data: repeating-linear-gradient(
+    display: flex;
+    flex: 0 1 50%;
+    flex-direction: column;
+    justify-content: space-between;
+    block-size: 9px;
+}
+
+.film-dx-clock,
+.film-dx-data {
+    block-size: 4px;
+}
+
+.film-dx-clock {
+    background: repeating-linear-gradient(var(--dx-direction), currentColor 0 1.5px, transparent 1.5px 4px);
+}
+
+.film-dx-data {
+    background: repeating-linear-gradient(
         var(--dx-direction),
         currentColor 0 3px,
         transparent 3px 5px,
@@ -150,11 +167,6 @@
         currentColor 30px 33px,
         transparent 33px 36px
     );
-    flex: 0 1 50%;
-    block-size: 9px;
-    background:
-        var(--dx-clock) top / 100% 4px no-repeat,
-        var(--dx-data) bottom / 100% 4px no-repeat;
 }
 
 /* Negative zone: layers added by the script that show the film in the right part of each roll as a colour negative. */
@@ -300,9 +312,6 @@
 
     .film-dx {
         --dx-direction: to bottom;
-        background:
-            var(--dx-clock) left / 4px 100% no-repeat,
-            var(--dx-data) right / 4px 100% no-repeat;
     }
 }
 
