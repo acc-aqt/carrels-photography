@@ -45,7 +45,7 @@ function createPrint(placement, chunkLeft, chunkTop) {
   print.style.setProperty("--tilt", `${placement.tilt}deg`);
   print.style.setProperty("--elevation", placement.elevation);
   print.style.setProperty("--tone", placement.tone);
-  print.style.zIndex = Math.round(placement.elevation * STACKING_STEPS);
+  print.style.setProperty("--stack", Math.round(placement.elevation * STACKING_STEPS));
   const image = createPhoto(placement.photo, placement.width, placement.height);
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;

@@ -79,6 +79,7 @@ body {
   --shadow-x: calc(var(--drop) * (0.4 * cos(var(--tilt)) + sin(var(--tilt))));
   --shadow-y: calc(var(--drop) * (cos(var(--tilt)) - 0.4 * sin(var(--tilt))));
   position: absolute;
+  z-index: var(--stack);
   background: hsl(40deg calc(15% + 35% * var(--tone)) calc(99% - 3% * var(--tone)));
   box-shadow:
     0 0 1px rgb(0 0 0 / 0.25),
@@ -252,6 +253,11 @@ body {
   .lift-layer {
     transition: none;
   }
+}
+
+/* Above every print, whose --stack runs from 0 to 1000. */
+.print:has(.print-photo:focus-visible) {
+  z-index: 1001;
 }
 
 .print-photo:focus-visible {

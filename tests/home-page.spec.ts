@@ -602,6 +602,21 @@ test.describe("home page on a desktop", () => {
     expect(await focusedPrint()).toEqual(focused);
   });
 
+  test("a print with keyboard focus comes to the top of its chunk, so its outline shows", async ({ page }) => {
+    await openTable(page);
+    for (let presses = 0; presses < 40; presses++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement?.matches(".light-table img"))) break;
+    }
+
+    const stacking = await page.evaluate(() => {
+      const focused = document.activeElement!.closest(".print")!;
+      const others = [...focused.closest(".chunk")!.querySelectorAll(".print")].filter((print) => print !== focused);
+      return { focused: Number(getComputedStyle(focused).zIndex), highestOther: Math.max(...others.map((print) => Number(getComputedStyle(print).zIndex))) };
+    });
+    expect(stacking.focused).toBeGreaterThan(stacking.highestOther);
+  });
+
   test("lifting leaves the URL and history unchanged", async ({ page }) => {
     await openTable(page);
     const historyLength = await page.evaluate(() => history.length);
