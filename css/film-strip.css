@@ -181,6 +181,10 @@
         --frame-h: calc(75vw - 2 * var(--rebate));
     }
 
+    .film-sheet {
+        --negative-zone: 0.3;
+    }
+
     /* gallery.css makes body a scroll container on phones, which would pin the sticky zone to the top of the page */
     body:has(.film-sheet) {
         overflow: visible;
@@ -191,7 +195,8 @@
         left: auto;
         justify-self: stretch;
         width: auto;
-        height: calc(var(--negative-zone) * 100svh);
+        /* Reaches the bottom of the tallest viewport, so no positive shows below it when the browser toolbar collapses */
+        height: calc(100lvh - (1 - var(--negative-zone)) * 100svh);
         mask-image: linear-gradient(to bottom, transparent, #000 var(--negative-edge));
     }
 
