@@ -638,6 +638,21 @@ test.describe("home page on a desktop", () => {
     expect(share).toBeGreaterThan(0.5);
   });
 
+  test("no print lies far from the rest of its gallery: each gallery's prints form one group on the tile", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    // Two prints are close when their centres are within about two and a half prints' width of each other.
+    const close = 600;
+    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+      const group = new Set([galleryPrints[0]]);
+      for (const print of group) {
+        for (const other of galleryPrints) if (distanceOnTile(print, other, size) < close) group.add(other);
+      }
+      expect(group.size, gallery).toBe(galleryPrints.length);
+    }
+  });
+
   test("the table fills the space between header and footer", async ({ page }) => {
     await openTable(page);
     const header = await page.locator("header").boundingBox();
