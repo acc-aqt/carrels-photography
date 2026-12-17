@@ -65,7 +65,16 @@ panToFocusedPrintsAndNotes(element, table.pan);
 
 const panningFeel = addPanningFeel(element, table.pan, { beforePan: () => lift.putBack() });
 
+/** Whether the click that follows a press just handled as a tap or drag is still to come. */
+let pressJustHandled = false;
+function handledPress() {
+  pressJustHandled = true;
+  setTimeout(() => (pressJustHandled = false));
+}
+
 listenForDrags(element, {
+  // A modified click on a gallery note opens it in a new tab or window, as on any link.
+  ignore: (event) => noteContaining(event.target) !== null && (event.metaKey || event.ctrlKey || event.shiftKey),
   onDragStart: (event) => {
     lift.putBack();
     panningFeel.onDragStart(event);
@@ -74,15 +83,20 @@ listenForDrags(element, {
     table.pan.panBy(-dx, -dy);
     panningFeel.onDragMove(dx, dy);
   },
-  onDragEnd: (event) => panningFeel.onDragEnd(event),
+  onDragEnd: (event) => {
+    handledPress();
+    panningFeel.onDragEnd(event);
+  },
   onTap: (event) => {
+    handledPress();
     const note = noteContaining(document.elementFromPoint(event.clientX, event.clientY));
     if (note && !lift.isLifted()) location.assign(note.href);
     else lift.tap(event);
   },
 });
 
-// A pointer's clicks on a gallery note are taps or drags (above), so a drag never follows its link; Enter still does.
+// A press on a gallery note is a tap or a drag (above), so its click never follows the link a second time or after a drag.
+// Other clicks, such as Enter or a screen reader's, follow it.
 element.addEventListener("click", (event) => {
-  if (event.detail > 0 && noteContaining(event.target)) event.preventDefault();
+  if (pressJustHandled && noteContaining(event.target)) event.preventDefault();
 });

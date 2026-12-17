@@ -986,6 +986,43 @@ test.describe("home page on a desktop", () => {
     expect(moved).toMatchObject({ x: print.x - 200, y: print.y - 100 });
   });
 
+  test("a click on a gallery note without any pointer, as a screen reader sends, opens its gallery", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+
+    await table(page).evaluate((table, path) => {
+      const link = [...table.querySelectorAll("a")].find((candidate) => new URL(candidate.href).pathname === path)!;
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    }, note.path);
+
+    await expect(page).toHaveURL(note.path);
+  });
+
+  for (const [how, click] of Object.entries({
+    "Ctrl- or Cmd-click": async (page: Page, point: Point) => {
+      await page.keyboard.down("ControlOrMeta");
+      await page.mouse.click(point.x, point.y);
+      await page.keyboard.up("ControlOrMeta");
+    },
+    "Shift-click": async (page: Page, point: Point) => {
+      await page.keyboard.down("Shift");
+      await page.mouse.click(point.x, point.y);
+      await page.keyboard.up("Shift");
+    },
+    "a middle click": (page: Page, point: Point) => page.mouse.click(point.x, point.y, { button: "middle" }),
+  })) {
+    test(`${how} on a gallery note opens its gallery in a new tab or window and leaves the table`, async ({ page, context }) => {
+      await openTable(page);
+      const note = await noteInView(page);
+
+      const opened = context.waitForEvent("page");
+      await click(page, note.point);
+
+      await expect(await opened).toHaveURL(note.path);
+      expect(new URL(page.url()).pathname).toBe("/");
+    });
+  }
+
   test("a gallery note is a link named after its gallery; Tab reaches it in view and Enter opens the gallery", async ({ page }) => {
     await openTable(page);
     const focusedNote = () =>
