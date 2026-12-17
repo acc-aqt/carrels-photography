@@ -218,11 +218,77 @@
     transform: none;
 }
 
+/* Handwritten notes: pencilled on the sheet beside a frame. "left" and "right" name the phone strip's sides;
+   on the desktop strip, turned back a quarter, right is above the film and left below it. */
+
+.film-sheet {
+    --note-space: 52px;
+    --note-ink: #4b4b4b;
+}
+
+.film-roll:has(.film-note[data-side="right"]) {
+    padding-top: var(--note-space);
+}
+
+.film-roll:has(.film-note[data-side="left"]) {
+    padding-bottom: var(--note-space);
+}
+
+.film-note {
+    position: absolute;
+    left: var(--note-shift, 16px);
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    margin: 0;
+    color: var(--note-ink);
+    font-family: "Reenie Beanie", "Bradley Hand", cursive;
+    font-size: 26px;
+    line-height: 0.9;
+    white-space: nowrap;
+    transform: rotate(var(--note-tilt, 0deg));
+}
+
+.film-note[data-side="left"] {
+    top: calc(100% + var(--rebate) + 8px);
+    align-items: flex-start;
+}
+
+.film-note[data-side="right"] {
+    bottom: calc(100% + var(--rebate) + 8px);
+}
+
+.film-note svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.film-note-arrow {
+    flex: none;
+    width: 18px;
+    height: 24px;
+    stroke-width: 2;
+}
+
+.film-note[data-side="right"] .film-note-arrow {
+    transform: scaleY(-1);
+}
+
+.film-note-heart {
+    width: 0.7em;
+    height: 0.65em;
+    stroke-width: 2;
+    vertical-align: -0.05em;
+}
+
 /* Phones: each roll turns and runs down the page. --frame-h stays the frame's short side, now across the strip. */
 @media only screen and (max-width: 767px) {
     .film-sheet,
     .film-roll[data-format="120"] {
-        --frame-h: calc(75vw - 2 * var(--rebate));
+        --frame-h: calc(56vw - 2 * var(--rebate));
     }
 
     .film-sheet {
@@ -314,6 +380,43 @@
 
     .film-dx {
         --dx-direction: to bottom;
+    }
+
+    .film-roll:has(.film-note) {
+        padding-block: 0;
+    }
+
+    .film-note {
+        top: calc(var(--note-shift, 12px) / 2);
+        bottom: auto;
+        left: auto;
+        flex-direction: column;
+        width: calc(22vw - 14px);
+        font-size: 19px;
+        white-space: normal;
+        transform: rotate(calc(var(--note-tilt, 0deg) * 0.7));
+    }
+
+    .film-note[data-side="left"] {
+        top: calc(var(--note-shift, 12px) / 2);
+        right: calc(100% + var(--rebate) + 7px);
+        align-items: flex-end;
+        text-align: right;
+    }
+
+    .film-note[data-side="right"] {
+        bottom: auto;
+        left: calc(100% + var(--rebate) + 7px);
+        align-items: flex-start;
+    }
+
+    .film-note-arrow {
+        order: 1;
+        transform: rotate(90deg) scaleX(-1) rotate(-60deg);
+    }
+
+    .film-note[data-side="right"] .film-note-arrow {
+        transform: rotate(-150deg);
     }
 }
 
