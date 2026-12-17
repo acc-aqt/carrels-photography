@@ -67,16 +67,16 @@ body {
 }
 
 .table-surface,
+.note-layer,
 .chunk {
   position: absolute;
   top: 0;
   left: 0;
 }
 
-/* A gallery's name pencilled on the table, beneath every print (they stack from 1, js/table/chunks.js). */
+/* A gallery's name pencilled on the table, beneath every print (its layer comes before every chunk, js/table/chunks.js). */
 .gallery-note {
   position: absolute;
-  z-index: 0;
   color: #4b4b4b;
   font-family: "Reenie Beanie", "Bradley Hand", cursive;
   font-size: calc(2.5rem * var(--print-scale));
@@ -423,10 +423,6 @@ body {
 .gallery-note:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 3px;
-}
-
-.gallery-note:focus-visible {
-  z-index: var(--top-stack);
 }
 
 .lifted-print:focus {
