@@ -8,6 +8,12 @@ const thumbnails = new Set(
   Object.entries(photoLists).flatMap(([slug, photos]) => photos.map((photo) => `/${slug}/images/${photo.thumb}`)),
 );
 
+const thumbnailsOnTable = new Set(
+  Object.entries(photoLists).flatMap(([slug, photos]) =>
+    photos.filter((photo) => photo.table !== false).map((photo) => `/${slug}/images/${photo.thumb}`),
+  ),
+);
+
 type Print = { src: string; alt: string; x: number; y: number; width: number; height: number };
 
 /** Replaces Math.random with a fixed sequence, so visits with the same seed start the table at the same point. */
@@ -103,10 +109,6 @@ async function fling(page: Page, from: { x: number; y: number }, by: { x: number
   await page.mouse.down();
   await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
   await page.mouse.up();
-}
-
-function galleryOf(print: Print) {
-  return print.src.split("/")[1];
 }
 
 /** The photo a thumbnail path shows, with its gallery's name and page. */
@@ -303,6 +305,88 @@ async function allLoad(page: Page, selector: string) {
   return { count: loads.length, failed: loads.filter((loaded) => !loaded).length };
 }
 
+type Placed = { x: number; y: number };
+type PlacedPrint = Placed & { src: string; gallery: string };
+type PlacedNote = Placed & { path: string; text: string; font: string; width: number; height: number };
+/** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
+type TileMap = { size: number; prints: PlacedPrint[]; notes: PlacedNote[] };
+
+/** The prints and gallery notes rendered in the page, with their centres on screen moved by `offset`. */
+async function renderedPrintsAndNotes(page: Page, offset: Placed) {
+  return table(page).evaluate((table, offset) => {
+    const centre = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2 + offset.x, y: box.y + box.height / 2 + offset.y };
+    };
+    const prints = [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => {
+      const src = decodeURI(new URL((image as HTMLImageElement).src).pathname);
+      return { ...centre(image), src, gallery: src.split("/")[1] };
+    });
+    const notes = [...table.querySelectorAll("a")].map((note) => ({
+      ...centre(note),
+      path: new URL((note as HTMLAnchorElement).href).pathname,
+      text: note.textContent!,
+      font: getComputedStyle(note).fontFamily,
+      width: (note as HTMLElement).offsetWidth,
+      height: (note as HTMLElement).offsetHeight,
+    }));
+    return { prints, notes };
+  }, offset);
+}
+
+/**
+ * Wheels across more than a whole tile, recording where every print and note lies on the table.
+ * The tile's size is how far apart two sightings of the same print are.
+ */
+async function mapTheTile(page: Page): Promise<TileMap> {
+  const view = page.viewportSize()!;
+  const prints: PlacedPrint[] = [];
+  const notes: PlacedNote[] = [];
+  await page.mouse.move(view.width / 2, view.height / 2);
+  for (let row = 0; row < 9; row++) {
+    for (let column = 0; column < 8; column++) {
+      const seen = await renderedPrintsAndNotes(page, { x: column * view.width, y: row * view.height });
+      prints.push(...seen.prints);
+      notes.push(...seen.notes);
+      await page.mouse.wheel(view.width, 0);
+    }
+    await page.mouse.wheel(-8 * view.width, view.height);
+  }
+
+  const sightings = Map.groupBy(prints, (print) => print.src);
+  const repeats = [...sightings.values()].flatMap(([first, ...others]) =>
+    others.flatMap((other) => {
+      const dx = Math.abs(other.x - first.x);
+      const dy = Math.abs(other.y - first.y);
+      return dx < 1 && dy > 100 ? [dy] : dy < 1 && dx > 100 ? [dx] : [];
+    }),
+  );
+  if (repeats.length === 0) throw new Error("the tile never repeated");
+  const size = Math.min(...repeats);
+  const fold = <T extends Placed>(item: T) => ({ ...item, x: modulo(item.x, size), y: modulo(item.y, size) });
+  const foldedNotes: PlacedNote[] = [];
+  for (const note of notes.map(fold)) {
+    const seenBefore = foldedNotes.some((other) => other.path === note.path && distanceOnTile(other, note, size) < 2);
+    if (!seenBefore) foldedNotes.push(note);
+  }
+  return { size, prints: [...sightings.values()].map(([first]) => fold(first)), notes: foldedNotes };
+}
+
+function modulo(value: number, divisor: number) {
+  return ((value % divisor) + divisor) % divisor;
+}
+
+/** How far `to` lies from `from` on a tile of `size` that repeats endlessly, by the shortest way round. */
+function offsetOnTile(from: Placed, to: Placed, size: number) {
+  const wrap = (delta: number) => modulo(delta + size / 2, size) - size / 2;
+  return { x: wrap(to.x - from.x), y: wrap(to.y - from.y) };
+}
+
+function distanceOnTile(from: Placed, to: Placed, size: number) {
+  const { x, y } = offsetOnTile(from, to, size);
+  return Math.hypot(x, y);
+}
+
 type Point = { x: number; y: number };
 /** A point to click or drag from, and the photo of the print it is on, or null for a point on the bare table. */
 type Spot = { point: Point; src: string | null };
@@ -490,14 +574,13 @@ test.describe("home page as served (JavaScript disabled)", () => {
 test.describe("home page on a desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("shows thumbnails from many galleries with alt text on load", async ({ page }) => {
+  test("shows thumbnails with alt text on load", async ({ page }) => {
     await openTable(page);
     const prints = await printsInView(page);
 
     expect(prints.length).toBeGreaterThan(8);
     expect(prints.filter((print) => !thumbnails.has(print.src))).toEqual([]);
     expect(prints.filter((print) => print.alt.trim() === "")).toEqual([]);
-    expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
   test("visits with the same Math.random show the same prints in the same places, stacked, shadowed, pinned and worn alike", async ({
@@ -535,6 +618,24 @@ test.describe("home page on a desktop", () => {
     expect((await printsInView(otherSeed)).map((print) => print.src)).not.toEqual(
       (await printsInView(page)).map((print) => print.src),
     );
+  });
+
+  test("each gallery's prints lie together: most of a print's nearest neighbours come from its own gallery", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+    expect(prints.length).toBe(thumbnailsOnTable.size);
+
+    const neighbours = 6;
+    const sameGallery = prints.map((print) => {
+      const nearest = prints
+        .filter((other) => other !== print)
+        .sort((a, b) => distanceOnTile(print, a, size) - distanceOnTile(print, b, size))
+        .slice(0, neighbours);
+      return nearest.filter((other) => other.gallery === print.gallery).length / neighbours;
+    });
+    const share = sameGallery.reduce((sum, value) => sum + value, 0) / prints.length;
+    // Mixed at random, a print's neighbours would come from its gallery about 8% of the time.
+    expect(share).toBeGreaterThan(0.5);
   });
 
   test("the table fills the space between header and footer", async ({ page }) => {
