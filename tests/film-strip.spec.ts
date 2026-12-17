@@ -437,7 +437,7 @@ async function notePlacements(page: Page): Promise<NotePlacement[]> {
   const notes = await page.locator(".film-note").all();
   const placements: NotePlacement[] = [];
   for (const note of notes) {
-    await note.scrollIntoViewIfNeeded();
+    await note.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
     placements.push(
       await note.evaluate((element) => {
         const box = element.getBoundingClientRect();

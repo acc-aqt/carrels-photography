@@ -28,7 +28,8 @@ scripts:
   {%- endunless -%}
 {%- endfor -%}
 {%- assign note_count = 0 -%}
-{%- assign note_tilts = "-3,2,-2.5,3.5" | split: "," -%}
+{%- assign note_tilts = "-6,4.5,-3.5,8,-7.5,3,-5,6.5" | split: "," -%}
+{%- assign note_shifts = "14,46,6,30,62" | split: "," -%}
 {%- capture note_heart -%}
 <svg class="film-note-heart" role="img" aria-label="love" viewBox="0 0 24 22"><path d="M12 20C5 14 1 10 3 5.5 5 1.5 10 2.5 12 7c1.5-4.5 7-6 9.5-2 2 4.5-3.5 9.5-9 15.5"/></svg>
 {%- endcapture -%}
@@ -71,6 +72,7 @@ scripts:
           {%- endif -%}
         {%- endunless -%}
         {%- assign note_tilt_index = note_count | modulo: note_tilts.size -%}
+        {%- assign note_shift_index = note_count | modulo: note_shifts.size -%}
       {%- endif %}
       <div class="film-frame" data-orientation="{{ orientation }}">
         {%- if film != "" %}
@@ -78,7 +80,7 @@ scripts:
         {%- endif %}
         {% include photo-link.html photo=photo image_folder=image_folder class="film-frame-link" describedby=note_id %}
         {%- if note_id != "" %}
-        <p class="film-note" id="{{ note_id }}" data-side="{{ note_side }}" style="--note-tilt: {{ note_tilts[note_tilt_index] }}deg">
+        <p class="film-note" id="{{ note_id }}" data-side="{{ note_side }}" style="--note-tilt: {{ note_tilts[note_tilt_index] }}deg; --note-shift: {{ note_shifts[note_shift_index] }}px">
           <svg class="film-note-arrow" aria-hidden="true" viewBox="0 0 30 40"><path d="M6 38C4 27 9 15 20 4M12.5 6.5 20 4l-.5 7.5"/></svg>
           <span class="film-note-text">{{ photo.note | escape | replace: "&lt;3", note_heart }}</span>
         </p>

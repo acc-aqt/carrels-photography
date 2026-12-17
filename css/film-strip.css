@@ -236,7 +236,7 @@
 
 .film-note {
     position: absolute;
-    left: 16px;
+    left: var(--note-shift, 16px);
     z-index: 2;
     display: flex;
     align-items: flex-end;
@@ -288,7 +288,7 @@
 @media only screen and (max-width: 767px) {
     .film-sheet,
     .film-roll[data-format="120"] {
-        --frame-h: calc(60vw - 2 * var(--rebate));
+        --frame-h: calc(56vw - 2 * var(--rebate));
     }
 
     .film-sheet {
@@ -387,26 +387,26 @@
     }
 
     .film-note {
-        top: 12px;
+        top: calc(var(--note-shift, 12px) / 2);
         bottom: auto;
         left: auto;
         flex-direction: column;
-        width: calc(20vw - 8px);
+        width: calc(22vw - 14px);
         font-size: 19px;
         white-space: normal;
-        transform: rotate(calc(var(--note-tilt, 0deg) / 2));
+        transform: rotate(calc(var(--note-tilt, 0deg) * 0.7));
     }
 
     .film-note[data-side="left"] {
-        top: 12px;
-        right: calc(100% + var(--rebate) + 4px);
+        top: calc(var(--note-shift, 12px) / 2);
+        right: calc(100% + var(--rebate) + 7px);
         align-items: flex-end;
         text-align: right;
     }
 
     .film-note[data-side="right"] {
         bottom: auto;
-        left: calc(100% + var(--rebate) + 4px);
+        left: calc(100% + var(--rebate) + 7px);
         align-items: flex-start;
     }
 
