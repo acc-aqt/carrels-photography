@@ -697,6 +697,27 @@ test.describe("home page on a desktop", () => {
     }
   });
 
+  test("the table has no large empty patch: every stretch of it three prints wide and high holds some", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    // About three prints wide and high on a desktop, so it holds about nine; a gallery note keeps two of them free,
+    // and the prints around it lie a little away from it.
+    const stretch = 690;
+    let fewest = Infinity;
+    for (let top = 0; top < size; top += stretch / 6) {
+      for (let left = 0; left < size; left += stretch / 6) {
+        const inside = prints.filter((print) => {
+          const x = modulo(print.x - left, size);
+          const y = modulo(print.y - top, size);
+          return x < stretch && y < stretch;
+        });
+        fewest = Math.min(fewest, inside.length);
+      }
+    }
+    expect(fewest).toBeGreaterThanOrEqual(2);
+  });
+
   test("each gallery on the table has one handwritten, slightly tilted note per tile, with its menu name, amid its prints and never under one", async ({
     page,
   }) => {
@@ -721,12 +742,11 @@ test.describe("home page on a desktop", () => {
       });
       expect(printsInItsCells.map((print) => print.src), gallery.slug).toEqual([]);
 
-      const offsets = prints.filter((print) => print.gallery === gallery.slug).map((print) => offsetOnTile(note, print, size));
-      const middle = {
-        x: offsets.reduce((sum, offset) => sum + offset.x, 0) / offsets.length,
-        y: offsets.reduce((sum, offset) => sum + offset.y, 0) / offsets.length,
-      };
-      expect(Math.hypot(middle.x, middle.y), gallery.slug).toBeLessThan(300);
+      // The note lies about as near the middle as its gallery's most central print: on average no further from the others.
+      const own = prints.filter((print) => print.gallery === gallery.slug);
+      const meanDistance = (from: Placed) => own.reduce((sum, print) => sum + distanceOnTile(from, print, size), 0) / own.length;
+      const mostCentral = Math.min(...own.map(meanDistance));
+      expect(meanDistance(note), gallery.slug).toBeLessThan(mostCentral * 1.15);
     }
   });
 

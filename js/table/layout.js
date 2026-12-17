@@ -7,7 +7,7 @@ const LONGEST_LONG_EDGE = 300;
 const CELL_SIZE = 230;
 const JITTER = 0.3;
 const MAX_TILT = 6;
-/** Areas follow the tile's cells down and up bands of this many columns. */
+/** Areas follow the tile's cells down and up bands of about this many columns. */
 const BAND_WIDTH = 6;
 /** The cells each area keeps free of prints for its gallery note, side by side. */
 const NOTE_CELLS = 2;
@@ -118,30 +118,58 @@ function galleriesOf(photos) {
  */
 function cellPath(columns) {
   const path = [];
-  for (let band = 0; band * BAND_WIDTH < columns; band++) {
-    const firstColumn = band * BAND_WIDTH;
-    const lastColumn = Math.min(columns, firstColumn + BAND_WIDTH) - 1;
+  bandsOf(columns).forEach(({ firstColumn, lastColumn }, band) => {
     for (let step = 0; step < columns; step++) {
       const row = band % 2 === 0 ? step : columns - 1 - step;
       for (let column = firstColumn; column <= lastColumn; column++) path.push({ column, row });
     }
-  }
+  });
   return path;
 }
 
-/** Of an area's `cells`, the two side by side nearest its middle, left one first. */
+/**
+ * The tile's `columns` split into bands of about `BAND_WIDTH` columns, as even as they can be,
+ * so no band is much narrower than the others or a single column, which has no two cells side by side for a note.
+ */
+function bandsOf(columns) {
+  const count = Math.max(1, Math.round(columns / BAND_WIDTH));
+  return Array.from({ length: count }, (_, band) => ({
+    firstColumn: Math.round((band * columns) / count),
+    lastColumn: Math.round(((band + 1) * columns) / count) - 1,
+  }));
+}
+
+/**
+ * How many cells of the tile's `cellCount` each gallery's area takes: its photos and its note's cells,
+ * plus its share, by that size, of the cells left over when the photos and notes don't fill the square.
+ */
+function areaSizes(galleries, cellCount) {
+  const needed = galleries.map(({ photos }) => photos.length + NOTE_CELLS);
+  const totalNeeded = needed.reduce((sum, size) => sum + size, 0);
+  let neededSoFar = 0;
+  let endSoFar = 0;
+  return needed.map((size) => {
+    neededSoFar += size;
+    const end = Math.round((neededSoFar * cellCount) / totalNeeded);
+    const areaSize = end - endSoFar;
+    endSoFar = end;
+    return areaSize;
+  });
+}
+
+/**
+ * Of an area's `cells`, the two side by side nearest its middle, left one first:
+ * those nearest the other cells on average, so also in an area bent round the end of a band.
+ */
 function noteCellsOf(cells) {
-  const middle = {
-    column: cells.reduce((sum, cell) => sum + cell.column, 0) / cells.length,
-    row: cells.reduce((sum, cell) => sum + cell.row, 0) / cells.length,
-  };
   const pairs = cells.flatMap((left) => {
     const right = cells.find((cell) => cell.row === left.row && cell.column === left.column + 1);
     return right ? [[left, right]] : [];
   });
   if (pairs.length === 0) throw new Error("an area has no two cells side by side for its gallery note");
-  const distance = ([left]) => Math.hypot(left.column + 0.5 - middle.column, left.row - middle.row);
-  return pairs.reduce((best, pair) => (distance(pair) < distance(best) ? pair : best));
+  const totalDistance = ([left]) =>
+    cells.reduce((sum, cell) => sum + Math.hypot(left.column + 0.5 - cell.column, left.row - cell.row), 0);
+  return pairs.reduce((best, pair) => (totalDistance(pair) < totalDistance(best) ? pair : best));
 }
 
 /**
@@ -176,7 +204,8 @@ function jitterRange(isNoteBefore, isNoteAfter, jitter) {
 /**
  * Lays out a square tile of cells, in which each gallery's prints lie together in an area of their own, one print per cell.
  * Galleries take areas in a seeded order, each as many cells next to each other as it has photos, plus two side by side
- * near its middle for its gallery note, which no print takes. Where two areas meet, some prints swap with their
+ * near its middle for its gallery note, which no print takes, plus its share of the cells the square has to spare,
+ * left bare here and there within it. Where two areas meet, some prints swap with their
  * neighbour across the boundary. `scale` shrinks prints and cells alike (smaller on phones).
  * Each placement's x and y are the print's centre in tile coordinates; tilt is in degrees.
  * Its elevation, from 0 to 1, is how high it lies above the table, its tone, from 0 to 1, how warm its paper is,
@@ -199,14 +228,19 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const path = cellPath(columns);
   const grid = new Array(columns * columns).fill(null);
   const notes = [];
+  const sizes = areaSizes(galleries, path.length);
 
   let next = 0;
   galleries.forEach(({ gallery, photos: galleryPhotos }, area) => {
-    const cells = path.slice(next, next + galleryPhotos.length + NOTE_CELLS);
+    const cells = path.slice(next, next + sizes[area]);
     next += cells.length;
     const noteCells = noteCellsOf(cells);
     for (const cell of noteCells) grid[cell.row * columns + cell.column] = { area, note: true };
-    const printCells = cells.filter((cell) => !noteCells.includes(cell));
+    // Cells next to the note get prints first, so a spare cell never widens the bare patch around it.
+    const nextToNote = (cell) =>
+      noteCells.some((noteCell) => Math.abs(noteCell.column - cell.column) <= 1 && Math.abs(noteCell.row - cell.row) <= 1);
+    const otherCells = shuffled(cells.filter((cell) => !noteCells.includes(cell)), random);
+    const printCells = [...otherCells.filter(nextToNote), ...otherCells.filter((cell) => !nextToNote(cell))];
     shuffled(galleryPhotos, random).forEach((photo, index) => {
       const cell = printCells[index];
       grid[cell.row * columns + cell.column] = { area, photo };
