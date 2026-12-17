@@ -410,6 +410,22 @@ async function noteInView(page: Page) {
   throw new Error("no gallery note found in view");
 }
 
+/** How bright the page looks within `clip` on screen, from 0 (black) to 255 (white), averaged over its pixels. */
+async function brightness(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let sum = 0;
+    for (let index = 0; index < pixels.length; index += 4) sum += (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3;
+    return sum / (pixels.length / 4);
+  }, png.toString("base64"));
+}
+
 type Point = { x: number; y: number };
 /** A point to click or drag from, and the photo of the print it is on, or null for a point on the bare table. */
 type Spot = { point: Point; src: string | null };
@@ -983,6 +999,34 @@ test.describe("home page on a desktop", () => {
 
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(focused!.path);
+  });
+
+  test("with a print lifted, gallery notes dim with the table, and clicking one puts the print back without leaving the page", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+    // Move the note to the left of the view, clear of a lifted portrait print in the middle.
+    await page.mouse.wheel(note.point.x - 200, note.point.y - 450);
+    const noteBox = await table(page).evaluate((table) => {
+      const note = document.elementFromPoint(200, 450)!.closest("a")!;
+      const box = note.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    });
+    const before = await brightness(page, noteBox);
+    const historyLength = await page.evaluate(() => history.length);
+
+    const { point } = await printPoint(page, (photo) => photo.height > photo.width);
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+    const liftedBox = (await liftedPrint(page).getByRole("img").boundingBox())!;
+    expect(liftedBox.x).toBeGreaterThan(noteBox.x + noteBox.width);
+    await expect.poll(() => brightness(page, noteBox)).toBeLessThan(before * 0.7);
+
+    await page.mouse.click(200, 450);
+    await expect(liftedPrint(page)).toBeHidden();
+    expect(new URL(page.url()).pathname).toBe("/");
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
   });
 
   test("a movement of a few pixels still lifts, a longer drag does not", async ({ page }) => {
