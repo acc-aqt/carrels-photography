@@ -307,7 +307,7 @@ async function allLoad(page: Page, selector: string) {
 
 type Placed = { x: number; y: number };
 type PlacedPrint = Placed & { src: string; gallery: string };
-type PlacedNote = Placed & { path: string; text: string; font: string; width: number; height: number };
+type PlacedNote = Placed & { path: string; text: string; font: string; tilt: number };
 /** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
 type TileMap = { size: number; prints: PlacedPrint[]; notes: PlacedNote[] };
 
@@ -327,8 +327,10 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
       path: new URL((note as HTMLAnchorElement).href).pathname,
       text: note.textContent!,
       font: getComputedStyle(note).fontFamily,
-      width: (note as HTMLElement).offsetWidth,
-      height: (note as HTMLElement).offsetHeight,
+      tilt: (() => {
+        const { a, b } = new DOMMatrix(getComputedStyle(note).transform);
+        return (Math.atan2(b, a) * 180) / Math.PI;
+      })(),
     }));
     return { prints, notes };
   }, offset);
@@ -622,7 +624,7 @@ test.describe("home page on a desktop", () => {
     expect(prints.filter((print) => print.alt.trim() === "")).toEqual([]);
   });
 
-  test("visits with the same Math.random show the same prints in the same places, stacked, shadowed, pinned and worn alike", async ({
+  test("visits with the same Math.random show the same prints and gallery notes in the same places, stacked, shadowed, pinned and worn alike", async ({
     page,
     context,
   }) => {
@@ -633,6 +635,9 @@ test.describe("home page on a desktop", () => {
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
     expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
     expect(await renderedWearAndPins(secondVisit)).toEqual(await renderedWearAndPins(page));
+    const { notes } = await renderedPrintsAndNotes(page, { x: 0, y: 0 });
+    expect(notes.length).toBeGreaterThan(0);
+    expect((await renderedPrintsAndNotes(secondVisit, { x: 0, y: 0 })).notes).toEqual(notes);
   });
 
   test("of two prints in the same chunk, the one lying higher casts the longer, softer shadow", async ({ page }) => {
@@ -692,7 +697,7 @@ test.describe("home page on a desktop", () => {
     }
   });
 
-  test("each gallery on the table has one handwritten note per tile, with its menu name, amid its prints and never under one", async ({
+  test("each gallery on the table has one handwritten, slightly tilted note per tile, with its menu name, amid its prints and never under one", async ({
     page,
   }) => {
     await openTable(page);
@@ -701,6 +706,9 @@ test.describe("home page on a desktop", () => {
 
     expect(galleriesOnTable.length).toBeGreaterThan(10);
     expect(notes.map((note) => note.path).sort()).toEqual(galleriesOnTable.map((gallery) => `/${gallery.slug}/`).sort());
+    const tilts = notes.map((note) => Math.abs(note.tilt));
+    expect(Math.max(...tilts)).toBeLessThanOrEqual(8);
+    expect(tilts.filter((tilt) => tilt > 1).length).toBeGreaterThan(notes.length / 2);
     for (const gallery of galleriesOnTable) {
       const note = notes.find((candidate) => candidate.path === `/${gallery.slug}/`)!;
       expect(note.text, gallery.slug).toBe(gallery.name);
