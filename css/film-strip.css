@@ -394,6 +394,7 @@
         width: calc(20vw - 8px);
         font-size: 19px;
         white-space: normal;
+        transform: rotate(calc(var(--note-tilt, 0deg) / 2));
     }
 
     .film-note[data-side="left"] {
