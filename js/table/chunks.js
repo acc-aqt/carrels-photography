@@ -25,6 +25,11 @@ export function printContaining(element) {
   return element?.closest(".print") ?? null;
 }
 
+/** The gallery note that `element` is, or null. */
+export function noteContaining(element) {
+  return element?.closest(".gallery-note") ?? null;
+}
+
 export function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }

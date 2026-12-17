@@ -387,6 +387,29 @@ function distanceOnTile(from: Placed, to: Placed, size: number) {
   return Math.hypot(x, y);
 }
 
+/** A gallery note in view whose middle no print covers: its gallery's page, its text and its middle on screen. */
+async function noteInView(page: Page) {
+  for (let tries = 0; tries < 40; tries++) {
+    const found = await table(page).evaluate((table) => {
+      const bottom = table.getBoundingClientRect().bottom;
+      for (const note of table.querySelectorAll("a")) {
+        const box = note.getBoundingClientRect();
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const inView = box.left > 20 && box.top > 80 && box.right < innerWidth - 20 && box.bottom < bottom - 40;
+        if (inView && document.elementFromPoint(point.x, point.y) === note) {
+          return { path: new URL((note as HTMLAnchorElement).href).pathname, text: note.textContent!, point };
+        }
+      }
+      return null;
+    });
+    if (found) return found;
+    const view = page.viewportSize()!;
+    await page.mouse.move(view.width / 2, view.height / 2);
+    await page.mouse.wheel(view.width / 2, view.height / 4);
+  }
+  throw new Error("no gallery note found in view");
+}
+
 type Point = { x: number; y: number };
 /** A point to click or drag from, and the photo of the print it is on, or null for a point on the bare table. */
 type Spot = { point: Point; src: string | null };
@@ -910,6 +933,56 @@ test.describe("home page on a desktop", () => {
     await page.mouse.click(point.x, point.y);
 
     await expect(liftedPrint(page).locator("figcaption")).toHaveText(`${photo.galleryName} →`);
+  });
+
+  test("clicking a gallery note opens its gallery, and so does a movement of a few pixels", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+
+    await page.mouse.click(note.point.x, note.point.y);
+    await expect(page).toHaveURL(note.path);
+
+    await page.goBack();
+    await expect(table(page).getByRole("img").first()).toBeVisible();
+    const again = await noteInView(page);
+    await drag(page, again.point, { x: 4, y: 0 });
+    await expect(page).toHaveURL(again.path);
+  });
+
+  test("a drag that starts on a gallery note pans the table and opens nothing", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+    const print = (await settledPrintsInView(page)).find((print) => print.x > 250 && print.y > 150)!;
+
+    await drag(page, note.point, { x: -200, y: -100 });
+    await page.waitForTimeout(300);
+
+    expect(new URL(page.url()).pathname).toBe("/");
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 200, y: print.y - 100 });
+  });
+
+  test("a gallery note is a link named after its gallery; Tab reaches it in view and Enter opens the gallery", async ({ page }) => {
+    await openTable(page);
+    const focusedNote = () =>
+      page.evaluate(() => {
+        const note = document.activeElement?.closest(".light-table a") as HTMLAnchorElement | null;
+        if (!note) return null;
+        const box = note.getBoundingClientRect();
+        return {
+          path: new URL(note.href).pathname,
+          text: note.textContent,
+          inView: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+        };
+      });
+    for (let presses = 0; presses < 400 && !(await focusedNote()); presses++) await page.keyboard.press("Tab");
+    const focused = await focusedNote();
+    expect(focused).toMatchObject({ inView: true });
+    const gallery = portfolio.galleries.find((candidate) => `/${candidate.slug}/` === focused!.path)!;
+    await expect(table(page).getByRole("link", { name: gallery.name, exact: true }).first()).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(focused!.path);
   });
 
   test("a movement of a few pixels still lifts, a longer drag does not", async ({ page }) => {

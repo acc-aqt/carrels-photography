@@ -419,9 +419,14 @@ body {
   z-index: var(--top-stack);
 }
 
-.print-photo:focus-visible {
+.print-photo:focus-visible,
+.gallery-note:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 3px;
+}
+
+.gallery-note:focus-visible {
+  z-index: var(--top-stack);
 }
 
 .lifted-print:focus {

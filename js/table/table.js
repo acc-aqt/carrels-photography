@@ -1,10 +1,10 @@
 import { layoutTile } from "./layout.js";
-import { createChunkRenderer, modulo } from "./chunks.js";
+import { createChunkRenderer, modulo, noteContaining } from "./chunks.js";
 import { createPan } from "./pan.js";
 import { listenForDrags } from "./drag.js";
 import { addPanningFeel } from "./panning.js";
 import { createLift } from "./lift.js";
-import { panToFocusedPrints } from "./focus.js";
+import { panToFocusedPrintsAndNotes } from "./focus.js";
 import { phone } from "./media.js";
 
 const PHONE_PRINT_SCALE = 0.65;
@@ -59,7 +59,7 @@ const table = createTable(element, readPhotos());
 table.pan.panTo(Math.random() * table.tile.size, Math.random() * table.tile.size);
 
 const lift = createLift(element);
-panToFocusedPrints(element, table.pan);
+panToFocusedPrintsAndNotes(element, table.pan);
 
 const panningFeel = addPanningFeel(element, table.pan, { beforePan: () => lift.putBack() });
 
@@ -73,5 +73,14 @@ listenForDrags(element, {
     panningFeel.onDragMove(dx, dy);
   },
   onDragEnd: (event) => panningFeel.onDragEnd(event),
-  onTap: (event) => lift.tap(event),
+  onTap: (event) => {
+    const note = noteContaining(document.elementFromPoint(event.clientX, event.clientY));
+    if (note && !lift.isLifted()) location.assign(note.href);
+    else lift.tap(event);
+  },
+});
+
+// A pointer's clicks on a gallery note are taps or drags (above), so a drag never follows its link; Enter still does.
+element.addEventListener("click", (event) => {
+  if (event.detail > 0 && noteContaining(event.target)) event.preventDefault();
 });
