@@ -1,0 +1,159 @@
+// The lifted print is a copy laid over the table, so it survives its chunk being removed.
+
+import { photoOf, placementOf, printContaining } from "./chunks.js";
+import { phone, reducedMotion } from "./media.js";
+import { PRINT_BORDER, sizePrint } from "./print.js";
+import { addWear, tearAway } from "./wear.js";
+const CAPTION_HEIGHT = 48;
+
+function fitWithin(placement, maxWidth, maxHeight) {
+  const scale = Math.min(maxWidth / placement.width, maxHeight / placement.height);
+  return { width: Math.round(placement.width * scale), height: Math.round(placement.height * scale) };
+}
+
+/** `boxShadow` with every length divided by `scale`, so it looks the same on an element scaled by `scale`. */
+function unscaledShadow(boxShadow, scale) {
+  return boxShadow.replace(/(-?[\d.]+)px/g, (_, length) => `${Number(length) / scale}px`);
+}
+
+function createCaption(photo) {
+  const caption = document.createElement("figcaption");
+  if (photo.title) {
+    const title = document.createElement("span");
+    title.textContent = photo.title;
+    const separator = document.createElement("span");
+    separator.textContent = " · ";
+    separator.setAttribute("aria-hidden", "true");
+    caption.append(title, separator);
+  }
+  const link = document.createElement("a");
+  link.href = photo.gallery.url;
+  link.textContent = photo.gallery.name;
+  const arrow = document.createElement("span");
+  arrow.textContent = " →";
+  arrow.setAttribute("aria-hidden", "true");
+  link.append(arrow);
+  caption.append(link);
+  return caption;
+}
+
+/** The same creases and tear as the print on the table, in a layer laid over the lifted photo. Pins and tape stay behind. */
+function createWear(placement) {
+  const layer = document.createElement("div");
+  layer.className = "lifted-wear";
+  addWear(layer, placement);
+  return layer;
+}
+
+function createLiftedPrint(source) {
+  const placement = placementOf(source);
+  const sourcePhoto = photoOf(source);
+  const figure = document.createElement("figure");
+  figure.className = "lifted-print";
+  figure.tabIndex = -1;
+  const image = document.createElement("img");
+  image.className = "lifted-photo";
+  image.alt = sourcePhoto.alt;
+  image.src = sourcePhoto.src;
+  if (placement.tear) tearAway(image, placement);
+  const grid = new Image();
+  grid.addEventListener("load", () => (image.src = grid.src), { once: true });
+  grid.src = placement.photo.grid;
+  const paper = document.createElement("div");
+  paper.className = "lifted-paper";
+  const wear = createWear(placement);
+  paper.append(image, wear);
+  figure.append(paper, createCaption(placement.photo));
+  return { figure, image, wear, placement };
+}
+
+export function createLift(table) {
+  const layer = document.createElement("div");
+  layer.className = "lift-layer";
+  table.after(layer);
+  let lifted = null;
+
+  function size() {
+    const { width, height } = fitWithin(
+      lifted.placement,
+      layer.clientWidth * (phone.matches ? 0.9 : 0.8) / (1 + 2 * PRINT_BORDER),
+      (layer.clientHeight * 0.85 - CAPTION_HEIGHT) / (1 + 2 * PRINT_BORDER),
+    );
+    sizePrint(lifted.image, width, height);
+  }
+
+  /** Moves `image` between where the source print lies on the table and where it is now. */
+  function animateFromSource(liftedPrint, direction) {
+    if (reducedMotion.matches || !liftedPrint.source.isConnected) return null;
+    const from = liftedPrint.source.getBoundingClientRect();
+    const to = liftedPrint.image.getBoundingClientRect();
+    const scale = liftedPrint.source.offsetWidth / liftedPrint.image.offsetWidth;
+    const dx = from.x + from.width / 2 - (to.x + to.width / 2);
+    const dy = from.y + from.height / 2 - (to.y + to.height / 2);
+    const onTable = {
+      transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})`,
+      boxShadow: unscaledShadow(getComputedStyle(liftedPrint.source).boxShadow, scale),
+    };
+    const lifted = { transform: "none", boxShadow: getComputedStyle(liftedPrint.image).boxShadow };
+    const keyframes = direction === "up" ? [onTable, lifted] : [lifted, onTable];
+    const movement = { duration: 300, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" };
+    liftedPrint.figure.querySelector("figcaption").animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 250,
+      direction: direction === "up" ? "normal" : "reverse",
+      fill: "both",
+    });
+    liftedPrint.wear.animate(keyframes.map(({ transform }) => ({ transform })), movement);
+    return liftedPrint.image.animate(keyframes, movement);
+  }
+
+  function finishPutBack(liftedPrint) {
+    const hadFocus = liftedPrint.figure.contains(document.activeElement);
+    liftedPrint.figure.remove();
+    if (lifted?.source === liftedPrint.source) return;
+    liftedPrint.source.classList.remove("is-lifted");
+    if (hadFocus && liftedPrint.source.isConnected) photoOf(liftedPrint.source).focus({ preventScroll: true });
+  }
+
+  function lift(source, { focus = false } = {}) {
+    const previous = lifted;
+    lifted = { source, ...createLiftedPrint(source) };
+    if (previous) {
+      previous.figure.remove();
+      previous.source.classList.remove("is-lifted");
+    }
+    layer.append(lifted.figure);
+    layer.classList.add("is-active");
+    source.classList.add("is-lifted");
+    size();
+    if (focus) lifted.figure.focus({ preventScroll: true });
+    animateFromSource(lifted, "up");
+  }
+
+  function putBack() {
+    if (!lifted) return;
+    const liftedPrint = lifted;
+    lifted = null;
+    layer.classList.remove("is-active");
+    const animation = animateFromSource(liftedPrint, "down");
+    if (animation) animation.finished.then(() => finishPutBack(liftedPrint));
+    else finishPutBack(liftedPrint);
+  }
+
+  /** A click or tap on the table: lifts the print under the pointer, or puts the lifted one back. */
+  function tap(event) {
+    const print = printContaining(document.elementFromPoint(event.clientX, event.clientY));
+    if (print && table.contains(print)) lift(print);
+    else putBack();
+  }
+
+  addEventListener("resize", () => lifted && size());
+  addEventListener("keydown", (event) => {
+    if (event.key === "Escape") putBack();
+  });
+  table.addEventListener("keydown", (event) => {
+    const print = printContaining(event.target);
+    if (event.key === "Enter" && print) lift(print, { focus: true });
+  });
+
+  return { putBack, tap, isLifted: () => lifted !== null };
+}

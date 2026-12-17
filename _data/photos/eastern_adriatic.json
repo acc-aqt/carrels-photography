@@ -2,6 +2,7 @@
   {
     "full": "L1002333_med.jpg",
     "grid": "L1002333_med_q80.jpg",
+    "thumb": "L1002333_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Piran, Slovenia",
@@ -10,6 +11,7 @@
   {
     "full": "L1002346_med.jpg",
     "grid": "L1002346_med_q80.jpg",
+    "thumb": "L1002346_thumb.jpg",
     "width": 1414,
     "height": 1414,
     "title": "Piran, Slovenia",
@@ -18,6 +20,7 @@
   {
     "full": "L1002433_med.jpg",
     "grid": "L1002433_med_q80.jpg",
+    "thumb": "L1002433_thumb.jpg",
     "width": 1154,
     "height": 1731,
     "title": "Piran, Slovenia",
@@ -26,14 +29,17 @@
   {
     "full": "L1002193_med.jpg",
     "grid": "L1002193_med_q80.jpg",
+    "thumb": "L1002193_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Rovinj, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002225_med.jpg",
     "grid": "L1002225_med_q80.jpg",
+    "thumb": "L1002225_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
@@ -42,6 +48,7 @@
   {
     "full": "L1002219_med.jpg",
     "grid": "L1002219_med_q80.jpg",
+    "thumb": "L1002219_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Rovinj, Croatia",
@@ -50,6 +57,7 @@
   {
     "full": "L1002260_med.jpg",
     "grid": "L1002260_med_q80.jpg",
+    "thumb": "L1002260_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Rovinj, Croatia",
@@ -58,6 +66,7 @@
   {
     "full": "L1002270-Bearbeitet_med.jpg",
     "grid": "L1002270-Bearbeitet_med_q80.jpg",
+    "thumb": "L1002270-Bearbeitet_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
@@ -66,6 +75,7 @@
   {
     "full": "L1002281_med.jpg",
     "grid": "L1002281_med_q80.jpg",
+    "thumb": "L1002281_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
@@ -74,6 +84,7 @@
   {
     "full": "L1002303_med.jpg",
     "grid": "L1002303_med_q80.jpg",
+    "thumb": "L1002303_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
@@ -82,6 +93,7 @@
   {
     "full": "L1002310-Bearbeitet_med.jpg",
     "grid": "L1002310-Bearbeitet_med_q80.jpg",
+    "thumb": "L1002310-Bearbeitet_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
@@ -90,6 +102,7 @@
   {
     "full": "L1002319_med.jpg",
     "grid": "L1002319_med_q80.jpg",
+    "thumb": "L1002319_thumb.jpg",
     "width": 1414,
     "height": 1414,
     "title": "Rovinj, Croatia",
@@ -98,6 +111,7 @@
   {
     "full": "L1002234_med.jpg",
     "grid": "L1002234_med_q80.jpg",
+    "thumb": "L1002234_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Rovinj, Croatia",
@@ -106,6 +120,7 @@
   {
     "full": "L1002388_med.jpg",
     "grid": "L1002388_med_q80.jpg",
+    "thumb": "L1002388_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Piran, Slovenia",
@@ -114,6 +129,7 @@
   {
     "full": "L1002440_med.jpg",
     "grid": "L1002440_med_q80.jpg",
+    "thumb": "L1002440_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Piran, Slovenia",
@@ -122,6 +138,7 @@
   {
     "full": "L1002447_med.jpg",
     "grid": "L1002447_med_q80.jpg",
+    "thumb": "L1002447_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Piran, Slovenia",
@@ -130,6 +147,7 @@
   {
     "full": "L1002428_med.jpg",
     "grid": "L1002428_med_q80.jpg",
+    "thumb": "L1002428_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Piran, Slovenia",
@@ -138,6 +156,7 @@
   {
     "full": "L1002130-Bearbeitet_med.jpg",
     "grid": "L1002130-Bearbeitet_med_q80.jpg",
+    "thumb": "L1002130-Bearbeitet_thumb.jpg",
     "width": 1732,
     "height": 1154,
     "title": "Ulika, Croatia",
@@ -146,14 +165,17 @@
   {
     "full": "L1002131-Bearbeitet_med.jpg",
     "grid": "L1002131-Bearbeitet_med_q80.jpg",
+    "thumb": "L1002131-Bearbeitet_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Ulika, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002159_med.jpg",
     "grid": "L1002159_med_q80.jpg",
+    "thumb": "L1002159_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Ulika, Croatia",
@@ -162,6 +184,7 @@
   {
     "full": "L1002184-Bearbeitet_med.jpg",
     "grid": "L1002184-Bearbeitet_med_q80.jpg",
+    "thumb": "L1002184-Bearbeitet_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Ulika, Croatia",
@@ -170,14 +193,17 @@
   {
     "full": "IMG_2021_med.JPG",
     "grid": "IMG_2021_med_q80.JPG",
+    "thumb": "IMG_2021_thumb.JPG",
     "width": 1732,
     "height": 1154,
     "title": "Yummy mami",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002056_med.jpg",
     "grid": "L1002056_med_q80.jpg",
+    "thumb": "L1002056_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Ulika, Croatia",
@@ -186,14 +212,17 @@
   {
     "full": "L1002090_med.jpg",
     "grid": "L1002090_med_q80.jpg",
+    "thumb": "L1002090_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Ulika, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002149_med.jpg",
     "grid": "L1002149_med_q80.jpg",
+    "thumb": "L1002149_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Ulika, Croatia",
@@ -202,22 +231,27 @@
   {
     "full": "L1002152_med.jpg",
     "grid": "L1002152_med_q80.jpg",
+    "thumb": "L1002152_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Ulika, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002037-Bearbeitet-2_med.jpg",
     "grid": "L1002037-Bearbeitet-2_med_q80.jpg",
+    "thumb": "L1002037-Bearbeitet-2_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Ulika, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002061_med.jpg",
     "grid": "L1002061_med_q80.jpg",
+    "thumb": "L1002061_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Ulika, Croatia",
@@ -226,38 +260,47 @@
   {
     "full": "L1002194_med.jpg",
     "grid": "L1002194_med_q80.jpg",
+    "thumb": "L1002194_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002230_med.jpg",
     "grid": "L1002230_med_q80.jpg",
+    "thumb": "L1002230_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002232_med.jpg",
     "grid": "L1002232_med_q80.jpg",
+    "thumb": "L1002232_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002247_med.jpg",
     "grid": "L1002247_med_q80.jpg",
+    "thumb": "L1002247_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002254_med.jpg",
     "grid": "L1002254_med_q80.jpg",
+    "thumb": "L1002254_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Rovinj, Croatia",
@@ -266,30 +309,37 @@
   {
     "full": "L1002262_med.jpg",
     "grid": "L1002262_med_q80.jpg",
+    "thumb": "L1002262_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002276_med.jpg",
     "grid": "L1002276_med_q80.jpg",
+    "thumb": "L1002276_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002288-Bearbeitet_med.jpg",
     "grid": "L1002288-Bearbeitet_med_q80.jpg",
+    "thumb": "L1002288-Bearbeitet_thumb.jpg",
     "width": 1414,
     "height": 1414,
     "title": "Rovinj, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002321-Bearbeitet_med.jpg",
     "grid": "L1002321-Bearbeitet_med_q80.jpg",
+    "thumb": "L1002321-Bearbeitet_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Rovinj, Croatia",
@@ -298,6 +348,7 @@
   {
     "full": "L1002335-Bearbeitet_med.jpg",
     "grid": "L1002335-Bearbeitet_med_q80.jpg",
+    "thumb": "L1002335-Bearbeitet_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Piran, Slovenia",
@@ -306,22 +357,27 @@
   {
     "full": "L1002338_med.jpg",
     "grid": "L1002338_med_q80.jpg",
+    "thumb": "L1002338_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Piran, Slovenia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002379_med.jpg",
     "grid": "L1002379_med_q80.jpg",
+    "thumb": "L1002379_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Piran, Slovenia",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "L1002394_med.jpg",
     "grid": "L1002394_med_q80.jpg",
+    "thumb": "L1002394_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Piran, Slovenia",
@@ -330,6 +386,7 @@
   {
     "full": "L1002398_med.jpg",
     "grid": "L1002398_med_q80.jpg",
+    "thumb": "L1002398_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Piran, Slovenia",
@@ -338,6 +395,7 @@
   {
     "full": "L1002427_med.jpg",
     "grid": "L1002427_med_q80.jpg",
+    "thumb": "L1002427_thumb.jpg",
     "width": 1153,
     "height": 1733,
     "title": "Piran, Slovenia",
@@ -346,6 +404,7 @@
   {
     "full": "L1002450_med.jpg",
     "grid": "L1002450_med_q80.jpg",
+    "thumb": "L1002450_thumb.jpg",
     "width": 1733,
     "height": 1153,
     "title": "Piran, Slovenia",
@@ -354,9 +413,11 @@
   {
     "full": "IMG_1934_med.JPG",
     "grid": "IMG_1934_med_q80.JPG",
+    "thumb": "IMG_1934_thumb.JPG",
     "width": 1154,
     "height": 1732,
     "title": "Ulika, Croatia",
-    "alt": ""
+    "alt": "",
+    "table": false
   }
 ]

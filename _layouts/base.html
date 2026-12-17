@@ -47,5 +47,8 @@
     {%- for script in layout.scripts %}
     <script src="{% if script contains '://' %}{{ script }}{% else %}{{ script | relative_url }}{% endif %}"></script>
     {%- endfor %}
+    {%- for script in layout.module_scripts %}
+    <script type="module" src="{{ script | relative_url }}"></script>
+    {%- endfor %}
   </body>
 </html>

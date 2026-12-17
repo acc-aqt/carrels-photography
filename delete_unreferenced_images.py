@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from pathlib import Path
 from urllib.parse import urlparse, unquote
+
+from photo_list import IMAGE_KEYS
 
 # crude but effective attribute matcher: attr="..."/attr='...'
 ATTR_RE = re.compile(
@@ -83,6 +86,20 @@ def gather_referenced_files(files: list[Path], repo_root: Path) -> set[Path]:
     return referenced
 
 
+def photo_list_files(repo_root: Path) -> set[Path]:
+    """Every image named in a gallery's photo list, _data/photos/<slug>.json.
+
+    Some of them, like the thumbnails, are only referenced from data a page
+    embeds, so no attribute or url() in the built site names them.
+    """
+    used: set[Path] = set()
+    for photo_list in (repo_root / "_data" / "photos").glob("*.json"):
+        images = repo_root / photo_list.stem / "images"
+        for photo in json.loads(photo_list.read_text(encoding="utf-8")):
+            used.update((images / photo[key]).resolve() for key in IMAGE_KEYS if photo.get(key))
+    return used
+
+
 def iter_files_under(folder: Path) -> list[Path]:
     return [p for p in folder.rglob("*") if p.is_file()]
 
@@ -153,6 +170,8 @@ def main() -> None:
             if not h.exists():
                 raise SystemExit(f"HTML file not found: {h}")
         referenced = gather_referenced_files(scanned, repo_root)
+
+    referenced |= photo_list_files(repo_root)
 
     # Add manual keep list
     for k in args.keep:

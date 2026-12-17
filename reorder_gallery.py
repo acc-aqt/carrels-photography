@@ -31,6 +31,7 @@ EDIT_LAYER_SCRIPT = REPO_ROOT / "reorder_gallery.js"
 EDIT_LAYER_STYLE = REPO_ROOT / "reorder_gallery.css"
 SAVE_PATH = "/__reorder__/save"
 MAX_SAVE_BYTES = 1_000_000
+SAVE_BODY_SHAPE = 'The request body must be {"order": [full image names], "offTable": [full image names]}'
 
 
 def build_site() -> None:
@@ -45,10 +46,12 @@ def build_site() -> None:
 
 
 def edit_layer(gallery: str, token: str) -> str:
+    photos = photo_list.load(photo_list.photo_list_path(gallery))
     config = {
         "token": token,
         "saveUrl": SAVE_PATH,
-        "photos": [photo["full"] for photo in photo_list.load(photo_list.photo_list_path(gallery))],
+        "photos": [photo["full"] for photo in photos],
+        "offTable": photo_list.off_table(photos),
     }
     config_json = json.dumps(config, ensure_ascii=False).replace("</", "<\\/")
     return (
@@ -63,6 +66,24 @@ def inject(page: str, layer: str) -> str:
     if position == -1:
         raise RuntimeError("The gallery page has no </body> to inject the edit layer into")
     return page[:position] + layer + page[position:]
+
+
+def parse_save_body(raw: bytes) -> tuple[list[str], list[str]]:
+    """The photo order and the photos left off the table that the edit layer sends on Save."""
+    try:
+        body = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"The request body is not JSON: {error}") from error
+    if not isinstance(body, dict):
+        raise ValueError(SAVE_BODY_SHAPE)
+    return require_names(body, "order"), require_names(body, "offTable")
+
+
+def require_names(body: dict, key: str) -> list[str]:
+    names = body.get(key)
+    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+        raise ValueError(f"{key!r} must be a list of full image names. {SAVE_BODY_SHAPE}")
+    return names
 
 
 class ReorderHandler(SimpleHTTPRequestHandler):
@@ -89,13 +110,13 @@ class ReorderHandler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Missing or wrong reorder token"})
             return
         try:
-            order = self.read_order()
+            order, off_table = self.read_save()
         except ValueError as error:
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
         with self.lock:
             try:
-                photo_list.reorder(self.gallery, order)
+                photo_list.reorder(self.gallery, order, off_table=off_table)
             except photo_list.PhotoListError as error:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
                 return
@@ -106,21 +127,14 @@ class ReorderHandler(SimpleHTTPRequestHandler):
                     HTTPStatus.INTERNAL_SERVER_ERROR, {"saved": len(order), "error": f"The rebuild failed: {error}"}
                 )
                 return
-        print(f"Saved the new order of {len(order)} photos to {photo_list.photo_list_path(self.gallery)}", flush=True)
+        print(f"Saved the order and table choice of {len(order)} photos to {photo_list.photo_list_path(self.gallery)}", flush=True)
         self.send_json(HTTPStatus.OK, {"saved": len(order)})
 
-    def read_order(self) -> list[str]:
+    def read_save(self) -> tuple[list[str], list[str]]:
         length = int(self.headers.get("Content-Length") or 0)
         if not 0 < length <= MAX_SAVE_BYTES:
             raise ValueError("The request body is empty or too large")
-        try:
-            body = json.loads(self.rfile.read(length))
-        except json.JSONDecodeError as error:
-            raise ValueError(f"The request body is not JSON: {error}") from error
-        order = body.get("order") if isinstance(body, dict) else None
-        if not isinstance(order, list) or not all(isinstance(name, str) for name in order):
-            raise ValueError('The request body must be {"order": [full image names]}')
-        return order
+        return parse_save_body(self.rfile.read(length))
 
     def send_gallery_page(self) -> None:
         page = (SITE_DIR / self.gallery / "index.html").read_text(encoding="utf-8")

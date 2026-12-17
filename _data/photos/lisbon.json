@@ -2,6 +2,7 @@
   {
     "full": "DSC2848-2_med.jpg",
     "grid": "DSC2848-2_med_q80.jpg",
+    "thumb": "DSC2848-2_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -10,6 +11,7 @@
   {
     "full": "DSC2717_med.jpg",
     "grid": "DSC2717_med_q80.jpg",
+    "thumb": "DSC2717_thumb.jpg",
     "width": 1732,
     "height": 1154,
     "title": "",
@@ -18,6 +20,7 @@
   {
     "full": "DSC3258-Bearbeitet_med.jpg",
     "grid": "DSC3258-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC3258-Bearbeitet_thumb.jpg",
     "width": 1732,
     "height": 1154,
     "title": "",
@@ -26,6 +29,7 @@
   {
     "full": "DSC3330_med.jpg",
     "grid": "DSC3330_med_q80.jpg",
+    "thumb": "DSC3330_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -34,6 +38,7 @@
   {
     "full": "DSC3296-Bearbeitet_med.jpg",
     "grid": "DSC3296-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC3296-Bearbeitet_thumb.jpg",
     "width": 1732,
     "height": 1154,
     "title": "",
@@ -42,6 +47,7 @@
   {
     "full": "DSC3308-Bearbeitet_med.jpg",
     "grid": "DSC3308-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC3308-Bearbeitet_thumb.jpg",
     "width": 1154,
     "height": 1731,
     "title": "",
@@ -50,6 +56,7 @@
   {
     "full": "DSC2127_med.jpg",
     "grid": "DSC2127_med_q80.jpg",
+    "thumb": "DSC2127_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -58,6 +65,7 @@
   {
     "full": "DSC2164-Bearbeitet-2_med.jpg",
     "grid": "DSC2164-Bearbeitet-2_med_q80.jpg",
+    "thumb": "DSC2164-Bearbeitet-2_thumb.jpg",
     "width": 1732,
     "height": 1154,
     "title": "",
@@ -66,6 +74,7 @@
   {
     "full": "DSC2253-Bearbeitet_med.jpg",
     "grid": "DSC2253-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC2253-Bearbeitet_thumb.jpg",
     "width": 1732,
     "height": 1154,
     "title": "",
@@ -74,6 +83,7 @@
   {
     "full": "DSC2186_med.jpg",
     "grid": "DSC2186_med_q80.jpg",
+    "thumb": "DSC2186_thumb.jpg",
     "width": 1731,
     "height": 1154,
     "title": "",
@@ -82,6 +92,7 @@
   {
     "full": "DSC2270_med.jpg",
     "grid": "DSC2270_med_q80.jpg",
+    "thumb": "DSC2270_thumb.jpg",
     "width": 1731,
     "height": 1154,
     "title": "",
@@ -90,6 +101,7 @@
   {
     "full": "DSC2883-Bearbeitet_med.jpg",
     "grid": "DSC2883-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC2883-Bearbeitet_thumb.jpg",
     "width": 1731,
     "height": 1154,
     "title": "",
@@ -98,6 +110,7 @@
   {
     "full": "DSC3360_med.jpg",
     "grid": "DSC3360_med_q80.jpg",
+    "thumb": "DSC3360_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -106,6 +119,7 @@
   {
     "full": "DSC2319_med.jpg",
     "grid": "DSC2319_med_q80.jpg",
+    "thumb": "DSC2319_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -114,6 +128,7 @@
   {
     "full": "DSC2324_med.jpg",
     "grid": "DSC2324_med_q80.jpg",
+    "thumb": "DSC2324_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -122,6 +137,7 @@
   {
     "full": "DSC2968-Bearbeitet_med.jpg",
     "grid": "DSC2968-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC2968-Bearbeitet_thumb.jpg",
     "width": 1732,
     "height": 1154,
     "title": "",
@@ -130,6 +146,7 @@
   {
     "full": "DSC3223-Bearbeitet_med.jpg",
     "grid": "DSC3223-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC3223-Bearbeitet_thumb.jpg",
     "width": 1154,
     "height": 1731,
     "title": "",
@@ -138,6 +155,7 @@
   {
     "full": "DSC2689_med.jpg",
     "grid": "DSC2689_med_q80.jpg",
+    "thumb": "DSC2689_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -146,6 +164,7 @@
   {
     "full": "DSC2829_med.jpg",
     "grid": "DSC2829_med_q80.jpg",
+    "thumb": "DSC2829_thumb.jpg",
     "width": 1731,
     "height": 1154,
     "title": "",
@@ -154,6 +173,7 @@
   {
     "full": "DSC2854-Bearbeitet_med.jpg",
     "grid": "DSC2854-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC2854-Bearbeitet_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -162,14 +182,17 @@
   {
     "full": "DSC2890_med.jpg",
     "grid": "DSC2890_med_q80.jpg",
+    "thumb": "DSC2890_thumb.jpg",
     "width": 1731,
     "height": 1154,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "DSC2769_med.jpg",
     "grid": "DSC2769_med_q80.jpg",
+    "thumb": "DSC2769_thumb.jpg",
     "width": 1154,
     "height": 1732,
     "title": "",
@@ -178,6 +201,7 @@
   {
     "full": "DSC1982-Bearbeitet_med.jpg",
     "grid": "DSC1982-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC1982-Bearbeitet_thumb.jpg",
     "width": 1414,
     "height": 1414,
     "title": "",
@@ -186,9 +210,11 @@
   {
     "full": "DSC2000-Bearbeitet_med.jpg",
     "grid": "DSC2000-Bearbeitet_med_q80.jpg",
+    "thumb": "DSC2000-Bearbeitet_thumb.jpg",
     "width": 1732,
     "height": 1154,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   }
 ]

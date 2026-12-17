@@ -1,0 +1,1521 @@
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import portfolio from "../_data/portfolio.json";
+import { expectSharedFooter, expectSharedHeader, photoLists } from "./site";
+
+const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
+
+const thumbnails = new Set(
+  Object.entries(photoLists).flatMap(([slug, photos]) => photos.map((photo) => `/${slug}/images/${photo.thumb}`)),
+);
+
+const thumbnailsOnTable = new Set(
+  Object.entries(photoLists).flatMap(([slug, photos]) =>
+    photos.filter((photo) => photo.table !== false).map((photo) => `/${slug}/images/${photo.thumb}`),
+  ),
+);
+
+type Print = { src: string; alt: string; x: number; y: number; width: number; height: number };
+
+/** Replaces Math.random with a fixed sequence, so visits with the same seed start the table at the same point. */
+async function stubRandom(page: Page, seed: number) {
+  await page.addInitScript((initialSeed) => {
+    let state = initialSeed;
+    Math.random = () => {
+      state = (state * 16807) % 2147483647;
+      return (state - 1) / 2147483646;
+    };
+  }, seed);
+}
+
+async function openTable(page: Page, { seed = 42 } = {}) {
+  await stubRandom(page, seed);
+  await page.goto("/table/");
+  await expect(table(page).getByRole("img").first()).toBeVisible();
+}
+
+function table(page: Page) {
+  return page.getByRole("region", { name: "Prints" });
+}
+
+/** The prints whose centre is inside the viewport, with their image path and on-screen box. */
+async function printsInView(page: Page): Promise<Print[]> {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images
+        .map((image) => {
+          const box = image.getBoundingClientRect();
+          return {
+            src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+            alt: (image as HTMLImageElement).alt,
+            x: Math.round(box.x),
+            y: Math.round(box.y),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          };
+        })
+        .filter(
+          (print) =>
+            print.x + print.width / 2 > 0 &&
+            print.x + print.width / 2 < innerWidth &&
+            print.y + print.height / 2 > 0 &&
+            print.y + print.height / 2 < innerHeight,
+        ),
+    );
+}
+
+/** Where a print is on screen, also when it is rendered outside the viewport. */
+async function printWithSource(page: Page, src: string) {
+  const all = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const box = image.getBoundingClientRect();
+        return { src: decodeURI(new URL((image as HTMLImageElement).src).pathname), x: Math.round(box.x), y: Math.round(box.y) };
+      }),
+    );
+  return all.find((print) => print.src === src);
+}
+
+/** The prints in view once the table has stopped moving. */
+async function settledPrintsInView(page: Page) {
+  let previous = "";
+  await expect
+    .poll(
+      async () => {
+        const current = JSON.stringify(await printsInView(page));
+        const settled = current === previous;
+        previous = current;
+        return settled;
+      },
+      { intervals: [200] },
+    )
+    .toBe(true);
+  return JSON.parse(previous) as Print[];
+}
+
+/** Drags and holds still before letting go, so the table does not carry on moving. */
+async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+}
+
+/** Drags and lets go while still moving. */
+async function fling(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+/** The photo a thumbnail path shows, with its gallery's name and page. */
+function photoOf(src: string) {
+  const slug = src.split("/")[1];
+  const photo = photoLists[slug].find((candidate) => `/${slug}/images/${candidate.thumb}` === src)!;
+  const gallery = portfolio.galleries.find((candidate) => candidate.slug === slug)!;
+  return { ...photo, slug, galleryName: gallery.name, grid: `/${slug}/images/${photo.grid}` };
+}
+
+/** A point in the view where the topmost print shows a photo matching `wanted`, and that photo. */
+async function printPoint(page: Page, wanted: (photo: ReturnType<typeof photoOf>) => boolean) {
+  for (const print of await printsInView(page)) {
+    const point = { x: print.x + print.width / 2, y: print.y + print.height / 2 };
+    const src = await page.evaluate(({ x, y }) => {
+      const image = document.elementFromPoint(x, y)?.closest(".light-table img") as HTMLImageElement | null;
+      return image && decodeURI(new URL(image.src).pathname);
+    }, point);
+    if (src && wanted(photoOf(src))) return { point, photo: photoOf(src) };
+  }
+  throw new Error("no matching print in view");
+}
+
+/** A point on the table, outside the lifted print, where no print or gallery note lies. */
+async function emptyPoint(page: Page) {
+  const point = await table(page).evaluate((table) => {
+    const box = table.getBoundingClientRect();
+    for (let y = box.top + 10; y < box.bottom; y += 10) {
+      for (let x = box.left + 10; x < box.right; x += 10) {
+        const target = document.elementFromPoint(x, y)!;
+        if (table.contains(target) && !target.closest("img, a")) return { x, y };
+      }
+    }
+  });
+  if (!point) throw new Error("no empty spot on the table");
+  return point;
+}
+
+async function imagePath(image: Locator) {
+  return image.evaluate((image) => decodeURI(new URL((image as HTMLImageElement).src).pathname));
+}
+
+/** Waits until the lifted print has finished moving into place. */
+async function liftFinished(page: Page) {
+  await liftedPrint(page).evaluate((figure) =>
+    Promise.all(figure.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+}
+
+function liftedPrint(page: Page) {
+  return page.getByRole("figure");
+}
+
+type Shadow = { layers: number; offset: number; blur: number };
+
+/** The layers of a computed `box-shadow`, and the longest offset and widest blur among them. */
+function parseShadow(boxShadow: string): Shadow {
+  const layers = boxShadow === "none" ? [] : boxShadow.split(/,(?![^(]*\))/);
+  const lengths = layers.map((layer) => [...layer.replace(/rgba?\([^)]*\)/, "").matchAll(/-?[\d.]+px/g)].map((match) => parseFloat(match[0])));
+  return {
+    layers: layers.length,
+    offset: Math.max(0, ...lengths.map(([x, y]) => Math.hypot(x, y))),
+    blur: Math.max(0, ...lengths.map(([, , blur]) => blur)),
+  };
+}
+
+/** The prints in view with how they stack (within their chunk), their shadow and their tape, if any. */
+async function printDepths(page: Page) {
+  const prints = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images
+        .filter((image) => {
+          const box = image.getBoundingClientRect();
+          return box.x + box.width / 2 > 0 && box.x + box.width / 2 < innerWidth && box.y + box.height / 2 > 0 && box.y + box.height / 2 < innerHeight;
+        })
+        .map((image) => {
+          const print = image.closest(".print")!;
+          const chunks = [...document.querySelectorAll(".light-table .chunk")];
+          const tape = print.querySelector(".tape") as HTMLImageElement | null;
+          return {
+            src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+            chunk: chunks.indexOf(print.closest(".chunk")!),
+            stack: Number(getComputedStyle(print).zIndex),
+            boxShadow: getComputedStyle(print).boxShadow,
+            tape: tape && { src: decodeURI(new URL(tape.src).pathname), transform: getComputedStyle(tape).transform },
+          };
+        }),
+    );
+  return prints.map(({ boxShadow, ...print }) => ({ ...print, shadow: parseShadow(boxShadow) }));
+}
+
+/** The paper colour, sheen and number of shadow layers of each print in view. */
+async function printPapers(page: Page) {
+  const inView = new Set((await printsInView(page)).map((print) => print.src));
+  const papers = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const print = image.closest(".print")!;
+        const after = getComputedStyle(print, "::after");
+        return {
+          src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+          tone: getComputedStyle(print).backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number),
+          sheen: after.content === "none" ? "none" : after.backgroundImage,
+          boxShadow: getComputedStyle(print).boxShadow,
+        };
+      }),
+    );
+  return papers
+    .filter((paper) => inView.has(paper.src))
+    .map(({ boxShadow, ...paper }) => ({ ...paper, shadowLayers: parseShadow(boxShadow).layers }));
+}
+
+/** Every print in the page, and whether it has tape. */
+async function renderedTape(page: Page) {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => ({
+        src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+        taped: image.closest(".print")!.querySelector(".tape") !== null,
+      })),
+    );
+}
+
+type WearAndPin = {
+  src: string;
+  crease: { src: string; transform: string } | null;
+  tear: { src: string; mask: string } | null;
+  /** Which edge of the print its torn paper edge lies along. */
+  tornEdge: "top" | "bottom" | "left" | "right" | null;
+  /** How far its torn paper edge reaches into the print, as a share of the print's width. */
+  tornDepth: number | null;
+  /** Where the pin's head is, as fractions of the print's width and height from its top left. */
+  pin: { src: string; x: number; y: number } | null;
+  taped: boolean;
+};
+
+/** Every print in the page with its wear (crease and tear), pin and tape, if any. */
+async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) => {
+      const path = (image: Element) => decodeURI(new URL((image as HTMLImageElement).src).pathname);
+      const edgeOf = (part: HTMLElement, print: HTMLElement) => {
+        const at = (offset: number, position: number) => Math.abs(offset - position) <= 1;
+        if (part.offsetWidth > part.offsetHeight) {
+          if (at(part.offsetTop, 0)) return "top" as const;
+          if (at(part.offsetTop + part.offsetHeight, print.offsetHeight)) return "bottom" as const;
+        } else {
+          if (at(part.offsetLeft, 0)) return "left" as const;
+          if (at(part.offsetLeft + part.offsetWidth, print.offsetWidth)) return "right" as const;
+        }
+        return null;
+      };
+      return images.map((image) => {
+        const print = image.closest(".print") as HTMLElement;
+        const crease = print.querySelector(".crease");
+        const tear = print.querySelector(".tear");
+        const pin = print.querySelector(".pin") as HTMLElement | null;
+        return {
+          src: path(image),
+          crease: crease && { src: path(crease), transform: getComputedStyle(crease).transform },
+          tear: tear && { src: path(tear), mask: getComputedStyle(print).maskImage },
+          tornEdge: tear && edgeOf(tear as HTMLElement, print),
+          tornDepth: tear && Math.min((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
+          pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
+          taped: print.querySelector(".tape") !== null,
+        };
+      });
+    });
+}
+
+/** The wear and pin of every print met wheeling across a good part of the tile. */
+async function wearAndPinsAcrossTheTile(page: Page) {
+  const wear = new Map<string, WearAndPin>();
+  await page.mouse.move(640, 400);
+  for (let row = 0; row < 4; row++) {
+    for (let column = 0; column < 5; column++) {
+      for (const print of await renderedWearAndPins(page)) wear.set(print.src, print);
+      await page.mouse.wheel(1280, 0);
+    }
+    await page.mouse.wheel(-5 * 1280, 800);
+  }
+  return [...wear.values()];
+}
+
+/** Whether every image matching `selector` on the table loads, and how many there are. */
+async function allLoad(page: Page, selector: string) {
+  const loads = await table(page)
+    .locator(selector)
+    .evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode().then(() => true, () => false))));
+  return { count: loads.length, failed: loads.filter((loaded) => !loaded).length };
+}
+
+type Placed = { x: number; y: number };
+type PlacedPrint = Placed & { src: string; gallery: string };
+type PlacedNote = Placed & { path: string; text: string; font: string; tilt: number };
+/** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
+type TileMap = { size: number; prints: PlacedPrint[]; notes: PlacedNote[] };
+
+/** The prints and gallery notes rendered in the page, with their centres on screen moved by `offset`. */
+async function renderedPrintsAndNotes(page: Page, offset: Placed) {
+  return table(page).evaluate((table, offset) => {
+    const centre = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2 + offset.x, y: box.y + box.height / 2 + offset.y };
+    };
+    const prints = [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => {
+      const src = decodeURI(new URL((image as HTMLImageElement).src).pathname);
+      return { ...centre(image), src, gallery: src.split("/")[1] };
+    });
+    const notes = [...table.querySelectorAll("a")].map((note) => ({
+      ...centre(note),
+      path: new URL((note as HTMLAnchorElement).href).pathname,
+      text: note.textContent!,
+      font: getComputedStyle(note).fontFamily,
+      tilt: (() => {
+        const { a, b } = new DOMMatrix(getComputedStyle(note).transform);
+        return (Math.atan2(b, a) * 180) / Math.PI;
+      })(),
+    }));
+    return { prints, notes };
+  }, offset);
+}
+
+/**
+ * Wheels across more than a whole tile, recording where every print and note lies on the table.
+ * The tile's size is how far apart two sightings of the same print are.
+ */
+async function mapTheTile(page: Page): Promise<TileMap> {
+  const view = page.viewportSize()!;
+  const prints: PlacedPrint[] = [];
+  const notes: PlacedNote[] = [];
+  await page.mouse.move(view.width / 2, view.height / 2);
+  for (let row = 0; row < 9; row++) {
+    for (let column = 0; column < 8; column++) {
+      const seen = await renderedPrintsAndNotes(page, { x: column * view.width, y: row * view.height });
+      prints.push(...seen.prints);
+      notes.push(...seen.notes);
+      await page.mouse.wheel(view.width, 0);
+    }
+    await page.mouse.wheel(-8 * view.width, view.height);
+  }
+
+  const sightings = Map.groupBy(prints, (print) => print.src);
+  const repeats = [...sightings.values()].flatMap(([first, ...others]) =>
+    others.flatMap((other) => {
+      const dx = Math.abs(other.x - first.x);
+      const dy = Math.abs(other.y - first.y);
+      return dx < 1 && dy > 100 ? [dy] : dy < 1 && dx > 100 ? [dx] : [];
+    }),
+  );
+  if (repeats.length === 0) throw new Error("the tile never repeated");
+  const size = Math.min(...repeats);
+  const fold = <T extends Placed>(item: T) => ({ ...item, x: modulo(item.x, size), y: modulo(item.y, size) });
+  const foldedNotes: PlacedNote[] = [];
+  for (const note of notes.map(fold)) {
+    const seenBefore = foldedNotes.some((other) => other.path === note.path && distanceOnTile(other, note, size) < 2);
+    if (!seenBefore) foldedNotes.push(note);
+  }
+  return { size, prints: [...sightings.values()].map(([first]) => fold(first)), notes: foldedNotes };
+}
+
+function modulo(value: number, divisor: number) {
+  return ((value % divisor) + divisor) % divisor;
+}
+
+/** How far `to` lies from `from` on a tile of `size` that repeats endlessly, by the shortest way round. */
+function offsetOnTile(from: Placed, to: Placed, size: number) {
+  const wrap = (delta: number) => modulo(delta + size / 2, size) - size / 2;
+  return { x: wrap(to.x - from.x), y: wrap(to.y - from.y) };
+}
+
+function distanceOnTile(from: Placed, to: Placed, size: number) {
+  const { x, y } = offsetOnTile(from, to, size);
+  return Math.hypot(x, y);
+}
+
+/** A gallery note in view whose middle no print covers: its gallery's page, its text and its middle on screen. */
+async function noteInView(page: Page) {
+  for (let tries = 0; tries < 40; tries++) {
+    const found = await table(page).evaluate((table) => {
+      const bottom = table.getBoundingClientRect().bottom;
+      for (const note of table.querySelectorAll("a")) {
+        const box = note.getBoundingClientRect();
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const inView = box.left > 20 && box.top > 80 && box.right < innerWidth - 20 && box.bottom < bottom - 40;
+        if (inView && document.elementFromPoint(point.x, point.y) === note) {
+          return { path: new URL((note as HTMLAnchorElement).href).pathname, text: note.textContent!, point };
+        }
+      }
+      return null;
+    });
+    if (found) return found;
+    const view = page.viewportSize()!;
+    await page.mouse.move(view.width / 2, view.height / 2);
+    await page.mouse.wheel(view.width / 2, view.height / 4);
+  }
+  throw new Error("no gallery note found in view");
+}
+
+/** How bright the page looks within `clip` on screen, from 0 (black) to 255 (white), averaged over its pixels. */
+async function brightness(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let sum = 0;
+    for (let index = 0; index < pixels.length; index += 4) sum += (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3;
+    return sum / (pixels.length / 4);
+  }, png.toString("base64"));
+}
+
+type Point = { x: number; y: number };
+/** A point to click or drag from, and the photo of the print it is on, or null for a point on the bare table. */
+type Spot = { point: Point; src: string | null };
+
+/** Points the visitor might use, found among the prints rendered on the table. */
+type SpotFinder<S extends Spot> = (page: Page) => Promise<S[]>;
+
+/** The first spot in view that shows what it says (its print on top, or the bare table); wheels on until there is one. */
+async function searchTable<S extends Spot>(page: Page, what: string, find: SpotFinder<S>): Promise<S> {
+  for (let tries = 0; tries < 40; tries++) {
+    const found = await firstShowing(page, await find(page));
+    if (found) return found;
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(640, 0);
+  }
+  throw new Error(`no ${what} found in view`);
+}
+
+/** The first of `spots` in view where the visitor sees its print on top, or the bare table, looking past tape, pins and wear. */
+async function firstShowing<S extends Spot>(page: Page, spots: S[]): Promise<S | null> {
+  const index = await table(page).evaluate((table, spots) => {
+    return spots.findIndex(({ point, src }) => {
+      const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
+      const under = document.elementsFromPoint(point.x, point.y).find((element) => !element.matches(".print > [aria-hidden]"));
+      const photo = under?.closest(".print")?.querySelector("img");
+      if (src === null) return inView && table.contains(under!) && !photo && !under!.closest("a");
+      return inView && photo && decodeURI(new URL(photo.src).pathname) === src;
+    });
+  }, spots);
+  return spots[index] ?? null;
+}
+
+/** A point on each print's tape, just inside the print. */
+const onTape: SpotFinder<Spot & { src: string }> = (page) =>
+  table(page).evaluate((table) =>
+    [...table.querySelectorAll(".tape")].map((tape) => {
+      const print = tape.closest(".print")!;
+      const tapeBox = tape.getBoundingClientRect();
+      const printBox = print.getBoundingClientRect();
+      const centre = { x: tapeBox.x + tapeBox.width / 2, y: tapeBox.y + tapeBox.height / 2 };
+      const inward = { x: printBox.x + printBox.width / 2 - centre.x, y: printBox.y + printBox.height / 2 - centre.y };
+      const length = Math.hypot(inward.x, inward.y);
+      const point = { x: centre.x + (inward.x / length) * 5, y: centre.y + (inward.y / length) * 5 };
+      return { point, src: decodeURI(new URL(print.querySelector("img")!.src).pathname) };
+    }),
+  );
+
+/** A point on each element matching `selector` on a print, such as a pin or creases. */
+function onPart(selector: string): SpotFinder<Spot & { src: string }> {
+  return (page) =>
+    table(page).evaluate(
+      (table, selector) =>
+        [...table.querySelectorAll(selector)].map((part) => {
+          const box = part.getBoundingClientRect();
+          const point = { x: box.x + box.width * 0.4, y: box.y + box.height * 0.4 };
+          return { point, src: decodeURI(new URL(part.closest(".print")!.querySelector("img")!.src).pathname) };
+        }),
+      selector,
+    );
+}
+
+/** The centre of each print matching `selector`. */
+function atCentreOf(selector: string): SpotFinder<Spot & { src: string }> {
+  return (page) =>
+    table(page).evaluate(
+      (table, selector) =>
+        [...table.querySelectorAll(selector)].map((print) => {
+          const photo = print.querySelector("img")!;
+          const box = photo.getBoundingClientRect();
+          return { point: { x: box.x + box.width / 2, y: box.y + box.height / 2 }, src: decodeURI(new URL(photo.src).pathname) };
+        }),
+      selector,
+    );
+}
+
+/** A point on the bare table just past the top edge of each pinned print, within its pin's image, above the head. */
+const pastPinnedEdge: SpotFinder<Spot> = (page) =>
+  table(page).evaluate((table) =>
+    [...table.querySelectorAll(".pin")].flatMap((pin) => {
+      const print = pin.closest(".print") as HTMLElement;
+      const { a, b } = new DOMMatrix(getComputedStyle(print).transform);
+      const angle = Math.atan2(b, a);
+      const centreOf = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      const printCentre = centreOf(print);
+      const pinCentre = centreOf(pin);
+      const toPrint = (x: number, y: number) => ({
+        x: Math.cos(angle) * x + Math.sin(angle) * y,
+        y: -Math.sin(angle) * x + Math.cos(angle) * y,
+      });
+      const pinOnPrint = toPrint(pinCentre.x - printCentre.x, pinCentre.y - printCentre.y);
+      const pinTop = pinOnPrint.y - (pin as HTMLElement).offsetHeight / 2;
+      const printTop = -print.offsetHeight / 2;
+      if (pinTop > printTop - 2) return [];
+      const y = (pinTop + printTop) / 2;
+      const point = {
+        x: printCentre.x + Math.cos(angle) * pinOnPrint.x - Math.sin(angle) * y,
+        y: printCentre.y + Math.sin(angle) * pinOnPrint.x + Math.cos(angle) * y,
+      };
+      return [{ point, src: null }];
+    }),
+  );
+
+/** The lifted print's crease and tear, like those of a print on the table, and whether it has a pin or tape. */
+async function liftedWear(page: Page) {
+  return liftedPrint(page).evaluate((figure) => {
+    const crease = figure.querySelector(".crease") as HTMLImageElement | null;
+    const tear = figure.querySelector(".tear") as HTMLImageElement | null;
+    const photo = figure.querySelector("img:not([aria-hidden])")!;
+    return {
+      crease: crease && { src: decodeURI(new URL(crease.src).pathname), transform: getComputedStyle(crease).transform },
+      tear: tear && { src: decodeURI(new URL(tear.src).pathname), mask: getComputedStyle(photo).maskImage },
+      pinned: figure.querySelector(".pin") !== null,
+      taped: figure.querySelector(".tape") !== null,
+    };
+  });
+}
+
+/** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
+async function tableTexture(page: Page) {
+  return table(page).evaluate(async (table) => {
+    const textured = [table, ...table.querySelectorAll("*")].find((element) =>
+      getComputedStyle(element).backgroundImage.startsWith("url("),
+    );
+    if (!textured) throw new Error("no element on the table has a texture image");
+    const style = getComputedStyle(textured);
+    const image = new Image();
+    image.src = style.backgroundImage.slice(5, -2);
+    const loaded = await image.decode().then(
+      () => image.naturalWidth > 0,
+      () => false,
+    );
+    const box = textured.getBoundingClientRect();
+    return {
+      colour: getComputedStyle(table).backgroundColor,
+      texture: { loaded, x: Math.round(box.x), y: Math.round(box.y), size: parseFloat(style.backgroundSize) },
+    };
+  });
+}
+
+test.describe("table page as served (JavaScript disabled)", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("a visible list links to every menu gallery and no table is shown", async ({ page }) => {
+    await page.goto("/table/");
+    const galleryList = page.getByRole("navigation", { name: "Galleries" });
+
+    await expect(galleryList).toBeVisible();
+    const links = await galleryList.getByRole("link").evaluateAll((links) =>
+      links.map((link) => ({ name: link.textContent, path: new URL((link as HTMLAnchorElement).href).pathname })),
+    );
+    expect(links).toEqual(menuGalleries.map((gallery) => ({ name: gallery.name, path: `/${gallery.slug}/` })));
+    await expect(page.getByRole("region", { name: "Prints" })).toBeHidden();
+  });
+
+  test('the table holds every photo of every gallery except those marked "table": false', async ({ page }) => {
+    await page.goto("/table/");
+    const galleries: { slug: string; photos: { thumb: string }[] }[] = JSON.parse(
+      (await page.locator("#table-galleries").textContent())!,
+    );
+
+    const onTable = galleries.flatMap((gallery) => gallery.photos.map((photo) => `${gallery.slug}/${decodeURI(photo.thumb)}`));
+    const expected = Object.entries(photoLists).flatMap(([slug, photos]) =>
+      photos.filter((photo) => photo.table !== false).map((photo) => `${slug}/${photo.thumb}`),
+    );
+    expect(onTable.sort()).toEqual(expected.sort());
+  });
+
+  test("has the shared header and footer", async ({ page }) => {
+    await page.goto("/table/");
+    await expectSharedHeader(page);
+    await expectSharedFooter(page);
+  });
+
+  test("has its own title and description", async ({ page }) => {
+    await page.goto("/table/");
+
+    await expect(page).toHaveTitle("Table | carrels.photography");
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /photo by Alexander Carrels as prints/);
+  });
+});
+
+test.describe("table page on a desktop", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("shows thumbnails with alt text on load", async ({ page }) => {
+    await openTable(page);
+    const prints = await printsInView(page);
+
+    expect(prints.length).toBeGreaterThan(8);
+    expect(prints.filter((print) => !thumbnails.has(print.src))).toEqual([]);
+    expect(prints.filter((print) => print.alt.trim() === "")).toEqual([]);
+  });
+
+  test("visits with the same Math.random show the same prints and gallery notes in the same places, stacked, shadowed, pinned and worn alike", async ({
+    page,
+    context,
+  }) => {
+    await openTable(page);
+    const secondVisit = await context.newPage();
+    await openTable(secondVisit);
+
+    expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
+    expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+    expect(await renderedWearAndPins(secondVisit)).toEqual(await renderedWearAndPins(page));
+    const { notes } = await renderedPrintsAndNotes(page, { x: 0, y: 0 });
+    expect(notes.length).toBeGreaterThan(0);
+    expect((await renderedPrintsAndNotes(secondVisit, { x: 0, y: 0 })).notes).toEqual(notes);
+  });
+
+  test("of two prints in the same chunk, the one lying higher casts the longer, softer shadow", async ({ page }) => {
+    await openTable(page);
+    const prints = await printDepths(page);
+    const pairs = prints.flatMap((higher) =>
+      prints.filter((lower) => lower.chunk === higher.chunk && lower.stack < higher.stack).map((lower) => ({ higher, lower })),
+    );
+
+    expect(pairs.length).toBeGreaterThan(10);
+    for (const { higher, lower } of pairs) {
+      expect(higher.shadow.blur, `${higher.src} over ${lower.src}`).toBeGreaterThan(lower.shadow.blur);
+      expect(higher.shadow.offset, `${higher.src} over ${lower.src}`).toBeGreaterThan(lower.shadow.offset);
+    }
+  });
+
+  test("each visit starts at a point on the table chosen by Math.random", async ({ page, context }) => {
+    await openTable(page, { seed: 42 });
+    const otherSeed = await context.newPage();
+    await openTable(otherSeed, { seed: 7 });
+
+    expect((await printsInView(otherSeed)).map((print) => print.src)).not.toEqual(
+      (await printsInView(page)).map((print) => print.src),
+    );
+  });
+
+  test("each gallery's prints lie together: most of a print's nearest neighbours come from its own gallery", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+    expect(prints.length).toBe(thumbnailsOnTable.size);
+
+    const neighbours = 6;
+    const sameGallery = prints.map((print) => {
+      const nearest = prints
+        .filter((other) => other !== print)
+        .sort((a, b) => distanceOnTile(print, a, size) - distanceOnTile(print, b, size))
+        .slice(0, neighbours);
+      return nearest.filter((other) => other.gallery === print.gallery).length / neighbours;
+    });
+    const share = sameGallery.reduce((sum, value) => sum + value, 0) / prints.length;
+    // Mixed at random, a print's neighbours would come from its gallery about 8% of the time.
+    expect(share).toBeGreaterThan(0.5);
+  });
+
+  test("no print lies far from the rest of its gallery: each gallery's prints form one group on the tile", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    // Two prints are close when their centres are within about two and a half prints' width of each other.
+    const close = 600;
+    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+      const group = new Set([galleryPrints[0]]);
+      for (const print of group) {
+        for (const other of galleryPrints) if (distanceOnTile(print, other, size) < close) group.add(other);
+      }
+      expect(group.size, gallery).toBe(galleryPrints.length);
+    }
+  });
+
+  test("the table has no large empty patch: every stretch of it three prints wide and high holds some", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    // About three prints wide and high on a desktop, so it holds about nine; a gallery note keeps two of them free,
+    // and the prints around it lie a little away from it.
+    const stretch = 690;
+    let fewest = Infinity;
+    for (let top = 0; top < size; top += stretch / 6) {
+      for (let left = 0; left < size; left += stretch / 6) {
+        const inside = prints.filter((print) => {
+          const x = modulo(print.x - left, size);
+          const y = modulo(print.y - top, size);
+          return x < stretch && y < stretch;
+        });
+        fewest = Math.min(fewest, inside.length);
+      }
+    }
+    expect(fewest).toBeGreaterThanOrEqual(2);
+  });
+
+  test("each gallery on the table has one handwritten, slightly tilted note per tile, with its menu name, amid its prints and never under one", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const { size, prints, notes } = await mapTheTile(page);
+    const galleriesOnTable = portfolio.galleries.filter((gallery) => prints.some((print) => print.gallery === gallery.slug));
+
+    expect(galleriesOnTable.length).toBeGreaterThan(10);
+    expect(notes.map((note) => note.path).sort()).toEqual(galleriesOnTable.map((gallery) => `/${gallery.slug}/`).sort());
+    const tilts = notes.map((note) => Math.abs(note.tilt));
+    expect(Math.max(...tilts)).toBeLessThanOrEqual(8);
+    expect(tilts.filter((tilt) => tilt > 1).length).toBeGreaterThan(notes.length / 2);
+    for (const gallery of galleriesOnTable) {
+      const note = notes.find((candidate) => candidate.path === `/${gallery.slug}/`)!;
+      expect(note.text, gallery.slug).toBe(gallery.name);
+      expect(note.font, gallery.slug).toMatch(/^"Reenie Beanie"/);
+
+      // A note keeps two cells free of prints: 460 × 230 px on a desktop.
+      const printsInItsCells = prints.filter((print) => {
+        const offset = offsetOnTile(note, print, size);
+        return Math.abs(offset.x) < 230 && Math.abs(offset.y) < 115;
+      });
+      expect(printsInItsCells.map((print) => print.src), gallery.slug).toEqual([]);
+
+      // The note lies about as near the middle as its gallery's most central print: on average no further from the others.
+      const own = prints.filter((print) => print.gallery === gallery.slug);
+      const meanDistance = (from: Placed) => own.reduce((sum, print) => sum + distanceOnTile(from, print, size), 0) / own.length;
+      const mostCentral = Math.min(...own.map(meanDistance));
+      expect(meanDistance(note), gallery.slug).toBeLessThan(mostCentral * 1.15);
+    }
+  });
+
+  test("the table fills the space between header and footer", async ({ page }) => {
+    await openTable(page);
+    const header = await page.locator("header").boundingBox();
+    const footer = await page.locator("footer").boundingBox();
+    const tableBox = await table(page).boundingBox();
+
+    expect(tableBox).toEqual({ x: 0, y: header!.height, width: 1280, height: footer!.y - header!.height });
+    expect(footer!.y + footer!.height).toBe(800);
+  });
+
+  test("the table is a light, not white, surface with a grain texture that loads", async ({ page }) => {
+    await openTable(page);
+    const surface = await tableTexture(page);
+
+    expect(surface.colour).not.toBe("rgb(255, 255, 255)");
+    expect(surface.colour).not.toBe("rgba(0, 0, 0, 0)");
+    expect(surface.texture.loaded).toBe(true);
+  });
+
+  test("the grain moves with the prints when the table is dragged", async ({ page }) => {
+    await openTable(page);
+    const before = (await tableTexture(page)).texture;
+
+    await drag(page, { x: 640, y: 400 }, { x: -37, y: -23 });
+
+    const after = (await tableTexture(page)).texture;
+    const shift = (from: number, to: number) => (((to - from) % before.size) + before.size) % before.size;
+    expect(shift(before.x, after.x)).toBe(before.size - 37);
+    expect(shift(before.y, after.y)).toBe(before.size - 23);
+  });
+
+  test("each print is off-white paper of its own tone, with a faint sheen and a shadow of several layers", async ({ page }) => {
+    await openTable(page);
+    const papers = await printPapers(page);
+
+    for (const paper of papers) {
+      expect(Math.min(...paper.tone), paper.src).toBeGreaterThanOrEqual(235);
+      expect(paper.sheen, paper.src).toContain("linear-gradient");
+      expect(paper.shadowLayers, paper.src).toBeGreaterThanOrEqual(3);
+    }
+    expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
+  });
+
+  test("about 1 print in 10 has a strip of tape, and every tape image loads", async ({ page }) => {
+    await openTable(page);
+    const taped = new Map<string, boolean>();
+    await page.mouse.move(640, 400);
+    for (let row = 0; row < 4; row++) {
+      for (let column = 0; column < 5; column++) {
+        for (const print of await renderedTape(page)) taped.set(print.src, print.taped);
+        await page.mouse.wheel(1280, 0);
+      }
+      await page.mouse.wheel(-5 * 1280, 800);
+    }
+
+    const share = [...taped.values()].filter(Boolean).length / taped.size;
+    expect(taped.size).toBeGreaterThan(300);
+    expect(share).toBeGreaterThan(0.06);
+    expect(share).toBeLessThan(0.14);
+    const tapeLoads = await table(page)
+      .locator(".tape")
+      .evaluateAll((tapes) => Promise.all(tapes.map((tape) => (tape as HTMLImageElement).decode().then(() => true, () => false))));
+    expect(tapeLoads.length).toBeGreaterThan(0);
+    expect(tapeLoads.filter((loaded) => !loaded)).toEqual([]);
+  });
+
+  test("about 1 print in 6 is creased, in different ways but all lit from the same side, and every crease image loads", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const creased = wear.filter((print) => print.crease);
+    expect(wear.length).toBeGreaterThan(300);
+    expect(creased.length / wear.length).toBeGreaterThan(0.11);
+    expect(creased.length / wear.length).toBeLessThan(0.22);
+    expect(new Set(creased.map((print) => print.crease!.src)).size).toBeGreaterThanOrEqual(6);
+    expect(creased.filter((print) => print.crease!.transform !== "none")).toEqual([]);
+    const loads = await allLoad(page, ".crease");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
+  test("about 1 print in 6 is pinned, never also taped, and every pin image loads", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const pinned = wear.filter((print) => print.pin);
+    expect(pinned.length / wear.length).toBeGreaterThan(0.11);
+    expect(pinned.length / wear.length).toBeLessThan(0.22);
+    expect(pinned.filter((print) => print.taped)).toEqual([]);
+    expect(new Set(pinned.map((print) => print.pin!.src)).size).toBe(4);
+    expect(new Set(pinned.map((print) => Math.round(print.pin!.x * 2)))).toEqual(new Set([0, 1, 2]));
+    expect(Math.max(...pinned.map((print) => print.pin!.y))).toBeLessThan(0.15);
+    const loads = await allLoad(page, ".pin");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
+  test("about 1 print in 8 is torn, on every edge and in different shapes, never deeper than a tenth of its width, with the table showing through", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const torn = wear.filter((print) => print.tear);
+    expect(torn.length / wear.length).toBeGreaterThan(0.085);
+    expect(torn.length / wear.length).toBeLessThan(0.165);
+    expect(new Set(torn.map((print) => print.tornEdge))).toEqual(new Set(["top", "bottom", "left", "right"]));
+    expect(Math.max(...torn.map((print) => print.tornDepth!))).toBeLessThan(0.105);
+    expect(new Set(torn.map((print) => print.tear!.src)).size).toBeGreaterThanOrEqual(10);
+    const gaps = new Set(torn.map((print) => print.tear!.mask.match(/url\("([^"]+)"\)/)?.[1]));
+    expect(gaps).not.toContain(undefined);
+    const gapLoads = await page.evaluate(
+      (urls) => Promise.all(urls.map((url) => Object.assign(new Image(), { src: url }).decode().then(() => true, () => false))),
+      [...gaps] as string[],
+    );
+    expect(gapLoads.filter((loaded) => !loaded)).toEqual([]);
+    const loads = await allLoad(page, ".tear");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
+  test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {
+    await openTable(page);
+    const { point, src } = await searchTable(page, "tape", onTape);
+    expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
+
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(photoOf(src).grid);
+    await page.keyboard.press("Escape");
+    await expect(liftedPrint(page)).toBeHidden();
+
+    const before = (await printWithSource(page, src))!;
+    await drag(page, point, { x: -100, y: 40 });
+    await expect(liftedPrint(page)).toBeHidden();
+    expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
+  });
+
+  for (const [what, selector] of [
+    ["a pin", ".pin"],
+    ["creases", ".crease"],
+  ] as const) {
+    test(`clicking or dragging over ${what} still lifts the print or pans`, async ({ page }) => {
+      await openTable(page);
+      const { point, src } = await searchTable(page, selector, onPart(selector));
+
+      await page.mouse.click(point.x, point.y);
+      await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(photoOf(src).grid);
+      await page.keyboard.press("Escape");
+      await expect(liftedPrint(page)).toBeHidden();
+
+      const before = (await printWithSource(page, src))!;
+      await drag(page, point, { x: -100, y: 40 });
+      await expect(liftedPrint(page)).toBeHidden();
+      expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
+    });
+  }
+
+  test("a pin catches no clicks past its print's edge, where the table shows", async ({ page }) => {
+    await openTable(page);
+    const { point } = await searchTable(page, "pin reaching past its print", pastPinnedEdge);
+
+    await page.mouse.click(point.x, point.y);
+    await expect(liftedPrint(page)).toHaveCount(0);
+  });
+
+  test("a lifted print keeps its creases and tear, but not its pin or tape", async ({ page }) => {
+    await openTable(page);
+
+    for (const selector of [".print:has(.crease)", ".print:has(.tear):has(.pin, .tape)"]) {
+      const { point, src } = await searchTable(page, selector, atCentreOf(selector));
+      const onTable = (await renderedWearAndPins(page)).find((print) => print.src === src)!;
+      await page.mouse.click(point.x, point.y);
+      await liftFinished(page);
+
+      expect(await liftedWear(page), src).toEqual({ crease: onTable.crease, tear: onTable.tear, pinned: false, taped: false });
+      await page.keyboard.press("Escape");
+      await expect(liftedPrint(page)).toBeHidden();
+    }
+  });
+
+  test("wear and pins are hidden from assistive technology", async ({ page }) => {
+    await openTable(page);
+    await wearAndPinsAcrossTheTile(page);
+
+    expect(await table(page).locator(".crease, .tear, .pin").count()).toBeGreaterThan(0);
+    expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
+  });
+
+  test("the portfolio menu opens over the table", async ({ page }) => {
+    await openTable(page);
+    await page.getByRole("button", { name: "Portfolio" }).click();
+
+    await page.locator("header").getByRole("link", { name: "Analog", exact: true }).click();
+    await expect(page).toHaveURL("/analog/");
+  });
+
+  test("dragging moves the prints with the pointer", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 400 && print.y > 300)!;
+
+    await drag(page, { x: 640, y: 400 }, { x: -300, y: -200 });
+
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 300, y: print.y - 200 });
+  });
+
+  test("clicking a print lifts it with its grid image and a caption linking to its gallery", async ({ page }) => {
+    await openTable(page);
+    const { point, photo } = await printPoint(page, (photo) => photo.title !== "");
+
+    await page.mouse.click(point.x, point.y);
+
+    const lifted = liftedPrint(page);
+    await expect(lifted).toBeVisible();
+    await expect.poll(() => imagePath(lifted.getByRole("img"))).toBe(photo.grid);
+    await expect(lifted.locator("figcaption")).toHaveText(`${photo.title} · ${photo.galleryName} →`);
+    await expect(lifted.getByRole("link")).toHaveAccessibleName(photo.galleryName);
+    await expect(lifted.getByRole("link")).toHaveAttribute("href", `/${photo.slug}/`);
+  });
+
+  test("an untitled print's caption shows only the link to its gallery", async ({ page }) => {
+    await openTable(page);
+    const { point, photo } = await printPoint(page, (photo) => photo.title === "");
+
+    await page.mouse.click(point.x, point.y);
+
+    await expect(liftedPrint(page).locator("figcaption")).toHaveText(`${photo.galleryName} →`);
+  });
+
+  test("clicking a gallery note opens its gallery, and so does a movement of a few pixels", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+
+    await page.mouse.click(note.point.x, note.point.y);
+    await expect(page).toHaveURL(note.path);
+
+    await page.goBack();
+    await expect(table(page).getByRole("img").first()).toBeVisible();
+    const again = await noteInView(page);
+    await drag(page, again.point, { x: 4, y: 0 });
+    await expect(page).toHaveURL(again.path);
+  });
+
+  test("a drag that starts on a gallery note pans the table and opens nothing", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+    const print = (await settledPrintsInView(page)).find((print) => print.x > 250 && print.y > 150)!;
+
+    await drag(page, note.point, { x: -200, y: -100 });
+    await page.waitForTimeout(300);
+
+    expect(new URL(page.url()).pathname).toBe("/table/");
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 200, y: print.y - 100 });
+  });
+
+  test("a click on a gallery note without any pointer, as a screen reader sends, opens its gallery", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+
+    await table(page).evaluate((table, path) => {
+      const link = [...table.querySelectorAll("a")].find((candidate) => new URL(candidate.href).pathname === path)!;
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    }, note.path);
+
+    await expect(page).toHaveURL(note.path);
+  });
+
+  for (const [how, click] of Object.entries({
+    "Ctrl- or Cmd-click": async (page: Page, point: Point) => {
+      await page.keyboard.down("ControlOrMeta");
+      await page.mouse.click(point.x, point.y);
+      await page.keyboard.up("ControlOrMeta");
+    },
+    "Shift-click": async (page: Page, point: Point) => {
+      await page.keyboard.down("Shift");
+      await page.mouse.click(point.x, point.y);
+      await page.keyboard.up("Shift");
+    },
+    "a middle click": (page: Page, point: Point) => page.mouse.click(point.x, point.y, { button: "middle" }),
+  })) {
+    test(`${how} on a gallery note opens its gallery in a new tab or window and leaves the table`, async ({ page, context }) => {
+      await openTable(page);
+      const note = await noteInView(page);
+
+      const opened = context.waitForEvent("page");
+      await click(page, note.point);
+
+      await expect(await opened).toHaveURL(note.path);
+      expect(new URL(page.url()).pathname).toBe("/table/");
+    });
+  }
+
+  test("a gallery note is a link named after its gallery; Tab reaches it in view and Enter opens the gallery", async ({ page }) => {
+    await openTable(page);
+    const focusedNote = () =>
+      page.evaluate(() => {
+        const note = document.activeElement?.closest(".light-table a") as HTMLAnchorElement | null;
+        if (!note) return null;
+        const box = note.getBoundingClientRect();
+        return {
+          path: new URL(note.href).pathname,
+          text: note.textContent,
+          inView: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+        };
+      });
+    for (let presses = 0; presses < 400 && !(await focusedNote()); presses++) await page.keyboard.press("Tab");
+    const focused = await focusedNote();
+    expect(focused).toMatchObject({ inView: true });
+    const gallery = portfolio.galleries.find((candidate) => `/${candidate.slug}/` === focused!.path)!;
+    await expect(table(page).getByRole("link", { name: gallery.name, exact: true }).first()).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(focused!.path);
+  });
+
+  test("with a print lifted, gallery notes dim with the table, and clicking one puts the print back without leaving the page", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+    // Move the note to the left of the view, clear of a lifted portrait print in the middle.
+    await page.mouse.wheel(note.point.x - 200, note.point.y - 450);
+    const noteBox = await table(page).evaluate((table) => {
+      const note = document.elementFromPoint(200, 450)!.closest("a")!;
+      const box = note.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    });
+    const before = await brightness(page, noteBox);
+    const historyLength = await page.evaluate(() => history.length);
+
+    const { point } = await printPoint(page, (photo) => photo.height > photo.width);
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+    const liftedBox = (await liftedPrint(page).getByRole("img").boundingBox())!;
+    expect(liftedBox.x).toBeGreaterThan(noteBox.x + noteBox.width);
+    await expect.poll(() => brightness(page, noteBox)).toBeLessThan(before * 0.7);
+
+    await page.mouse.click(200, 450);
+    await expect(liftedPrint(page)).toBeHidden();
+    expect(new URL(page.url()).pathname).toBe("/table/");
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  });
+
+  test("a movement of a few pixels still lifts, a longer drag does not", async ({ page }) => {
+    await openTable(page);
+    const { point, photo } = await printPoint(page, () => true);
+
+    await drag(page, point, { x: 4, y: 0 });
+    await expect(liftedPrint(page).getByRole("img")).toHaveAttribute("alt", photo.alt || photo.title || /./);
+    await page.keyboard.press("Escape");
+    await expect(liftedPrint(page)).toBeHidden();
+
+    await drag(page, point, { x: 12, y: 0 });
+    await page.waitForTimeout(300);
+    await expect(liftedPrint(page)).toBeHidden();
+  });
+
+  test("clicking another print while one is lifted swaps to it", async ({ page }) => {
+    await openTable(page);
+    const first = await printPoint(page, (photo) => photo.title !== "");
+    await page.mouse.click(first.point.x, first.point.y);
+    await liftFinished(page);
+    const second = await printPoint(page, (photo) => photo.thumb !== first.photo.thumb);
+
+    await page.mouse.click(second.point.x, second.point.y);
+
+    await expect(liftedPrint(page)).toHaveCount(1);
+    await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(second.photo.grid);
+  });
+
+  for (const [way, putBack] of Object.entries({
+    "pressing Esc": (page: Page) => page.keyboard.press("Escape"),
+    "clicking the table": async (page: Page) => {
+      const point = await emptyPoint(page);
+      await page.mouse.click(point.x, point.y);
+    },
+    "starting a drag": (page: Page) => drag(page, { x: 20, y: 400 }, { x: 0, y: 100 }),
+    "scrolling the wheel": async (page: Page) => {
+      await page.mouse.move(20, 400);
+      await page.mouse.wheel(0, 100);
+    },
+    "pressing an arrow key": (page: Page) => page.keyboard.press("ArrowDown"),
+  })) {
+    test(`${way} puts the lifted print back`, async ({ page }) => {
+      await openTable(page);
+      const { point, photo } = await printPoint(page, () => true);
+      await page.mouse.click(point.x, point.y);
+      await liftFinished(page);
+
+      await putBack(page);
+
+      await expect(liftedPrint(page)).toBeHidden();
+      expect((await printsInView(page)).map((print) => print.src)).toContain(`/${photo.slug}/images/${photo.thumb}`);
+    });
+  }
+
+  test("wheeling several screens away and back leaves no print both lifted and on the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    await page.mouse.move(20, 400);
+    for (let screens = 0; screens < 4; screens++) await page.mouse.wheel(1280, 0);
+    for (let screens = 0; screens < 4; screens++) await page.mouse.wheel(-1280, 0);
+
+    await expect(liftedPrint(page)).toBeHidden();
+    await expect(table(page).locator(".is-lifted")).toHaveCount(0);
+  });
+
+  test("a drag that puts the print back also pans the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+    await page.mouse.click(point.x, point.y);
+    const print = (await printsInView(page)).find((print) => print.x < 800 && print.y < 400)!;
+
+    await drag(page, { x: 20, y: 400 }, { x: 200, y: 100 });
+
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x + 200, y: print.y + 100 });
+  });
+
+  test("Tab reaches a print in view, Enter lifts it and Esc puts it back", async ({ page }) => {
+    await openTable(page);
+    const focusedPrint = () =>
+      page.evaluate(() => {
+        const print = document.activeElement?.closest(".light-table img") as HTMLImageElement | null;
+        if (!print) return null;
+        const box = print.getBoundingClientRect();
+        return {
+          src: decodeURI(new URL(print.src).pathname),
+          inView: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+        };
+      });
+    for (let presses = 0; presses < 40 && !(await focusedPrint()); presses++) await page.keyboard.press("Tab");
+    const focused = await focusedPrint();
+    expect(focused).toMatchObject({ inView: true });
+
+    await page.keyboard.press("Enter");
+    await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(photoOf(focused!.src).grid);
+
+    await page.keyboard.press("Escape");
+    await expect(liftedPrint(page)).toBeHidden();
+    expect(await focusedPrint()).toEqual(focused);
+  });
+
+  test("a print with keyboard focus comes to the top of its chunk, so its outline shows", async ({ page }) => {
+    await openTable(page);
+    for (let presses = 0; presses < 40; presses++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement?.matches(".light-table img"))) break;
+    }
+
+    const stacking = await page.evaluate(() => {
+      const focused = document.activeElement!.closest(".print")!;
+      const others = [...focused.closest(".chunk")!.querySelectorAll(".print")].filter((print) => print !== focused);
+      return { focused: Number(getComputedStyle(focused).zIndex), highestOther: Math.max(...others.map((print) => Number(getComputedStyle(print).zIndex))) };
+    });
+    expect(stacking.focused).toBeGreaterThan(stacking.highestOther);
+  });
+
+  test("lifting leaves the URL and history unchanged", async ({ page }) => {
+    await openTable(page);
+    const historyLength = await page.evaluate(() => history.length);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    await expect(liftedPrint(page)).toBeVisible();
+
+    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/table/");
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  });
+
+  test("lifting is animated", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+
+    expect(await liftedPrint(page).evaluate((figure) => figure.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  });
+
+  test("a lifted print casts the deepest shadow on the page, growing from its shadow on the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    const shadowAnimation = await liftedPrint(page).evaluate((figure) =>
+      figure
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
+        .find((keyframes) => keyframes.some((keyframe) => "boxShadow" in keyframe)),
+    );
+    await liftFinished(page);
+
+    expect(shadowAnimation).toBeDefined();
+    const [onTable, lifted] = [shadowAnimation![0], shadowAnimation!.at(-1)!].map((keyframe) => parseShadow(String(keyframe.boxShadow)));
+    // The first keyframe is scaled down to the print's size on the table, and its shadow with it.
+    const startScale = Number(String(shadowAnimation![0].transform).match(/scale\(([\d.]+)\)/)![1]);
+    expect(lifted.blur).toBeGreaterThan(onTable.blur * startScale);
+    const liftedShadow = parseShadow(await liftedPrint(page).getByRole("img").evaluate((image) => getComputedStyle(image).boxShadow));
+    const onTheTable = await printDepths(page);
+    expect(liftedShadow.blur).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.blur)));
+    expect(liftedShadow.offset).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.offset)));
+  });
+
+  test("a lifting print's shadow starts out looking just like its shadow on the table", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    const start = await liftedPrint(page).evaluate((figure) => {
+      const keyframes = figure
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
+        .find((candidate) => candidate.some((keyframe) => "boxShadow" in keyframe))!;
+      return {
+        boxShadow: String(keyframes[0].boxShadow),
+        scale: Number(String(keyframes[0].transform).match(/scale\(([\d.]+)\)/)![1]),
+        source: getComputedStyle(document.querySelector(".light-table .is-lifted")!).boxShadow,
+      };
+    });
+
+    const onScreen = parseShadow(start.boxShadow);
+    const source = parseShadow(start.source);
+    expect(start.scale).toBeLessThan(1);
+    expect(onScreen.blur * start.scale).toBeCloseTo(source.blur, 0);
+    expect(onScreen.offset * start.scale).toBeCloseTo(source.offset, 0);
+  });
+
+  test.describe("with reduced motion preferred", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("lifting and putting back happen without animation", async ({ page }) => {
+      await openTable(page);
+      const { point } = await printPoint(page, () => true);
+
+      await page.mouse.click(point.x, point.y);
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+
+      await page.keyboard.press("Escape");
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await expect(liftedPrint(page)).toHaveCount(0);
+    });
+  });
+
+  test("releasing a fast drag keeps the table moving in the same direction until it stops", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 700 && print.x < 1000)!;
+
+    await fling(page, { x: 640, y: 400 }, { x: -200, y: 0 });
+    await settledPrintsInView(page);
+
+    const moved = await printWithSource(page, print.src);
+    expect(moved!.x).toBeLessThan(print.x - 300);
+    expect(moved!.y).toBe(print.y);
+  });
+
+  test("pressing on the table stops it moving", async ({ page }) => {
+    await openTable(page);
+
+    await fling(page, { x: 640, y: 400 }, { x: -200, y: 0 });
+    await page.mouse.down();
+    const held = await printsInView(page);
+    await page.waitForTimeout(300);
+
+    expect(await printsInView(page)).toEqual(held);
+    await page.mouse.up();
+  });
+
+  test("with reduced motion, the table stops as soon as a fast drag is released", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 400 && print.y > 300)!;
+
+    await fling(page, { x: 640, y: 400 }, { x: -300, y: -200 });
+
+    const moved = (await settledPrintsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 300, y: print.y - 200 });
+  });
+
+  test("the scroll wheel or trackpad pans the table and does not scroll the page", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 400 && print.y > 300)!;
+
+    await page.mouse.move(640, 400);
+    await page.mouse.wheel(200, 150);
+
+    await expect
+      .poll(async () => (await printsInView(page)).find((candidate) => candidate.src === print.src))
+      .toMatchObject({ x: print.x - 200, y: print.y - 150 });
+    expect(await page.evaluate(() => [scrollX, scrollY, document.scrollingElement!.scrollTop])).toEqual([0, 0, 0]);
+  });
+
+  test("the arrow keys pan the table", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 400 && print.y > 300)!;
+
+    await page.keyboard.press("ArrowRight");
+    const afterRight = (await settledPrintsInView(page)).find((candidate) => candidate.src === print.src)!;
+    expect(afterRight.x).toBeLessThan(print.x);
+    expect(afterRight.y).toBe(print.y);
+
+    await page.keyboard.press("ArrowDown");
+    const afterDown = (await settledPrintsInView(page)).find((candidate) => candidate.src === print.src)!;
+    expect(afterDown.x).toBe(afterRight.x);
+    expect(afterDown.y).toBeLessThan(afterRight.y);
+  });
+
+  test("the arrow keys leave the table alone while focus is outside it", async ({ page }) => {
+    await openTable(page);
+    const before = await printsInView(page);
+
+    await page.locator("header").getByRole("link").first().focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+
+    expect(await settledPrintsInView(page)).toEqual(before);
+  });
+
+  test("a hint to drag shows on load and goes after the first drag", async ({ page }) => {
+    await openTable(page);
+    const hint = table(page).getByText("Drag to explore");
+    await expect(hint).toBeVisible();
+
+    await drag(page, { x: 640, y: 400 }, { x: -100, y: 0 });
+
+    await expect(hint).toBeHidden();
+  });
+
+  test("the hint does not show over a lifted print", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+
+    // Well before the hint would go by itself.
+    await expect(table(page).getByText("Drag to explore")).toHaveCSS("opacity", "0", { timeout: 1500 });
+  });
+
+  test("the hint goes after the first pan with the arrow keys", async ({ page }) => {
+    await openTable(page);
+    await expect(table(page).getByText("Drag to explore")).toBeVisible();
+
+    await page.keyboard.press("ArrowLeft");
+
+    await expect(table(page).getByText("Drag to explore")).toBeHidden();
+  });
+
+  test("the hint goes by itself after about four seconds", async ({ page }) => {
+    await page.clock.install();
+    await openTable(page);
+    const hint = table(page).getByText("Drag to explore");
+    await page.clock.runFor(3000);
+    await expect(hint).toBeVisible();
+
+    await page.clock.runFor(1500);
+
+    await expect(hint).toBeHidden();
+  });
+
+  for (const [direction, step] of Object.entries({
+    left: { x: 600, y: 0 },
+    down: { x: 0, y: -400 },
+    "up and to the right": { x: -500, y: 300 },
+  })) {
+    test(`panning several tiles ${direction} keeps showing prints with a bounded number in the page`, async ({ page }) => {
+      await openTable(page);
+      const counts = [];
+      for (let distance = 0; distance < 25_000; distance += Math.hypot(step.x, step.y)) {
+        await drag(page, { x: 640 - step.x / 2, y: 400 - step.y / 2 }, step);
+        expect((await printsInView(page)).length).toBeGreaterThan(4);
+        counts.push(await table(page).getByRole("img").count());
+      }
+
+      expect(Math.max(...counts)).toBeLessThan(400);
+    });
+  }
+});
+
+test.describe("table page on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("one-finger drag pans the table and the page does not scroll", async ({ page }) => {
+    await openTable(page);
+    const print = (await printsInView(page)).find((print) => print.x > 150 && print.y > 450)!;
+    const touch = await page.context().newCDPSession(page);
+    const touchAt = (type: string, x: number, y: number) =>
+      touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+
+    await touchAt("touchStart", 200, 600);
+    for (let step = 1; step <= 5; step++) await touchAt("touchMove", 200 - step * 20, 600 - step * 60);
+    await page.waitForTimeout(150);
+    await touchAt("touchEnd", 100, 300);
+
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 100, y: print.y - 300 });
+    expect(await page.evaluate(() => [scrollX, scrollY, document.scrollingElement!.scrollTop])).toEqual([0, 0, 0]);
+  });
+
+  test("tapping a print lifts it to about the width of the screen", async ({ page }) => {
+    await openTable(page);
+    const { point, photo } = await printPoint(page, (photo) => photo.width > photo.height);
+
+    await page.touchscreen.tap(point.x, point.y);
+
+    const image = liftedPrint(page).getByRole("img");
+    await expect.poll(() => imagePath(image)).toBe(photo.grid);
+    await liftFinished(page);
+    const box = (await image.boundingBox())!;
+    expect(box.width / 390).toBeGreaterThan(0.85);
+    expect(box.width / 390).toBeLessThan(0.95);
+    expect(box.x + box.width / 2).toBeCloseTo(195, 0);
+  });
+
+  test("visits with the same Math.random show the same prints, stacked, shadowed, taped, pinned and worn alike", async ({ page, context }) => {
+    await openTable(page);
+    const secondVisit = await context.newPage();
+    await openTable(secondVisit);
+
+    expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
+    expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+    expect(await renderedWearAndPins(secondVisit)).toEqual(await renderedWearAndPins(page));
+  });
+
+  test("prints have a lighter shadow of at most two layers and no sheen", async ({ page }) => {
+    await openTable(page);
+    const papers = await printPapers(page);
+
+    expect(papers.length).toBeGreaterThan(4);
+    for (const paper of papers) {
+      expect(paper.shadowLayers, paper.src).toBeGreaterThanOrEqual(1);
+      expect(paper.shadowLayers, paper.src).toBeLessThanOrEqual(2);
+      expect(paper.sheen, paper.src).toBe("none");
+    }
+  });
+
+  test("prints are smaller than on a desktop", async ({ page }) => {
+    await openTable(page);
+    const longEdges = (await printsInView(page)).map((print) => Math.max(print.width, print.height));
+
+    // The smallest desktop print is 220 px plus its border; tilt widens the boxes measured here a little.
+    expect(Math.max(...longEdges)).toBeLessThan(237);
+  });
+
+  test("gallery notes are scaled down along with the prints", async ({ page, browser }) => {
+    const sizes = async (visit: Page) => {
+      await openTable(visit);
+      await noteInView(visit);
+      return table(visit).evaluate((table) => ({
+        note: parseFloat(getComputedStyle(table.querySelector("a")!).fontSize),
+        prints: Object.fromEntries(
+          [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => [(image as HTMLImageElement).src, (image as HTMLElement).offsetWidth]),
+        ),
+      }));
+    };
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const onDesktop = await sizes(await desktop.newPage());
+    const onPhone = await sizes(page);
+    await desktop.close();
+
+    const shared = Object.keys(onPhone.prints).filter((src) => src in onDesktop.prints);
+    expect(shared.length).toBeGreaterThan(0);
+    const printScale = onPhone.prints[shared[0]] / onDesktop.prints[shared[0]];
+    expect(printScale).toBeLessThan(0.8);
+    expect(onPhone.note / onDesktop.note).toBeCloseTo(printScale, 1);
+  });
+});

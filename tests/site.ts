@@ -7,12 +7,14 @@ import portfolio from "../_data/portfolio.json";
 export type Photo = {
   full: string;
   grid: string;
+  thumb?: string;
   width: number;
   height: number;
   title: string;
   alt: string;
   film?: string;
   format?: string;
+  table?: boolean;
 };
 
 const photoListsDir = join(__dirname, "..", "_data", "photos");
@@ -47,7 +49,10 @@ export function displayOrder(slug: string) {
 
 export const galleryPages = Object.keys(photoLists).map((slug) => `/${slug}/`);
 
-export const publicPages = ["/", "/impressum.html", "/clients/", "/client-gallery/", ...galleryPages];
+export const clientPages = ["/clients/", "/client-gallery/"];
+
+/** Every page the site serves; /table/ is among them but no page links to it. */
+export const publicPages = ["/", "/table/", "/impressum.html", ...clientPages, ...galleryPages];
 
 function sourceFile(path: string) {
   const relative = path.endsWith("/") ? `${path}index.html` : path;

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
 import { displayOrder, galleryLayout, photoLists } from "./site";
@@ -58,6 +60,15 @@ for (const slug of filmStripSlugs) {
       .filter((photo) => !photo.film || !["35mm", "120"].includes(photo.format ?? ""))
       .map((photo) => `${photo.full} (film: ${photo.film}, format: ${photo.format})`);
     expect(incomplete).toEqual([]);
+  });
+}
+
+for (const slug of Object.keys(photoLists)) {
+  test(`every photo in _data/photos/${slug}.json has a thumbnail in ${slug}/images/`, () => {
+    const missing = photoLists[slug]
+      .filter((photo) => !photo.thumb || !existsSync(join(__dirname, "..", slug, "images", photo.thumb)))
+      .map((photo) => `${photo.full} (thumb: ${photo.thumb})`);
+    expect(missing).toEqual([]);
   });
 }
 

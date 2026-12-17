@@ -19,9 +19,10 @@ class PhotoListTestCase(unittest.TestCase):
         self.site = Path(self.tmp.name)
         self.list_file = self.site / "_data" / "photos" / "munich.json"
         self.list_file.parent.mkdir(parents=True)
-        self.list_file.write_text(
-            json.dumps([TRAM, GARDEN, RIVER], indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
+        self.write_photos([TRAM, GARDEN, RIVER])
+
+    def write_photos(self, photos: list[dict]) -> None:
+        self.list_file.write_text(json.dumps(photos, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -50,6 +51,33 @@ class ReorderTest(PhotoListTestCase):
                 with self.assertRaises(photo_list.PhotoListError):
                     photo_list.reorder("munich", order, site_root=self.site)
                 self.assertEqual(self.list_file.read_bytes(), before)
+
+    def test_marks_photos_left_off_the_table_and_clears_the_mark_on_the_others(self) -> None:
+        self.write_photos([TRAM, {**GARDEN, "table": False}, RIVER])
+
+        photo_list.reorder(
+            "munich", ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG"], off_table=["L1009_med.jpg"],
+            site_root=self.site,
+        )
+
+        self.assertEqual(self.saved_photos(), [{**RIVER, "table": False}, TRAM, GARDEN])
+
+    def test_leaves_table_marks_alone_without_a_table_choice(self) -> None:
+        self.write_photos([TRAM, {**GARDEN, "table": False}, RIVER])
+
+        photo_list.reorder("munich", ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG"], site_root=self.site)
+
+        self.assertEqual(self.saved_photos(), [RIVER, TRAM, {**GARDEN, "table": False}])
+
+    def test_rejects_leaving_off_a_photo_that_is_not_in_the_list_and_leaves_the_file_unchanged(self) -> None:
+        before = self.list_file.read_bytes()
+
+        with self.assertRaises(photo_list.PhotoListError):
+            photo_list.reorder(
+                "munich", ["L1000213_med.jpg", "DSC0042_med.JPG", "L1009_med.jpg"], off_table=["NEW_med.jpg"],
+                site_root=self.site,
+            )
+        self.assertEqual(self.list_file.read_bytes(), before)
 
     def test_a_no_op_reorder_leaves_the_file_byte_identical(self) -> None:
         before = self.list_file.read_bytes()
@@ -102,6 +130,45 @@ class ReorderTest(PhotoListTestCase):
             ],
         )
 
+    def test_keeps_table_after_film_and_format(self) -> None:
+        self.list_file.write_text(
+            '[{"crop": 2, "table": false, "format": "120", "film": "Ilford HP5+", "alt": "", "title": "", '
+            '"height": 1, "width": 1, "grid": "A_q80.jpg", "full": "A.jpg"}, '
+            '{"table": false, "full": "B.jpg", "grid": "B_q80.jpg", "width": 1, "height": 1, "title": "", "alt": ""}]',
+            encoding="utf-8",
+        )
+
+        photo_list.reorder("munich", ["B.jpg", "A.jpg"], site_root=self.site)
+
+        self.assertEqual(
+            [list(photo.items()) for photo in self.saved_photos()],
+            [
+                [("full", "B.jpg"), ("grid", "B_q80.jpg"), ("width", 1), ("height", 1), ("title", ""), ("alt", ""),
+                 ("table", False)],
+                [("full", "A.jpg"), ("grid", "A_q80.jpg"), ("width", 1), ("height", 1), ("title", ""), ("alt", ""),
+                 ("film", "Ilford HP5+"), ("format", "120"), ("table", False), ("crop", 2)],
+            ],
+        )
+
+    def test_keeps_thumb_right_after_grid(self) -> None:
+        self.list_file.write_text(
+            '[{"format": "120", "film": "Ilford HP5+", "alt": "", "title": "", "height": 1, "width": 1, '
+            '"thumb": "A_thumb.jpg", "grid": "A_q80.jpg", "full": "A.jpg"}, '
+            '{"full": "B.jpg", "grid": "B_q80.jpg", "width": 1, "height": 1, "title": "", "alt": ""}]',
+            encoding="utf-8",
+        )
+
+        photo_list.reorder("munich", ["B.jpg", "A.jpg"], site_root=self.site)
+
+        self.assertEqual(
+            [list(photo.items()) for photo in self.saved_photos()],
+            [
+                [("full", "B.jpg"), ("grid", "B_q80.jpg"), ("width", 1), ("height", 1), ("title", ""), ("alt", "")],
+                [("full", "A.jpg"), ("grid", "A_q80.jpg"), ("thumb", "A_thumb.jpg"), ("width", 1), ("height", 1),
+                 ("title", ""), ("alt", ""), ("film", "Ilford HP5+"), ("format", "120")],
+            ],
+        )
+
     def test_rejects_galleries_without_a_photo_list(self) -> None:
         for page in ("clients", "client-gallery"):
             (self.site / page).mkdir()
@@ -118,6 +185,15 @@ class ReorderTest(PhotoListTestCase):
 
 
 class AddTest(PhotoListTestCase):
+    def test_keeps_table_marks_on_existing_photos(self) -> None:
+        self.write_photos([TRAM, {**GARDEN, "table": False}, RIVER])
+
+        photo_list.add("munich", [{"full": "A100_med.jpg", "grid": "A100_med_q80.jpg", "width": 1, "height": 1}],
+                       site_root=self.site)
+
+        self.assertEqual(self.saved_photos()[2], {**GARDEN, "table": False})
+        self.assertEqual(list(self.saved_photos()[2])[-1], "table")
+
     def test_puts_new_photos_on_top_in_filename_order(self) -> None:
         new = [
             {"full": "L2000_med.jpg", "grid": "L2000_med_q80.jpg", "width": 1733, "height": 1153},
@@ -238,6 +314,25 @@ class AddTest(PhotoListTestCase):
             [("full", "A1_med.jpg"), ("grid", "A1_med_q80.jpg"), ("width", 1733), ("height", 1153),
              ("title", ""), ("alt", ""), ("film", "Kodak Portra 160"), ("format", "120")],
         )
+
+    def test_writes_thumb_right_after_grid(self) -> None:
+        new = [{"full": "A1_med.jpg", "grid": "A1_med_q80.jpg", "thumb": "A1_thumb.jpg", "width": 1733,
+                "height": 1153, "film": "Kodak Portra 160", "format": "35mm"}]
+
+        photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(
+            list(self.saved_photos()[0].items()),
+            [("full", "A1_med.jpg"), ("grid", "A1_med_q80.jpg"), ("thumb", "A1_thumb.jpg"), ("width", 1733),
+             ("height", 1153), ("title", ""), ("alt", ""), ("film", "Kodak Portra 160"), ("format", "35mm")],
+        )
+
+    def test_writes_no_thumb_when_the_new_photo_has_none(self) -> None:
+        new = [{"full": "A1_med.jpg", "grid": "A1_med_q80.jpg", "width": 1, "height": 1}]
+
+        photo_list.add("munich", new, site_root=self.site)
+
+        self.assertNotIn("thumb", self.saved_photos()[0])
 
     def test_writes_no_film_or_format_when_they_are_missing_or_blank(self) -> None:
         new = [

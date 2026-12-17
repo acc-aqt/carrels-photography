@@ -295,6 +295,10 @@
         --negative-zone: 0.3;
     }
 
+    .film-sheet {
+        --negative-zone: 0.3;
+    }
+
     /* gallery.css makes body a scroll container on phones, which would pin the sticky zone to the top of the page */
     body:has(.film-sheet) {
         overflow: visible;

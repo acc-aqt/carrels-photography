@@ -13,7 +13,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
 FILM_KEYS = ("film", "format")
-PHOTO_KEYS = ("full", "grid", "width", "height", "title", "alt") + FILM_KEYS
+IMAGE_KEYS = ("full", "grid", "thumb")
+TABLE_KEY = "table"
+PHOTO_KEYS = IMAGE_KEYS + ("width", "height", "title", "alt") + FILM_KEYS + (TABLE_KEY,)
 
 
 class PhotoListError(Exception):
@@ -44,14 +46,34 @@ def photo_list_path(gallery: str, site_root: Path = REPO_ROOT) -> Path:
     return known[gallery]
 
 
-def reorder(gallery: str, ordered_full_names: list[str], site_root: Path = REPO_ROOT) -> list[dict]:
+def reorder(
+    gallery: str, ordered_full_names: list[str], off_table: list[str] | None = None, site_root: Path = REPO_ROOT
+) -> list[dict]:
+    """Save the photos in the given order; with off_table, mark exactly those photos "table": false."""
     path = photo_list_path(gallery, site_root)
     photos = load(path)
     require_permutation(photos, ordered_full_names)
     by_full = {photo["full"]: photo for photo in photos}
-    reordered = [by_full[name] for name in ordered_full_names]
+    reordered = [dict(by_full[name]) for name in ordered_full_names]
+    if off_table is not None:
+        set_table_marks(reordered, off_table)
     save(path, photos, reordered)
     return reordered
+
+
+def off_table(photos: list[dict]) -> list[str]:
+    return [photo["full"] for photo in photos if photo.get(TABLE_KEY) is False]
+
+
+def set_table_marks(photos: list[dict], off_table: list[str]) -> None:
+    unknown = sorted(set(off_table) - {photo["full"] for photo in photos})
+    if unknown:
+        raise PhotoListError("Not in the photo list: " + ", ".join(unknown))
+    for photo in photos:
+        if photo["full"] in off_table:
+            photo[TABLE_KEY] = False
+        else:
+            photo.pop(TABLE_KEY, None)
 
 
 def add(gallery: str, new_photos: list[dict], site_root: Path = REPO_ROOT) -> AddResult:
@@ -100,6 +122,8 @@ def photo_entry(photo: dict) -> dict:
         "title": (photo.get("title") or "").strip(),
         "alt": "",
     }
+    if photo.get("thumb"):
+        entry["thumb"] = photo["thumb"]
     for key in FILM_KEYS:
         value = (photo.get(key) or "").strip()
         if value:

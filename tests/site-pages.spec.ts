@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { layoutPages, openPage, publicPages } from "./site";
+import { clientPages, layoutPages, openPage, publicPages } from "./site";
 
 async function internalResourceUrls(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -48,6 +48,7 @@ const unpublishedFiles = [
   "/node_modules/@playwright/test/package.json",
   "/delete_unreferenced_images.py",
   "/extract_gallery.py",
+  "/make_table_textures.py",
   "/photo_list.py",
   "/reorder_gallery.py",
   "/reorder_gallery.js",
@@ -80,4 +81,54 @@ test("no page requests the old portfolio menu file or carries a site-root attrib
 
 test("the old portfolio menu file is not published", async ({ request }) => {
   expect((await request.head("/portfolio-menu.html")).status()).toBe(404);
+});
+
+const carouselFiles = ["/css/swiper.css", "/css/aos.css", "/js/swiper.min.js", "/js/aos.js", "/js/index.js"];
+const tableFiles = ["/css/table.css", "/js/table/table.js"];
+
+test("Swiper, AOS and the carousel load only on /, and the table only on /table/", async ({ page }) => {
+  const loadedOn: Record<string, string[]> = {};
+  let openedPath = "";
+  page.on("request", (request) => {
+    const file = new URL(request.url()).pathname;
+    if (!carouselFiles.includes(file) && !tableFiles.includes(file)) return;
+    loadedOn[file] ??= [];
+    if (!loadedOn[file].includes(openedPath)) loadedOn[file].push(openedPath);
+  });
+
+  for (const path of layoutPages) {
+    openedPath = path;
+    await openPage(page, path, { waitUntil: "load" });
+  }
+
+  expect(loadedOn).toEqual({
+    ...Object.fromEntries(carouselFiles.map((file) => [file, ["/"]])),
+    ...Object.fromEntries(tableFiles.map((file) => [file, ["/table/"]])),
+  });
+});
+
+test("only /table/ and the client pages tell search engines not to index them, /table/ with noindex alone", async ({ request }) => {
+  const robots: Record<string, string | null> = {};
+  for (const path of publicPages) {
+    const html = await (await request.get(path)).text();
+    robots[path] = html.match(/<meta name="robots" content="([^"]*)"/)?.[1] ?? null;
+  }
+
+  const noindexPages: Record<string, string> = {
+    "/table/": "noindex",
+    ...Object.fromEntries(clientPages.map((path) => [path, "noindex,nofollow"])),
+  };
+  expect(robots).toEqual(Object.fromEntries(publicPages.map((path) => [path, noindexPages[path] ?? null])));
+});
+
+test("no page links to the hidden /table/ page", async ({ page }) => {
+  const links: string[] = [];
+  for (const path of publicPages.filter((path) => path !== "/table/")) {
+    await openPage(page, path, { waitUntil: "load" });
+    for (const url of await internalResourceUrls(page)) {
+      const linkedPath = new URL(url).pathname;
+      if (linkedPath.startsWith("/table")) links.push(`${path} -> ${linkedPath}`);
+    }
+  }
+  expect(links).toEqual([]);
 });

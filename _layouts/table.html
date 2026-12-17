@@ -1,0 +1,44 @@
+---
+layout: base
+robots: noindex
+vendor_stylesheets:
+  - https://fonts.googleapis.com/css2?family=Reenie+Beanie&display=swap
+stylesheets:
+  - /css/table.css
+scripts:
+  - /js/menu.js
+module_scripts:
+  - /js/table/table.js
+---
+<main class="table-page">
+  <nav class="gallery-index" aria-label="Galleries">
+    <ul>
+      {%- for gallery in site.data.portfolio.galleries %}
+      {%- if gallery.menu %}
+      <li><a href="{{ gallery.slug | append: '/' | relative_url }}">{{ gallery.name | escape }}</a></li>
+      {%- endif %}
+      {%- endfor %}
+    </ul>
+  </nav>
+
+  <div class="light-table" role="region" aria-label="Prints" hidden></div>
+
+  <script type="application/json" id="table-galleries">
+    [
+    {%- assign separator = "" %}
+    {%- for gallery in site.data.portfolio.galleries %}
+    {%- assign photos = site.data.photos[gallery.slug] %}
+    {%- if photos %}
+    {%- assign gallery_url = gallery.slug | append: "/" | relative_url %}
+    {{ separator }}{"slug": {{ gallery.slug | jsonify }}, "name": {{ gallery.name | jsonify }}, "url": {{ gallery_url | jsonify }}, "images": {{ gallery_url | append: "images/" | jsonify }}, "photos": [
+      {%- assign table_photos = photos | where_exp: "photo", "photo.table != false" %}
+      {%- for photo in table_photos %}
+      {"thumb": {{ photo.thumb | default: photo.grid | uri_escape | jsonify }}, "grid": {{ photo.grid | uri_escape | jsonify }}, "width": {{ photo.width }}, "height": {{ photo.height }}, "title": {{ photo.title | jsonify }}, "alt": {{ photo.alt | jsonify }}}{% unless forloop.last %},{% endunless %}
+      {%- endfor %}
+    ]}
+    {%- assign separator = "," %}
+    {%- endif %}
+    {%- endfor %}
+    ]
+  </script>
+</main>

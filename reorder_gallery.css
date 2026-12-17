@@ -118,3 +118,23 @@ body[data-reorder-columns="3"] .main-section {
 body[data-reorder-columns="2"] .main-section {
   max-width: 580px;
 }
+
+.reorder-table {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 13px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font: 13px/1.4 Poppins, sans-serif;
+  cursor: pointer;
+}
+
+.reorder-off-table img {
+  opacity: 0.4;
+}
