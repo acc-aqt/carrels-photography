@@ -2,7 +2,10 @@ import { createDecoration, sizePrint } from "./print.js";
 import { addWear } from "./wear.js";
 
 const CELLS_PER_CHUNK = 3;
-/** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
+/**
+ * Prints stack from 1 to one more than this by elevation, across all chunks, over the gallery notes at 0 beneath them all;
+ * `--top-stack`, one above, lifts a focused print or note over them all (css/home.css).
+ */
 const STACKING_STEPS = 1000;
 
 const placements = new WeakMap();
@@ -61,7 +64,7 @@ function createPrint(placement, chunkLeft, chunkTop) {
   print.style.setProperty("--tilt", `${placement.tilt}deg`);
   print.style.setProperty("--elevation", placement.elevation);
   print.style.setProperty("--tone", placement.tone);
-  print.style.setProperty("--stack", Math.round(placement.elevation * STACKING_STEPS));
+  print.style.setProperty("--stack", 1 + Math.round(placement.elevation * STACKING_STEPS));
   const image = createPhoto(placement.photo, placement.width, placement.height);
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;
@@ -89,7 +92,6 @@ function createNote(note, chunkLeft, chunkTop) {
 /**
  * Renders the tile repeated endlessly onto `surface`, a layer in table coordinates.
  * `render(view)` keeps exactly the chunks within the view plus one chunk of margin in the DOM.
- * Each chunk's gallery notes go in a layer of their own beneath every chunk's prints, since each chunk stacks on its own.
  */
 export function createChunkRenderer(surface, tile) {
   const chunksPerSide = Math.max(1, Math.round(tile.size / (tile.cellSize * CELLS_PER_CHUNK)));
@@ -103,29 +105,21 @@ export function createChunkRenderer(surface, tile) {
   for (const note of tile.notes) chunkAt(note).notes.push(note);
   for (const placement of tile.placements) chunkAt(placement).placements.push(placement);
 
-  surface.style.setProperty("--top-stack", STACKING_STEPS + 1);
-  const noteLayer = document.createElement("div");
-  noteLayer.className = "note-layer";
-  surface.append(noteLayer);
+  surface.style.setProperty("--top-stack", STACKING_STEPS + 2);
   const rendered = new Map();
 
-  function chunkElement(column, row) {
-    const element = document.createElement("div");
-    element.className = "chunk";
-    element.style.transform = `translate(${column * chunkSize}px, ${row * chunkSize}px)`;
-    return element;
-  }
-
-  /** A chunk's prints, and its gallery notes for the note layer. */
   function createChunk(column, row) {
     const tileColumn = modulo(column, chunksPerSide);
     const tileRow = modulo(row, chunksPerSide);
+    const chunk = document.createElement("div");
+    chunk.className = "chunk";
+    // Placed without a transform, so a chunk doesn't stack on its own: notes lie beneath the prints of every chunk.
+    chunk.style.left = `${column * chunkSize}px`;
+    chunk.style.top = `${row * chunkSize}px`;
     const { notes, placements: chunkPlacements } = tileChunks[tileRow * chunksPerSide + tileColumn];
-    const prints = chunkElement(column, row);
-    for (const placement of chunkPlacements) prints.append(createPrint(placement, tileColumn * chunkSize, tileRow * chunkSize));
-    const notesElement = chunkElement(column, row);
-    for (const note of notes) notesElement.append(createNote(note, tileColumn * chunkSize, tileRow * chunkSize));
-    return { prints, notes: notesElement };
+    for (const note of notes) chunk.append(createNote(note, tileColumn * chunkSize, tileRow * chunkSize));
+    for (const placement of chunkPlacements) chunk.append(createPrint(placement, tileColumn * chunkSize, tileRow * chunkSize));
+    return chunk;
   }
 
   function render(view) {
@@ -142,15 +136,13 @@ export function createChunkRenderer(surface, tile) {
         if (!rendered.has(key)) {
           const chunk = createChunk(column, row);
           rendered.set(key, chunk);
-          noteLayer.append(chunk.notes);
-          surface.append(chunk.prints);
+          surface.append(chunk);
         }
       }
     }
     for (const [key, chunk] of rendered) {
       if (!wanted.has(key)) {
-        chunk.prints.remove();
-        chunk.notes.remove();
+        chunk.remove();
         rendered.delete(key);
       }
     }
