@@ -132,14 +132,14 @@ async function printPoint(page: Page, wanted: (photo: ReturnType<typeof photoOf>
   throw new Error("no matching print in view");
 }
 
-/** A point on the table, outside the lifted print, where no print lies. */
+/** A point on the table, outside the lifted print, where no print or gallery note lies. */
 async function emptyPoint(page: Page) {
   const point = await table(page).evaluate((table) => {
     const box = table.getBoundingClientRect();
     for (let y = box.top + 10; y < box.bottom; y += 10) {
       for (let x = box.left + 10; x < box.right; x += 10) {
         const target = document.elementFromPoint(x, y)!;
-        if (table.contains(target) && !target.closest("img")) return { x, y };
+        if (table.contains(target) && !target.closest("img, a")) return { x, y };
       }
     }
   });
@@ -412,7 +412,7 @@ async function firstShowing<S extends Spot>(page: Page, spots: S[]): Promise<S |
       const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
       const under = document.elementsFromPoint(point.x, point.y).find((element) => !element.matches(".print > [aria-hidden]"));
       const photo = under?.closest(".print")?.querySelector("img");
-      if (src === null) return inView && table.contains(under!) && !photo;
+      if (src === null) return inView && table.contains(under!) && !photo && !under!.closest("a");
       return inView && photo && decodeURI(new URL(photo.src).pathname) === src;
     });
   }, spots);
@@ -650,6 +650,36 @@ test.describe("home page on a desktop", () => {
         for (const other of galleryPrints) if (distanceOnTile(print, other, size) < close) group.add(other);
       }
       expect(group.size, gallery).toBe(galleryPrints.length);
+    }
+  });
+
+  test("each gallery on the table has one handwritten note per tile, with its menu name, amid its prints and never under one", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const { size, prints, notes } = await mapTheTile(page);
+    const galleriesOnTable = portfolio.galleries.filter((gallery) => prints.some((print) => print.gallery === gallery.slug));
+
+    expect(galleriesOnTable.length).toBeGreaterThan(10);
+    expect(notes.map((note) => note.path).sort()).toEqual(galleriesOnTable.map((gallery) => `/${gallery.slug}/`).sort());
+    for (const gallery of galleriesOnTable) {
+      const note = notes.find((candidate) => candidate.path === `/${gallery.slug}/`)!;
+      expect(note.text, gallery.slug).toBe(gallery.name);
+      expect(note.font, gallery.slug).toMatch(/^"Reenie Beanie"/);
+
+      // A note keeps two cells free of prints: 460 × 230 px on a desktop.
+      const printsInItsCells = prints.filter((print) => {
+        const offset = offsetOnTile(note, print, size);
+        return Math.abs(offset.x) < 230 && Math.abs(offset.y) < 115;
+      });
+      expect(printsInItsCells.map((print) => print.src), gallery.slug).toEqual([]);
+
+      const offsets = prints.filter((print) => print.gallery === gallery.slug).map((print) => offsetOnTile(note, print, size));
+      const middle = {
+        x: offsets.reduce((sum, offset) => sum + offset.x, 0) / offsets.length,
+        y: offsets.reduce((sum, offset) => sum + offset.y, 0) / offsets.length,
+      };
+      expect(Math.hypot(middle.x, middle.y), gallery.slug).toBeLessThan(300);
     }
   });
 
