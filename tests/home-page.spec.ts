@@ -920,7 +920,9 @@ test.describe("home page on a desktop", () => {
 
     expect(shadowAnimation).toBeDefined();
     const [onTable, lifted] = [shadowAnimation![0], shadowAnimation!.at(-1)!].map((keyframe) => parseShadow(String(keyframe.boxShadow)));
-    expect(lifted.blur).toBeGreaterThan(onTable.blur);
+    // The first keyframe is scaled down to the print's size on the table, and its shadow with it.
+    const startScale = Number(String(shadowAnimation![0].transform).match(/scale\(([\d.]+)\)/)![1]);
+    expect(lifted.blur).toBeGreaterThan(onTable.blur * startScale);
     const liftedShadow = parseShadow(await liftedPrint(page).getByRole("img").evaluate((image) => getComputedStyle(image).boxShadow));
     const onTheTable = await printDepths(page);
     expect(liftedShadow.blur).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.blur)));
