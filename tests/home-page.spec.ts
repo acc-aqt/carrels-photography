@@ -1430,4 +1430,27 @@ test.describe("home page on a phone", () => {
     // The smallest desktop print is 220 px plus its border; tilt widens the boxes measured here a little.
     expect(Math.max(...longEdges)).toBeLessThan(237);
   });
+
+  test("gallery notes are scaled down along with the prints", async ({ page, browser }) => {
+    const sizes = async (visit: Page) => {
+      await openTable(visit);
+      await noteInView(visit);
+      return table(visit).evaluate((table) => ({
+        note: parseFloat(getComputedStyle(table.querySelector("a")!).fontSize),
+        prints: Object.fromEntries(
+          [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => [(image as HTMLImageElement).src, (image as HTMLElement).offsetWidth]),
+        ),
+      }));
+    };
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const onDesktop = await sizes(await desktop.newPage());
+    const onPhone = await sizes(page);
+    await desktop.close();
+
+    const shared = Object.keys(onPhone.prints).filter((src) => src in onDesktop.prints);
+    expect(shared.length).toBeGreaterThan(0);
+    const printScale = onPhone.prints[shared[0]] / onDesktop.prints[shared[0]];
+    expect(printScale).toBeLessThan(0.8);
+    expect(onPhone.note / onDesktop.note).toBeCloseTo(printScale, 1);
+  });
 });

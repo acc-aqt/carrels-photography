@@ -34,10 +34,12 @@ function createGrain(element) {
 }
 
 function createTable(element, photos) {
-  const tile = layoutTile(photos, { scale: phone.matches ? PHONE_PRINT_SCALE : 1 });
+  const scale = phone.matches ? PHONE_PRINT_SCALE : 1;
+  const tile = layoutTile(photos, { scale });
   const moveGrain = createGrain(element);
   const surface = document.createElement("div");
   surface.className = "table-surface";
+  surface.style.setProperty("--print-scale", scale);
   element.append(surface);
   const chunks = createChunkRenderer(surface, tile);
 
