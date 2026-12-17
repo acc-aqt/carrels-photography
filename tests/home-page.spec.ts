@@ -8,6 +8,12 @@ const thumbnails = new Set(
   Object.entries(photoLists).flatMap(([slug, photos]) => photos.map((photo) => `/${slug}/images/${photo.thumb}`)),
 );
 
+const thumbnailsOnTable = new Set(
+  Object.entries(photoLists).flatMap(([slug, photos]) =>
+    photos.filter((photo) => photo.table !== false).map((photo) => `/${slug}/images/${photo.thumb}`),
+  ),
+);
+
 type Print = { src: string; alt: string; x: number; y: number; width: number; height: number };
 
 /** Replaces Math.random with a fixed sequence, so visits with the same seed start the table at the same point. */
@@ -105,10 +111,6 @@ async function fling(page: Page, from: { x: number; y: number }, by: { x: number
   await page.mouse.up();
 }
 
-function galleryOf(print: Print) {
-  return print.src.split("/")[1];
-}
-
 /** The photo a thumbnail path shows, with its gallery's name and page. */
 function photoOf(src: string) {
   const slug = src.split("/")[1];
@@ -130,14 +132,14 @@ async function printPoint(page: Page, wanted: (photo: ReturnType<typeof photoOf>
   throw new Error("no matching print in view");
 }
 
-/** A point on the table, outside the lifted print, where no print lies. */
+/** A point on the table, outside the lifted print, where no print or gallery note lies. */
 async function emptyPoint(page: Page) {
   const point = await table(page).evaluate((table) => {
     const box = table.getBoundingClientRect();
     for (let y = box.top + 10; y < box.bottom; y += 10) {
       for (let x = box.left + 10; x < box.right; x += 10) {
         const target = document.elementFromPoint(x, y)!;
-        if (table.contains(target) && !target.closest("img")) return { x, y };
+        if (table.contains(target) && !target.closest("img, a")) return { x, y };
       }
     }
   });
@@ -303,6 +305,129 @@ async function allLoad(page: Page, selector: string) {
   return { count: loads.length, failed: loads.filter((loaded) => !loaded).length };
 }
 
+type Placed = { x: number; y: number };
+type PlacedPrint = Placed & { src: string; gallery: string };
+type PlacedNote = Placed & { path: string; text: string; font: string; tilt: number };
+/** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
+type TileMap = { size: number; prints: PlacedPrint[]; notes: PlacedNote[] };
+
+/** The prints and gallery notes rendered in the page, with their centres on screen moved by `offset`. */
+async function renderedPrintsAndNotes(page: Page, offset: Placed) {
+  return table(page).evaluate((table, offset) => {
+    const centre = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2 + offset.x, y: box.y + box.height / 2 + offset.y };
+    };
+    const prints = [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => {
+      const src = decodeURI(new URL((image as HTMLImageElement).src).pathname);
+      return { ...centre(image), src, gallery: src.split("/")[1] };
+    });
+    const notes = [...table.querySelectorAll("a")].map((note) => ({
+      ...centre(note),
+      path: new URL((note as HTMLAnchorElement).href).pathname,
+      text: note.textContent!,
+      font: getComputedStyle(note).fontFamily,
+      tilt: (() => {
+        const { a, b } = new DOMMatrix(getComputedStyle(note).transform);
+        return (Math.atan2(b, a) * 180) / Math.PI;
+      })(),
+    }));
+    return { prints, notes };
+  }, offset);
+}
+
+/**
+ * Wheels across more than a whole tile, recording where every print and note lies on the table.
+ * The tile's size is how far apart two sightings of the same print are.
+ */
+async function mapTheTile(page: Page): Promise<TileMap> {
+  const view = page.viewportSize()!;
+  const prints: PlacedPrint[] = [];
+  const notes: PlacedNote[] = [];
+  await page.mouse.move(view.width / 2, view.height / 2);
+  for (let row = 0; row < 9; row++) {
+    for (let column = 0; column < 8; column++) {
+      const seen = await renderedPrintsAndNotes(page, { x: column * view.width, y: row * view.height });
+      prints.push(...seen.prints);
+      notes.push(...seen.notes);
+      await page.mouse.wheel(view.width, 0);
+    }
+    await page.mouse.wheel(-8 * view.width, view.height);
+  }
+
+  const sightings = Map.groupBy(prints, (print) => print.src);
+  const repeats = [...sightings.values()].flatMap(([first, ...others]) =>
+    others.flatMap((other) => {
+      const dx = Math.abs(other.x - first.x);
+      const dy = Math.abs(other.y - first.y);
+      return dx < 1 && dy > 100 ? [dy] : dy < 1 && dx > 100 ? [dx] : [];
+    }),
+  );
+  if (repeats.length === 0) throw new Error("the tile never repeated");
+  const size = Math.min(...repeats);
+  const fold = <T extends Placed>(item: T) => ({ ...item, x: modulo(item.x, size), y: modulo(item.y, size) });
+  const foldedNotes: PlacedNote[] = [];
+  for (const note of notes.map(fold)) {
+    const seenBefore = foldedNotes.some((other) => other.path === note.path && distanceOnTile(other, note, size) < 2);
+    if (!seenBefore) foldedNotes.push(note);
+  }
+  return { size, prints: [...sightings.values()].map(([first]) => fold(first)), notes: foldedNotes };
+}
+
+function modulo(value: number, divisor: number) {
+  return ((value % divisor) + divisor) % divisor;
+}
+
+/** How far `to` lies from `from` on a tile of `size` that repeats endlessly, by the shortest way round. */
+function offsetOnTile(from: Placed, to: Placed, size: number) {
+  const wrap = (delta: number) => modulo(delta + size / 2, size) - size / 2;
+  return { x: wrap(to.x - from.x), y: wrap(to.y - from.y) };
+}
+
+function distanceOnTile(from: Placed, to: Placed, size: number) {
+  const { x, y } = offsetOnTile(from, to, size);
+  return Math.hypot(x, y);
+}
+
+/** A gallery note in view whose middle no print covers: its gallery's page, its text and its middle on screen. */
+async function noteInView(page: Page) {
+  for (let tries = 0; tries < 40; tries++) {
+    const found = await table(page).evaluate((table) => {
+      const bottom = table.getBoundingClientRect().bottom;
+      for (const note of table.querySelectorAll("a")) {
+        const box = note.getBoundingClientRect();
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const inView = box.left > 20 && box.top > 80 && box.right < innerWidth - 20 && box.bottom < bottom - 40;
+        if (inView && document.elementFromPoint(point.x, point.y) === note) {
+          return { path: new URL((note as HTMLAnchorElement).href).pathname, text: note.textContent!, point };
+        }
+      }
+      return null;
+    });
+    if (found) return found;
+    const view = page.viewportSize()!;
+    await page.mouse.move(view.width / 2, view.height / 2);
+    await page.mouse.wheel(view.width / 2, view.height / 4);
+  }
+  throw new Error("no gallery note found in view");
+}
+
+/** How bright the page looks within `clip` on screen, from 0 (black) to 255 (white), averaged over its pixels. */
+async function brightness(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let sum = 0;
+    for (let index = 0; index < pixels.length; index += 4) sum += (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3;
+    return sum / (pixels.length / 4);
+  }, png.toString("base64"));
+}
+
 type Point = { x: number; y: number };
 /** A point to click or drag from, and the photo of the print it is on, or null for a point on the bare table. */
 type Spot = { point: Point; src: string | null };
@@ -328,7 +453,7 @@ async function firstShowing<S extends Spot>(page: Page, spots: S[]): Promise<S |
       const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
       const under = document.elementsFromPoint(point.x, point.y).find((element) => !element.matches(".print > [aria-hidden]"));
       const photo = under?.closest(".print")?.querySelector("img");
-      if (src === null) return inView && table.contains(under!) && !photo;
+      if (src === null) return inView && table.contains(under!) && !photo && !under!.closest("a");
       return inView && photo && decodeURI(new URL(photo.src).pathname) === src;
     });
   }, spots);
@@ -490,17 +615,16 @@ test.describe("home page as served (JavaScript disabled)", () => {
 test.describe("home page on a desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("shows thumbnails from many galleries with alt text on load", async ({ page }) => {
+  test("shows thumbnails with alt text on load", async ({ page }) => {
     await openTable(page);
     const prints = await printsInView(page);
 
     expect(prints.length).toBeGreaterThan(8);
     expect(prints.filter((print) => !thumbnails.has(print.src))).toEqual([]);
     expect(prints.filter((print) => print.alt.trim() === "")).toEqual([]);
-    expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
-  test("visits with the same Math.random show the same prints in the same places, stacked, shadowed, pinned and worn alike", async ({
+  test("visits with the same Math.random show the same prints and gallery notes in the same places, stacked, shadowed, pinned and worn alike", async ({
     page,
     context,
   }) => {
@@ -511,6 +635,9 @@ test.describe("home page on a desktop", () => {
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
     expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
     expect(await renderedWearAndPins(secondVisit)).toEqual(await renderedWearAndPins(page));
+    const { notes } = await renderedPrintsAndNotes(page, { x: 0, y: 0 });
+    expect(notes.length).toBeGreaterThan(0);
+    expect((await renderedPrintsAndNotes(secondVisit, { x: 0, y: 0 })).notes).toEqual(notes);
   });
 
   test("of two prints in the same chunk, the one lying higher casts the longer, softer shadow", async ({ page }) => {
@@ -535,6 +662,92 @@ test.describe("home page on a desktop", () => {
     expect((await printsInView(otherSeed)).map((print) => print.src)).not.toEqual(
       (await printsInView(page)).map((print) => print.src),
     );
+  });
+
+  test("each gallery's prints lie together: most of a print's nearest neighbours come from its own gallery", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+    expect(prints.length).toBe(thumbnailsOnTable.size);
+
+    const neighbours = 6;
+    const sameGallery = prints.map((print) => {
+      const nearest = prints
+        .filter((other) => other !== print)
+        .sort((a, b) => distanceOnTile(print, a, size) - distanceOnTile(print, b, size))
+        .slice(0, neighbours);
+      return nearest.filter((other) => other.gallery === print.gallery).length / neighbours;
+    });
+    const share = sameGallery.reduce((sum, value) => sum + value, 0) / prints.length;
+    // Mixed at random, a print's neighbours would come from its gallery about 8% of the time.
+    expect(share).toBeGreaterThan(0.5);
+  });
+
+  test("no print lies far from the rest of its gallery: each gallery's prints form one group on the tile", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    // Two prints are close when their centres are within about two and a half prints' width of each other.
+    const close = 600;
+    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+      const group = new Set([galleryPrints[0]]);
+      for (const print of group) {
+        for (const other of galleryPrints) if (distanceOnTile(print, other, size) < close) group.add(other);
+      }
+      expect(group.size, gallery).toBe(galleryPrints.length);
+    }
+  });
+
+  test("the table has no large empty patch: every stretch of it three prints wide and high holds some", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    // About three prints wide and high on a desktop, so it holds about nine; a gallery note keeps two of them free,
+    // and the prints around it lie a little away from it.
+    const stretch = 690;
+    let fewest = Infinity;
+    for (let top = 0; top < size; top += stretch / 6) {
+      for (let left = 0; left < size; left += stretch / 6) {
+        const inside = prints.filter((print) => {
+          const x = modulo(print.x - left, size);
+          const y = modulo(print.y - top, size);
+          return x < stretch && y < stretch;
+        });
+        fewest = Math.min(fewest, inside.length);
+      }
+    }
+    expect(fewest).toBeGreaterThanOrEqual(2);
+  });
+
+  test("each gallery on the table has one handwritten, slightly tilted note per tile, with its menu name, amid its prints and never under one", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const { size, prints, notes } = await mapTheTile(page);
+    const galleriesOnTable = portfolio.galleries.filter((gallery) => prints.some((print) => print.gallery === gallery.slug));
+
+    expect(galleriesOnTable.length).toBeGreaterThan(10);
+    expect(notes.map((note) => note.path).sort()).toEqual(galleriesOnTable.map((gallery) => `/${gallery.slug}/`).sort());
+    const tilts = notes.map((note) => Math.abs(note.tilt));
+    expect(Math.max(...tilts)).toBeLessThanOrEqual(8);
+    expect(tilts.filter((tilt) => tilt > 1).length).toBeGreaterThan(notes.length / 2);
+    for (const gallery of galleriesOnTable) {
+      const note = notes.find((candidate) => candidate.path === `/${gallery.slug}/`)!;
+      expect(note.text, gallery.slug).toBe(gallery.name);
+      expect(note.font, gallery.slug).toMatch(/^"Reenie Beanie"/);
+
+      // A note keeps two cells free of prints: 460 × 230 px on a desktop.
+      const printsInItsCells = prints.filter((print) => {
+        const offset = offsetOnTile(note, print, size);
+        return Math.abs(offset.x) < 230 && Math.abs(offset.y) < 115;
+      });
+      expect(printsInItsCells.map((print) => print.src), gallery.slug).toEqual([]);
+
+      // The note lies about as near the middle as its gallery's most central print: on average no further from the others.
+      const own = prints.filter((print) => print.gallery === gallery.slug);
+      const meanDistance = (from: Placed) => own.reduce((sum, print) => sum + distanceOnTile(from, print, size), 0) / own.length;
+      const mostCentral = Math.min(...own.map(meanDistance));
+      expect(meanDistance(note), gallery.slug).toBeLessThan(mostCentral * 1.15);
+    }
   });
 
   test("the table fills the space between header and footer", async ({ page }) => {
@@ -766,6 +979,121 @@ test.describe("home page on a desktop", () => {
     await expect(liftedPrint(page).locator("figcaption")).toHaveText(`${photo.galleryName} →`);
   });
 
+  test("clicking a gallery note opens its gallery, and so does a movement of a few pixels", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+
+    await page.mouse.click(note.point.x, note.point.y);
+    await expect(page).toHaveURL(note.path);
+
+    await page.goBack();
+    await expect(table(page).getByRole("img").first()).toBeVisible();
+    const again = await noteInView(page);
+    await drag(page, again.point, { x: 4, y: 0 });
+    await expect(page).toHaveURL(again.path);
+  });
+
+  test("a drag that starts on a gallery note pans the table and opens nothing", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+    const print = (await settledPrintsInView(page)).find((print) => print.x > 250 && print.y > 150)!;
+
+    await drag(page, note.point, { x: -200, y: -100 });
+    await page.waitForTimeout(300);
+
+    expect(new URL(page.url()).pathname).toBe("/");
+    const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
+    expect(moved).toMatchObject({ x: print.x - 200, y: print.y - 100 });
+  });
+
+  test("a click on a gallery note without any pointer, as a screen reader sends, opens its gallery", async ({ page }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+
+    await table(page).evaluate((table, path) => {
+      const link = [...table.querySelectorAll("a")].find((candidate) => new URL(candidate.href).pathname === path)!;
+      link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    }, note.path);
+
+    await expect(page).toHaveURL(note.path);
+  });
+
+  for (const [how, click] of Object.entries({
+    "Ctrl- or Cmd-click": async (page: Page, point: Point) => {
+      await page.keyboard.down("ControlOrMeta");
+      await page.mouse.click(point.x, point.y);
+      await page.keyboard.up("ControlOrMeta");
+    },
+    "Shift-click": async (page: Page, point: Point) => {
+      await page.keyboard.down("Shift");
+      await page.mouse.click(point.x, point.y);
+      await page.keyboard.up("Shift");
+    },
+    "a middle click": (page: Page, point: Point) => page.mouse.click(point.x, point.y, { button: "middle" }),
+  })) {
+    test(`${how} on a gallery note opens its gallery in a new tab or window and leaves the table`, async ({ page, context }) => {
+      await openTable(page);
+      const note = await noteInView(page);
+
+      const opened = context.waitForEvent("page");
+      await click(page, note.point);
+
+      await expect(await opened).toHaveURL(note.path);
+      expect(new URL(page.url()).pathname).toBe("/");
+    });
+  }
+
+  test("a gallery note is a link named after its gallery; Tab reaches it in view and Enter opens the gallery", async ({ page }) => {
+    await openTable(page);
+    const focusedNote = () =>
+      page.evaluate(() => {
+        const note = document.activeElement?.closest(".light-table a") as HTMLAnchorElement | null;
+        if (!note) return null;
+        const box = note.getBoundingClientRect();
+        return {
+          path: new URL(note.href).pathname,
+          text: note.textContent,
+          inView: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+        };
+      });
+    for (let presses = 0; presses < 400 && !(await focusedNote()); presses++) await page.keyboard.press("Tab");
+    const focused = await focusedNote();
+    expect(focused).toMatchObject({ inView: true });
+    const gallery = portfolio.galleries.find((candidate) => `/${candidate.slug}/` === focused!.path)!;
+    await expect(table(page).getByRole("link", { name: gallery.name, exact: true }).first()).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(focused!.path);
+  });
+
+  test("with a print lifted, gallery notes dim with the table, and clicking one puts the print back without leaving the page", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const note = await noteInView(page);
+    // Move the note to the left of the view, clear of a lifted portrait print in the middle.
+    await page.mouse.wheel(note.point.x - 200, note.point.y - 450);
+    const noteBox = await table(page).evaluate((table) => {
+      const note = document.elementFromPoint(200, 450)!.closest("a")!;
+      const box = note.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    });
+    const before = await brightness(page, noteBox);
+    const historyLength = await page.evaluate(() => history.length);
+
+    const { point } = await printPoint(page, (photo) => photo.height > photo.width);
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+    const liftedBox = (await liftedPrint(page).getByRole("img").boundingBox())!;
+    expect(liftedBox.x).toBeGreaterThan(noteBox.x + noteBox.width);
+    await expect.poll(() => brightness(page, noteBox)).toBeLessThan(before * 0.7);
+
+    await page.mouse.click(200, 450);
+    await expect(liftedPrint(page)).toBeHidden();
+    expect(new URL(page.url()).pathname).toBe("/");
+    expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  });
+
   test("a movement of a few pixels still lifts, a longer drag does not", async ({ page }) => {
     await openTable(page);
     const { point, photo } = await printPoint(page, () => true);
@@ -920,7 +1248,9 @@ test.describe("home page on a desktop", () => {
 
     expect(shadowAnimation).toBeDefined();
     const [onTable, lifted] = [shadowAnimation![0], shadowAnimation!.at(-1)!].map((keyframe) => parseShadow(String(keyframe.boxShadow)));
-    expect(lifted.blur).toBeGreaterThan(onTable.blur);
+    // The first keyframe is scaled down to the print's size on the table, and its shadow with it.
+    const startScale = Number(String(shadowAnimation![0].transform).match(/scale\(([\d.]+)\)/)![1]);
+    expect(lifted.blur).toBeGreaterThan(onTable.blur * startScale);
     const liftedShadow = parseShadow(await liftedPrint(page).getByRole("img").evaluate((image) => getComputedStyle(image).boxShadow));
     const onTheTable = await printDepths(page);
     expect(liftedShadow.blur).toBeGreaterThan(Math.max(...onTheTable.map((print) => print.shadow.blur)));
@@ -1164,5 +1494,28 @@ test.describe("home page on a phone", () => {
 
     // The smallest desktop print is 220 px plus its border; tilt widens the boxes measured here a little.
     expect(Math.max(...longEdges)).toBeLessThan(237);
+  });
+
+  test("gallery notes are scaled down along with the prints", async ({ page, browser }) => {
+    const sizes = async (visit: Page) => {
+      await openTable(visit);
+      await noteInView(visit);
+      return table(visit).evaluate((table) => ({
+        note: parseFloat(getComputedStyle(table.querySelector("a")!).fontSize),
+        prints: Object.fromEntries(
+          [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => [(image as HTMLImageElement).src, (image as HTMLElement).offsetWidth]),
+        ),
+      }));
+    };
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const onDesktop = await sizes(await desktop.newPage());
+    const onPhone = await sizes(page);
+    await desktop.close();
+
+    const shared = Object.keys(onPhone.prints).filter((src) => src in onDesktop.prints);
+    expect(shared.length).toBeGreaterThan(0);
+    const printScale = onPhone.prints[shared[0]] / onDesktop.prints[shared[0]];
+    expect(printScale).toBeLessThan(0.8);
+    expect(onPhone.note / onDesktop.note).toBeCloseTo(printScale, 1);
   });
 });

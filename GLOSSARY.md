@@ -9,8 +9,16 @@ The home page's whole draggable surface, on which every portfolio photo lies as 
 _Avoid_: Canvas, board, wall, carousel
 
 **Tile**:
-One fixed arrangement containing every photo on the table exactly once; the table is the tile repeated endlessly in both directions.
+One fixed arrangement containing every photo on the table exactly once, grouped into one area per gallery; the table is the tile repeated endlessly in both directions.
 _Avoid_: Pattern, page, sheet
+
+**Area**:
+The part of the tile where one gallery's prints lie together, sized by how many of its photos are on the table. Where two areas meet, their prints mix a little.
+_Avoid_: Island, region, zone, cluster
+
+**Gallery note**:
+A gallery's name, handwritten in pencil on the table in the middle of its area, beneath the prints; it links to the gallery.
+_Avoid_: Label, title, heading, caption
 
 **Chunk**:
 A square region of the table that appears or disappears as a unit as the visitor pans.

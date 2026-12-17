@@ -2,7 +2,10 @@ import { createDecoration, sizePrint } from "./print.js";
 import { addWear } from "./wear.js";
 
 const CELLS_PER_CHUNK = 3;
-/** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
+/**
+ * Prints stack from 1 to one more than this by elevation, across all chunks, over the gallery notes at 0 beneath them all;
+ * `--top-stack`, one above, lifts a focused print or note over them all (css/home.css).
+ */
 const STACKING_STEPS = 1000;
 
 const placements = new WeakMap();
@@ -20,6 +23,11 @@ export function photoOf(print) {
 /** The print element that `element` is or lies within, or null. */
 export function printContaining(element) {
   return element?.closest(".print") ?? null;
+}
+
+/** The gallery note that `element` is, or null. */
+export function noteContaining(element) {
+  return element?.closest(".gallery-note") ?? null;
 }
 
 export function modulo(value, divisor) {
@@ -56,7 +64,7 @@ function createPrint(placement, chunkLeft, chunkTop) {
   print.style.setProperty("--tilt", `${placement.tilt}deg`);
   print.style.setProperty("--elevation", placement.elevation);
   print.style.setProperty("--tone", placement.tone);
-  print.style.setProperty("--stack", Math.round(placement.elevation * STACKING_STEPS));
+  print.style.setProperty("--stack", 1 + Math.round(placement.elevation * STACKING_STEPS));
   const image = createPhoto(placement.photo, placement.width, placement.height);
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;
@@ -68,6 +76,19 @@ function createPrint(placement, chunkLeft, chunkTop) {
   return print;
 }
 
+/** A gallery's name pencilled on the table, linking to the gallery. */
+function createNote(note, chunkLeft, chunkTop) {
+  const link = document.createElement("a");
+  link.className = "gallery-note";
+  link.href = note.gallery.url;
+  link.textContent = note.gallery.name;
+  link.draggable = false;
+  link.style.left = `${note.x - chunkLeft}px`;
+  link.style.top = `${note.y - chunkTop}px`;
+  link.style.setProperty("--tilt", `${note.tilt}deg`);
+  return link;
+}
+
 /**
  * Renders the tile repeated endlessly onto `surface`, a layer in table coordinates.
  * `render(view)` keeps exactly the chunks within the view plus one chunk of margin in the DOM.
@@ -75,14 +96,16 @@ function createPrint(placement, chunkLeft, chunkTop) {
 export function createChunkRenderer(surface, tile) {
   const chunksPerSide = Math.max(1, Math.round(tile.size / (tile.cellSize * CELLS_PER_CHUNK)));
   const chunkSize = tile.size / chunksPerSide;
-  const tileChunks = Array.from({ length: chunksPerSide * chunksPerSide }, () => []);
-  for (const placement of tile.placements) {
-    const column = Math.min(chunksPerSide - 1, Math.floor(placement.x / chunkSize));
-    const row = Math.min(chunksPerSide - 1, Math.floor(placement.y / chunkSize));
-    tileChunks[row * chunksPerSide + column].push(placement);
-  }
+  const tileChunks = Array.from({ length: chunksPerSide * chunksPerSide }, () => ({ notes: [], placements: [] }));
+  const chunkAt = ({ x, y }) => {
+    const column = Math.min(chunksPerSide - 1, Math.floor(x / chunkSize));
+    const row = Math.min(chunksPerSide - 1, Math.floor(y / chunkSize));
+    return tileChunks[row * chunksPerSide + column];
+  };
+  for (const note of tile.notes) chunkAt(note).notes.push(note);
+  for (const placement of tile.placements) chunkAt(placement).placements.push(placement);
 
-  surface.style.setProperty("--top-stack", STACKING_STEPS + 1);
+  surface.style.setProperty("--top-stack", STACKING_STEPS + 2);
   const rendered = new Map();
 
   function createChunk(column, row) {
@@ -90,10 +113,12 @@ export function createChunkRenderer(surface, tile) {
     const tileRow = modulo(row, chunksPerSide);
     const chunk = document.createElement("div");
     chunk.className = "chunk";
-    chunk.style.transform = `translate(${column * chunkSize}px, ${row * chunkSize}px)`;
-    for (const placement of tileChunks[tileRow * chunksPerSide + tileColumn]) {
-      chunk.append(createPrint(placement, tileColumn * chunkSize, tileRow * chunkSize));
-    }
+    // Placed without a transform, so a chunk doesn't stack on its own: notes lie beneath the prints of every chunk.
+    chunk.style.left = `${column * chunkSize}px`;
+    chunk.style.top = `${row * chunkSize}px`;
+    const { notes, placements: chunkPlacements } = tileChunks[tileRow * chunksPerSide + tileColumn];
+    for (const note of notes) chunk.append(createNote(note, tileColumn * chunkSize, tileRow * chunkSize));
+    for (const placement of chunkPlacements) chunk.append(createPrint(placement, tileColumn * chunkSize, tileRow * chunkSize));
     return chunk;
   }
 

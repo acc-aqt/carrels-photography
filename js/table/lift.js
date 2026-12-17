@@ -155,5 +155,5 @@ export function createLift(table) {
     if (event.key === "Enter" && print) lift(print, { focus: true });
   });
 
-  return { putBack, tap };
+  return { putBack, tap, isLifted: () => lifted !== null };
 }

@@ -1,10 +1,14 @@
 const DRAG_THRESHOLD = 5;
 
-export function listenForDrags(element, { onDragStart = () => {}, onDragMove, onDragEnd = () => {}, onTap = () => {} }) {
+/** Turns presses on `element` into drags and taps, except those `ignore(event)` leaves to the browser. */
+export function listenForDrags(
+  element,
+  { onDragStart = () => {}, onDragMove, onDragEnd = () => {}, onTap = () => {}, ignore = () => false },
+) {
   let pointer = null;
 
   element.addEventListener("pointerdown", (event) => {
-    if (pointer || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (pointer || (event.pointerType === "mouse" && event.button !== 0) || ignore(event)) return;
     pointer = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, dragging: false };
     element.setPointerCapture(event.pointerId);
   });
