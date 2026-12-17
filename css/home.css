@@ -1,434 +1,177 @@
 /* css/home.css */
 
-html,
-body {
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
-.table-page {
-  position: relative;
-  height: calc(100vh - var(--header-h) - var(--footer-h));
-  height: calc(100dvh - var(--header-h) - var(--footer-h));
-  margin: 0 calc(-1 * var(--page-x));
-}
-
-.gallery-index ul {
-  margin: 0;
-  padding: 24px var(--page-x);
-  list-style: none;
-}
-
-.gallery-index li {
-  padding: 8px 0;
-}
-
-.has-table .gallery-index:not(:focus-within) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.has-table .gallery-index:focus-within {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  background: var(--bg);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-}
-
-.light-table {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: #e8e5de; /* TABLE_COLOUR in make_table_textures.py */
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: grab;
-}
-
-.light-table:active {
-  cursor: grabbing;
-}
-
-.table-grain {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: calc(-1 * var(--grain-size));
-  bottom: calc(-1 * var(--grain-size));
-  background: url("../textures/table-grain.webp") 0 0 / var(--grain-size);
-  pointer-events: none;
-}
-
-.table-surface,
-.chunk {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-
-/* A gallery's name pencilled on the table, beneath every print of every chunk (they stack from 1, js/table/chunks.js). */
-.gallery-note {
-  position: absolute;
-  z-index: 0;
-  color: #4b4b4b;
-  font-family: "Reenie Beanie", "Bradley Hand", cursive;
-  font-size: calc(2.5rem * var(--print-scale));
-  line-height: 1;
-  white-space: nowrap;
-  text-decoration: none;
-  transform: translate(-50%, -50%) rotate(var(--tilt));
-  -webkit-user-drag: none;
-}
-
-.gallery-note:hover,
-.gallery-note:focus {
-  color: #4b4b4b;
-  text-decoration: none;
-}
-
-.print {
-  /* The light falls from the top left; the offset turns against the tilt so every shadow falls the same way. */
-  --drop: calc(2px + 14px * var(--elevation));
-  --shadow-x: calc(var(--drop) * (0.4 * cos(var(--tilt)) + sin(var(--tilt))));
-  --shadow-y: calc(var(--drop) * (cos(var(--tilt)) - 0.4 * sin(var(--tilt))));
-  position: absolute;
-  z-index: var(--stack);
-  background: hsl(40deg calc(15% + 35% * var(--tone)) calc(99% - 3% * var(--tone)));
-  box-shadow:
-    0 0 1px rgb(0 0 0 / 0.25),
-    calc(0.25 * var(--shadow-x)) calc(0.25 * var(--shadow-y)) calc(2px + 4px * var(--elevation)) rgb(0 0 0 / 0.16),
-    var(--shadow-x) var(--shadow-y) calc(6px + 22px * var(--elevation)) rgb(0 0 0 / calc(0.12 + 0.06 * var(--elevation)));
-  transform: translate(-50%, -50%) rotate(var(--tilt));
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.print::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    125deg,
-    rgb(255 255 255 / 0) 30%,
-    rgb(255 255 255 / 0.07) 46%,
-    rgb(255 255 255 / 0) 62%,
-    rgb(0 0 0 / 0.03) 100%
-  );
-  pointer-events: none;
-}
-
-.print.is-loaded {
-  opacity: 1;
-}
-
-.print-photo {
-  display: block;
-  max-width: none;
-  -webkit-user-drag: none;
-}
-
-.crease {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  pointer-events: none;
-  -webkit-user-drag: none;
-}
-
-/* A tear is centred --tear-along its edge, from 0 at its left or top end to 1 at its right or bottom end, and
-   --tear-length of the print's width long, so it is as deep on every edge: its images are a quarter as deep as long
-   (TEAR_WIDTH and TEAR_HEIGHT in make_table_textures.py). --tear-share is that length as a share of its edge. */
-.is-torn {
-  --tear-length: 0.4;
-  --tear-start: calc((var(--tear-along) - var(--tear-share) / 2) * 100%);
-  --tear-gap-along: calc((var(--tear-along) - var(--tear-share) / 2) / (1 - var(--tear-share)) * 100%);
-  --tear-gap-long: calc(var(--tear-share) * 100%);
-  /* The first layer reaches past the print so its shadow stays; the torn-out piece, within the print, is subtracted from it. */
-  mask:
-    linear-gradient(#000 0 0) -100px -100px / calc(100% + 200px) calc(100% + 200px) no-repeat,
-    var(--tear-gap) var(--tear-gap-x) var(--tear-gap-y) / var(--tear-gap-size) no-repeat;
-  mask-composite: subtract;
-  mask-clip: no-clip, border-box;
-}
-
-.is-torn-top,
-.is-torn-bottom {
-  --tear-share: var(--tear-length);
-  --tear-gap-x: var(--tear-gap-along);
-  --tear-gap-size: var(--tear-gap-long) auto;
-}
-
-.is-torn-left,
-.is-torn-right {
-  /* As long as on the top edge, but on the short side of a wide print no more than fits within it. */
-  --tear-share: min(var(--tear-length) * var(--paper-aspect), 1 - var(--tear-length));
-  --tear-gap-y: var(--tear-gap-along);
-  --tear-gap-size: auto var(--tear-gap-long);
-}
-
-.is-torn-top {
-  --tear-gap-y: 0%;
-}
-
-.is-torn-bottom {
-  --tear-gap-y: 100%;
-}
-
-.is-torn-left {
-  --tear-gap-x: 0%;
-}
-
-.is-torn-right {
-  --tear-gap-x: 100%;
-}
-
-.tear {
-  /* At a corner, half the torn edge lies beyond the print: clip that half off. */
-  --tear-clip-start: max(0%, (var(--tear-share) / 2 - var(--tear-along)) / var(--tear-share) * 100%);
-  --tear-clip-end: max(0%, (var(--tear-along) - 1 + var(--tear-share) / 2) / var(--tear-share) * 100%);
-  position: absolute;
-  max-width: none;
-  pointer-events: none;
-  -webkit-user-drag: none;
-}
-
-.tear-top,
-.tear-bottom {
-  left: var(--tear-start);
-  width: calc(var(--tear-share) * 100%);
-  height: auto;
-  clip-path: inset(0 var(--tear-clip-end) 0 var(--tear-clip-start));
-}
-
-.tear-left,
-.tear-right {
-  top: var(--tear-start);
-  width: auto;
-  height: calc(var(--tear-share) * 100%);
-  clip-path: inset(var(--tear-clip-start) 0 var(--tear-clip-end) 0);
-}
-
-.tear-top {
-  top: 0;
-}
-
-.tear-bottom {
-  bottom: 0;
-}
-
-.tear-left {
-  left: 0;
-}
-
-.tear-right {
-  right: 0;
-}
-
-.tape {
-  position: absolute;
-  z-index: 1;
-  width: 96px;
-  max-width: none;
-  transform: translate(-50%, -50%) rotate(var(--tape-angle));
-  pointer-events: none;
-  -webkit-user-drag: none;
-}
-
-.tape-top {
-  top: 0;
-  left: 50%;
-}
-
-.tape-top-left {
-  top: 6px;
-  left: 6px;
-}
-
-.tape-top-right {
-  top: 6px;
-  left: calc(100% - 6px);
-}
-
-.tape-bottom-right {
-  top: calc(100% - 6px);
-  left: calc(100% - 6px);
-}
-
-.tape-bottom-left {
-  top: calc(100% - 6px);
-  left: 6px;
-}
-
-/* Sized and placed by the print's width, so pins shrink with the print; left and top place the pin's head. */
-.pin {
-  --pin-head: calc(52 / 128 * 100%); /* where the head's centre lies in the image: PIN_HEAD in make_table_textures.py */
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  width: 17%;
-  max-width: none;
-  margin-top: 4%;
-  transform: translate(calc(-1 * var(--pin-head)), calc(-1 * var(--pin-head)));
-  pointer-events: none;
-  -webkit-user-drag: none;
-}
-
-.pin-top {
-  left: 50%;
-}
-
-.pin-top-left {
-  left: 0;
-  margin-left: 7%;
-}
-
-.pin-top-right {
-  left: 100%;
-  margin-left: -7%;
-}
-
-@media (max-width: 767px) {
-  .tape {
-    width: 64px;
+.site-wrap::before {
+    transition: 0.3s all ease-in-out;
+    background: rgba(0, 0, 0, 0.6);
+    content: "";
+    position: absolute;
+    z-index: 2000;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+  
+  .swiper-container {
+    height: calc(100vh - var(--header-h) - var(--footer-h));
+  }
+  
+  .swiper-container .swiper-slide .image-wrap {
+    display: block;
+    overflow: hidden;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  
+  .swiper-container .swiper-slide .image-wrap::before {
+    position: absolute;
+    content: "";
+    inset: 0;
+    z-index: 1;
+    background: transparent;
+    transition: 0.3s all ease;
+  }
+  
+  .swiper-container .swiper-slide .image-wrap img {
+    position: relative;
+    object-fit: cover;
+    width: 100%;
+    height: 100%;
+  }
+  
+  .swiper-container .swiper-slide .image-wrap .image-info {
+    text-align: center;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 2;
+    transform: translate(-50%, -50%);
+  }
+  
+  .swiper-container .swiper-slide .image-wrap .image-info h2 {
+    color: #fff;
+  }
+  
+  .swiper-container .swiper-slide .image-wrap:hover::before,
+  .swiper-container .swiper-slide .image-wrap:active::before,
+  .swiper-container .swiper-slide .image-wrap:focus-within::before {
+    background: rgba(0, 0, 0, 0.4);
+  }
+  
+  .swiper-container .btn-outline-white {
+    border-color: #fff;
+    color: #fff;
+    border-width: 2px;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+  
+  .swiper-container .btn-outline-white:hover {
+    background: #fff;
+    color: #000;
+  }
+  
+  .swiper-button-prev,
+  .swiper-container-rtl .swiper-button-next {
+    background-image: none;
+    left: 10px;
+    right: auto;
+    z-index: 9;
+  }
+  
+  .swiper-button-next,
+  .swiper-container-rtl .swiper-button-prev {
+    background-image: none;
+    right: 20px;
+    left: auto;
+  }
+  
+  .swiper-pagination-bullet-active {
+    opacity: 1;
+    background: #20c997;
+  }
+  
+  @media (max-width: 768px) {
+    .swiper-container.images-carousel {
+      height: auto !important;
+    }
+  
+    .swiper-container.images-carousel .swiper-wrapper {
+      display: block !important;
+      transform: none !important;
+    }
+  
+    .swiper-container.images-carousel .swiper-slide {
+      width: 100% !important;
+      height: auto !important;
+      margin-bottom: 16px;
+    }
+  
+    .swiper-container.images-carousel .image-wrap {
+      position: relative !important;
+      height: 60vh;
+    }
+  
+    .swiper-button-prev,
+    .swiper-button-next,
+    .swiper-pagination,
+    .swiper-scrollbar {
+      display: none !important;
+    }
+  }
+  
+  @media (max-width: 700px) {
+    .swiper-container.images-carousel .swiper-slide .image-wrap {
+      position: relative !important;
+      aspect-ratio: 2 / 3;
+      height: auto !important;
+      overflow: hidden;
+    }
+  
+    .swiper-container.images-carousel .swiper-slide .image-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
   }
 
-  .print {
-    box-shadow:
-      0 0 1px rgb(0 0 0 / 0.25),
-      var(--shadow-x) var(--shadow-y) calc(4px + 14px * var(--elevation)) rgb(0 0 0 / calc(0.14 + 0.06 * var(--elevation)));
-  }
+  /* Homepage carousel arrows */
 
-  .print::after {
-    content: none;
-  }
-}
-
-.table-hint {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  z-index: 1;
-  margin: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.6);
+.swiper-button-prev,
+.swiper-button-next {
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
   color: #fff;
-  font-size: 0.875rem;
-  pointer-events: none;
-  transform: translateX(-50%);
-  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+  z-index: 10;
 }
 
-.table-hint.is-dismissed {
-  opacity: 0;
-  visibility: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .print,
-  .table-hint {
-    transition: none;
-  }
-}
-
-.table-page {
-  isolation: isolate;
-}
-
-.print.is-lifted {
-  visibility: hidden;
-}
-
-.lift-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  transition: background-color 0.3s ease;
-}
-
-.lift-layer.is-active {
-  background: rgba(20, 16, 14, 0.6);
-}
-
-.table-page:has(.lift-layer.is-active) .table-hint {
-  opacity: 0;
-}
-
-.lifted-print {
-  grid-area: 1 / 1;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: auto;
-}
-
-.lifted-paper {
-  display: grid;
-}
-
-.lifted-photo,
-.lifted-wear {
-  grid-area: 1 / 1;
-}
-
-.lifted-wear {
-  position: relative;
-  pointer-events: none;
-}
-
-.lifted-photo {
-  max-width: none;
-  background: #fff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 24px 48px rgba(0, 0, 0, 0.3);
-}
-
-.lifted-print figcaption {
-  margin-top: 14px;
+.swiper-button-prev::after,
+.swiper-button-next::after {
+  font-family: "Ionicons";
+  font-size: 34px;
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-  font-size: 15px;
-  text-align: center;
+  line-height: 44px;
 }
 
-.lifted-print a {
-  color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.swiper-button-prev::after {
+  content: "\f3d2"; /* ion-ios-arrow-back */
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lift-layer {
-    transition: none;
-  }
+.swiper-button-next::after {
+  content: "\f3d3"; /* ion-ios-arrow-forward */
 }
 
-.print:has(.print-photo:focus-visible) {
-  z-index: var(--top-stack);
+.swiper-button-prev {
+  left: 20px;
+  right: auto;
+  background-image: none !important;
 }
 
-.print-photo:focus-visible,
-.gallery-note:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 3px;
-}
-
-.gallery-note:focus-visible {
-  z-index: var(--top-stack);
-}
-
-.lifted-print:focus {
-  outline: none;
+.swiper-button-next {
+  right: 20px;
+  left: auto;
+  background-image: none !important;
 }

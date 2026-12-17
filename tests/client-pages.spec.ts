@@ -1,7 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectSharedFooter, expectSharedHeader } from "./site";
-
-const clientPages = ["/clients/", "/client-gallery/"];
+import { clientPages, expectSharedFooter, expectSharedHeader } from "./site";
 
 test.describe("the client pages as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });

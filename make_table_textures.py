@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the home page table's grain texture, masking tape pieces and print wear.
+"""Generate the table's grain texture, masking tape pieces and print wear.
 
 Run from the repo root:
     python3 make_table_textures.py
@@ -15,7 +15,7 @@ fibrous paper along that torn edge. Noise is seeded, but the committed
 files are the source of truth: another ImageMagick version may give slightly
 different pixels.
 Needs ImageMagick 7 (the magick command). It never commits: review the images
-on the home page and commit them with the script.
+on the table page (/table/) and commit them with the script.
 """
 
 from __future__ import annotations

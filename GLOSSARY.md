@@ -1,11 +1,11 @@
 # carrels.photography
 
-The photography portfolio of Alexander Carrels: public galleries of photos, a home page that shows them all at once, and private client galleries.
+The photography portfolio of Alexander Carrels: public galleries of photos, a table that shows them all at once (for now on the hidden page `/table/`, while the home page keeps its carousel), and private client galleries.
 
-## Home page
+## Table page
 
 **Table**:
-The home page's whole draggable surface, on which every portfolio photo lies as a print, unless its photo-list entry says `"table": false`.
+The table page's whole draggable surface, on which every portfolio photo lies as a print, unless its photo-list entry says `"table": false`.
 _Avoid_: Canvas, board, wall, carousel
 
 **Tile**:

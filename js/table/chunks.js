@@ -4,7 +4,7 @@ import { addWear } from "./wear.js";
 const CELLS_PER_CHUNK = 3;
 /**
  * Prints stack from 1 to one more than this by elevation, across all chunks, over the gallery notes at 0 beneath them all;
- * `--top-stack`, one above, lifts a focused print or note over them all (css/home.css).
+ * `--top-stack`, one above, lifts a focused print or note over them all (css/table.css).
  */
 const STACKING_STEPS = 1000;
 
