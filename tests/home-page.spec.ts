@@ -233,20 +233,112 @@ async function renderedTape(page: Page) {
     );
 }
 
-/** A point in view on a print's tape, just inside the print, where that print lies on top; wheels on until there is one. */
-async function pointOnTape(page: Page) {
-  for (let tries = 0; tries < 20; tries++) {
-    const found = await pointOnTapeInView(page);
+type WearAndPin = {
+  src: string;
+  crease: { src: string; transform: string } | null;
+  tear: { src: string; mask: string } | null;
+  /** Which edge of the print its torn paper edge lies along. */
+  tornEdge: "top" | "bottom" | "left" | "right" | null;
+  /** How far its torn paper edge reaches into the print, as a share of the print's width. */
+  tornDepth: number | null;
+  /** Where the pin's head is, as fractions of the print's width and height from its top left. */
+  pin: { src: string; x: number; y: number } | null;
+  taped: boolean;
+};
+
+/** Every print in the page with its wear (crease and tear), pin and tape, if any. */
+async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) => {
+      const path = (image: Element) => decodeURI(new URL((image as HTMLImageElement).src).pathname);
+      const edgeOf = (part: HTMLElement, print: HTMLElement) => {
+        const at = (offset: number, position: number) => Math.abs(offset - position) <= 1;
+        if (part.offsetWidth > part.offsetHeight) {
+          if (at(part.offsetTop, 0)) return "top" as const;
+          if (at(part.offsetTop + part.offsetHeight, print.offsetHeight)) return "bottom" as const;
+        } else {
+          if (at(part.offsetLeft, 0)) return "left" as const;
+          if (at(part.offsetLeft + part.offsetWidth, print.offsetWidth)) return "right" as const;
+        }
+        return null;
+      };
+      return images.map((image) => {
+        const print = image.closest(".print") as HTMLElement;
+        const crease = print.querySelector(".crease");
+        const tear = print.querySelector(".tear");
+        const pin = print.querySelector(".pin") as HTMLElement | null;
+        return {
+          src: path(image),
+          crease: crease && { src: path(crease), transform: getComputedStyle(crease).transform },
+          tear: tear && { src: path(tear), mask: getComputedStyle(print).maskImage },
+          tornEdge: tear && edgeOf(tear as HTMLElement, print),
+          tornDepth: tear && Math.min((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
+          pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
+          taped: print.querySelector(".tape") !== null,
+        };
+      });
+    });
+}
+
+/** The wear and pin of every print met wheeling across a good part of the tile. */
+async function wearAndPinsAcrossTheTile(page: Page) {
+  const wear = new Map<string, WearAndPin>();
+  await page.mouse.move(640, 400);
+  for (let row = 0; row < 4; row++) {
+    for (let column = 0; column < 5; column++) {
+      for (const print of await renderedWearAndPins(page)) wear.set(print.src, print);
+      await page.mouse.wheel(1280, 0);
+    }
+    await page.mouse.wheel(-5 * 1280, 800);
+  }
+  return [...wear.values()];
+}
+
+/** Whether every image matching `selector` on the table loads, and how many there are. */
+async function allLoad(page: Page, selector: string) {
+  const loads = await table(page)
+    .locator(selector)
+    .evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode().then(() => true, () => false))));
+  return { count: loads.length, failed: loads.filter((loaded) => !loaded).length };
+}
+
+type Point = { x: number; y: number };
+/** A point to click or drag from, and the photo of the print it is on, or null for a point on the bare table. */
+type Spot = { point: Point; src: string | null };
+
+/** Points the visitor might use, found among the prints rendered on the table. */
+type SpotFinder<S extends Spot> = (page: Page) => Promise<S[]>;
+
+/** The first spot in view that shows what it says (its print on top, or the bare table); wheels on until there is one. */
+async function searchTable<S extends Spot>(page: Page, what: string, find: SpotFinder<S>): Promise<S> {
+  for (let tries = 0; tries < 40; tries++) {
+    const found = await firstShowing(page, await find(page));
     if (found) return found;
     await page.mouse.move(640, 400);
     await page.mouse.wheel(640, 0);
   }
-  throw new Error("no tape found on top of its print");
+  throw new Error(`no ${what} found in view`);
 }
 
-async function pointOnTapeInView(page: Page) {
-  return table(page).evaluate((table) => {
-    for (const tape of table.querySelectorAll(".tape")) {
+/** The first of `spots` in view where the visitor sees its print on top, or the bare table, looking past tape, pins and wear. */
+async function firstShowing<S extends Spot>(page: Page, spots: S[]): Promise<S | null> {
+  const index = await table(page).evaluate((table, spots) => {
+    return spots.findIndex(({ point, src }) => {
+      const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
+      const under = document.elementsFromPoint(point.x, point.y).find((element) => !element.matches(".print > [aria-hidden]"));
+      const photo = under?.closest(".print")?.querySelector("img");
+      if (src === null) return inView && table.contains(under!) && !photo;
+      return inView && photo && decodeURI(new URL(photo.src).pathname) === src;
+    });
+  }, spots);
+  return spots[index] ?? null;
+}
+
+/** A point on each print's tape, just inside the print. */
+const onTape: SpotFinder<Spot & { src: string }> = (page) =>
+  table(page).evaluate((table) =>
+    [...table.querySelectorAll(".tape")].map((tape) => {
       const print = tape.closest(".print")!;
       const tapeBox = tape.getBoundingClientRect();
       const printBox = print.getBoundingClientRect();
@@ -254,12 +346,80 @@ async function pointOnTapeInView(page: Page) {
       const inward = { x: printBox.x + printBox.width / 2 - centre.x, y: printBox.y + printBox.height / 2 - centre.y };
       const length = Math.hypot(inward.x, inward.y);
       const point = { x: centre.x + (inward.x / length) * 5, y: centre.y + (inward.y / length) * 5 };
-      const inView = point.x > 20 && point.y > 20 && point.x < innerWidth - 120 && point.y < table.getBoundingClientRect().bottom - 60;
-      if (inView && document.elementFromPoint(point.x, point.y)?.closest(".print") === print) {
-        return { point, src: decodeURI(new URL(print.querySelector("img")!.src).pathname) };
-      }
-    }
-    return null;
+      return { point, src: decodeURI(new URL(print.querySelector("img")!.src).pathname) };
+    }),
+  );
+
+/** A point on each element matching `selector` on a print, such as a pin or creases. */
+function onPart(selector: string): SpotFinder<Spot & { src: string }> {
+  return (page) =>
+    table(page).evaluate(
+      (table, selector) =>
+        [...table.querySelectorAll(selector)].map((part) => {
+          const box = part.getBoundingClientRect();
+          const point = { x: box.x + box.width * 0.4, y: box.y + box.height * 0.4 };
+          return { point, src: decodeURI(new URL(part.closest(".print")!.querySelector("img")!.src).pathname) };
+        }),
+      selector,
+    );
+}
+
+/** The centre of each print matching `selector`. */
+function atCentreOf(selector: string): SpotFinder<Spot & { src: string }> {
+  return (page) =>
+    table(page).evaluate(
+      (table, selector) =>
+        [...table.querySelectorAll(selector)].map((print) => {
+          const photo = print.querySelector("img")!;
+          const box = photo.getBoundingClientRect();
+          return { point: { x: box.x + box.width / 2, y: box.y + box.height / 2 }, src: decodeURI(new URL(photo.src).pathname) };
+        }),
+      selector,
+    );
+}
+
+/** A point on the bare table just past the top edge of each pinned print, within its pin's image, above the head. */
+const pastPinnedEdge: SpotFinder<Spot> = (page) =>
+  table(page).evaluate((table) =>
+    [...table.querySelectorAll(".pin")].flatMap((pin) => {
+      const print = pin.closest(".print") as HTMLElement;
+      const { a, b } = new DOMMatrix(getComputedStyle(print).transform);
+      const angle = Math.atan2(b, a);
+      const centreOf = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      const printCentre = centreOf(print);
+      const pinCentre = centreOf(pin);
+      const toPrint = (x: number, y: number) => ({
+        x: Math.cos(angle) * x + Math.sin(angle) * y,
+        y: -Math.sin(angle) * x + Math.cos(angle) * y,
+      });
+      const pinOnPrint = toPrint(pinCentre.x - printCentre.x, pinCentre.y - printCentre.y);
+      const pinTop = pinOnPrint.y - (pin as HTMLElement).offsetHeight / 2;
+      const printTop = -print.offsetHeight / 2;
+      if (pinTop > printTop - 2) return [];
+      const y = (pinTop + printTop) / 2;
+      const point = {
+        x: printCentre.x + Math.cos(angle) * pinOnPrint.x - Math.sin(angle) * y,
+        y: printCentre.y + Math.sin(angle) * pinOnPrint.x + Math.cos(angle) * y,
+      };
+      return [{ point, src: null }];
+    }),
+  );
+
+/** The lifted print's crease and tear, like those of a print on the table, and whether it has a pin or tape. */
+async function liftedWear(page: Page) {
+  return liftedPrint(page).evaluate((figure) => {
+    const crease = figure.querySelector(".crease") as HTMLImageElement | null;
+    const tear = figure.querySelector(".tear") as HTMLImageElement | null;
+    const photo = figure.querySelector("img:not([aria-hidden])")!;
+    return {
+      crease: crease && { src: decodeURI(new URL(crease.src).pathname), transform: getComputedStyle(crease).transform },
+      tear: tear && { src: decodeURI(new URL(tear.src).pathname), mask: getComputedStyle(photo).maskImage },
+      pinned: figure.querySelector(".pin") !== null,
+      taped: figure.querySelector(".tape") !== null,
+    };
   });
 }
 
@@ -340,7 +500,7 @@ test.describe("home page on a desktop", () => {
     expect(new Set(prints.map(galleryOf)).size).toBeGreaterThanOrEqual(5);
   });
 
-  test("visits with the same Math.random show the same prints in the same places, stacked and shadowed alike", async ({
+  test("visits with the same Math.random show the same prints in the same places, stacked, shadowed, pinned and worn alike", async ({
     page,
     context,
   }) => {
@@ -350,6 +510,7 @@ test.describe("home page on a desktop", () => {
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
     expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+    expect(await renderedWearAndPins(secondVisit)).toEqual(await renderedWearAndPins(page));
   });
 
   test("of two prints in the same chunk, the one lying higher casts the longer, softer shadow", async ({ page }) => {
@@ -442,9 +603,64 @@ test.describe("home page on a desktop", () => {
     expect(tapeLoads.filter((loaded) => !loaded)).toEqual([]);
   });
 
+  test("about 1 print in 6 is creased, in different ways but all lit from the same side, and every crease image loads", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const creased = wear.filter((print) => print.crease);
+    expect(wear.length).toBeGreaterThan(300);
+    expect(creased.length / wear.length).toBeGreaterThan(0.11);
+    expect(creased.length / wear.length).toBeLessThan(0.22);
+    expect(new Set(creased.map((print) => print.crease!.src)).size).toBeGreaterThanOrEqual(6);
+    expect(creased.filter((print) => print.crease!.transform !== "none")).toEqual([]);
+    const loads = await allLoad(page, ".crease");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
+  test("about 1 print in 6 is pinned, never also taped, and every pin image loads", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const pinned = wear.filter((print) => print.pin);
+    expect(pinned.length / wear.length).toBeGreaterThan(0.11);
+    expect(pinned.length / wear.length).toBeLessThan(0.22);
+    expect(pinned.filter((print) => print.taped)).toEqual([]);
+    expect(new Set(pinned.map((print) => print.pin!.src)).size).toBe(4);
+    expect(new Set(pinned.map((print) => Math.round(print.pin!.x * 2)))).toEqual(new Set([0, 1, 2]));
+    expect(Math.max(...pinned.map((print) => print.pin!.y))).toBeLessThan(0.15);
+    const loads = await allLoad(page, ".pin");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
+  test("about 1 print in 8 is torn, on every edge and in different shapes, never deeper than a tenth of its width, with the table showing through", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const torn = wear.filter((print) => print.tear);
+    expect(torn.length / wear.length).toBeGreaterThan(0.085);
+    expect(torn.length / wear.length).toBeLessThan(0.165);
+    expect(new Set(torn.map((print) => print.tornEdge))).toEqual(new Set(["top", "bottom", "left", "right"]));
+    expect(Math.max(...torn.map((print) => print.tornDepth!))).toBeLessThan(0.105);
+    expect(new Set(torn.map((print) => print.tear!.src)).size).toBeGreaterThanOrEqual(10);
+    const gaps = new Set(torn.map((print) => print.tear!.mask.match(/url\("([^"]+)"\)/)?.[1]));
+    expect(gaps).not.toContain(undefined);
+    const gapLoads = await page.evaluate(
+      (urls) => Promise.all(urls.map((url) => Object.assign(new Image(), { src: url }).decode().then(() => true, () => false))),
+      [...gaps] as string[],
+    );
+    expect(gapLoads.filter((loaded) => !loaded)).toEqual([]);
+    const loads = await allLoad(page, ".tear");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
   test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {
     await openTable(page);
-    const { point, src } = await pointOnTape(page);
+    const { point, src } = await searchTable(page, "tape", onTape);
     expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
 
     await page.mouse.click(point.x, point.y);
@@ -456,6 +672,57 @@ test.describe("home page on a desktop", () => {
     await drag(page, point, { x: -100, y: 40 });
     await expect(liftedPrint(page)).toBeHidden();
     expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
+  });
+
+  for (const [what, selector] of [
+    ["a pin", ".pin"],
+    ["creases", ".crease"],
+  ] as const) {
+    test(`clicking or dragging over ${what} still lifts the print or pans`, async ({ page }) => {
+      await openTable(page);
+      const { point, src } = await searchTable(page, selector, onPart(selector));
+
+      await page.mouse.click(point.x, point.y);
+      await expect.poll(() => imagePath(liftedPrint(page).getByRole("img"))).toBe(photoOf(src).grid);
+      await page.keyboard.press("Escape");
+      await expect(liftedPrint(page)).toBeHidden();
+
+      const before = (await printWithSource(page, src))!;
+      await drag(page, point, { x: -100, y: 40 });
+      await expect(liftedPrint(page)).toBeHidden();
+      expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
+    });
+  }
+
+  test("a pin catches no clicks past its print's edge, where the table shows", async ({ page }) => {
+    await openTable(page);
+    const { point } = await searchTable(page, "pin reaching past its print", pastPinnedEdge);
+
+    await page.mouse.click(point.x, point.y);
+    await expect(liftedPrint(page)).toHaveCount(0);
+  });
+
+  test("a lifted print keeps its creases and tear, but not its pin or tape", async ({ page }) => {
+    await openTable(page);
+
+    for (const selector of [".print:has(.crease)", ".print:has(.tear):has(.pin, .tape)"]) {
+      const { point, src } = await searchTable(page, selector, atCentreOf(selector));
+      const onTable = (await renderedWearAndPins(page)).find((print) => print.src === src)!;
+      await page.mouse.click(point.x, point.y);
+      await liftFinished(page);
+
+      expect(await liftedWear(page), src).toEqual({ crease: onTable.crease, tear: onTable.tear, pinned: false, taped: false });
+      await page.keyboard.press("Escape");
+      await expect(liftedPrint(page)).toBeHidden();
+    }
+  });
+
+  test("wear and pins are hidden from assistive technology", async ({ page }) => {
+    await openTable(page);
+    await wearAndPinsAcrossTheTile(page);
+
+    expect(await table(page).locator(".crease, .tear, .pin").count()).toBeGreaterThan(0);
+    expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
   });
 
   test("the portfolio menu opens over the table", async ({ page }) => {
@@ -869,13 +1136,14 @@ test.describe("home page on a phone", () => {
     expect(box.x + box.width / 2).toBeCloseTo(195, 0);
   });
 
-  test("visits with the same Math.random show the same prints, stacked, shadowed and taped alike", async ({ page, context }) => {
+  test("visits with the same Math.random show the same prints, stacked, shadowed, taped, pinned and worn alike", async ({ page, context }) => {
     await openTable(page);
     const secondVisit = await context.newPage();
     await openTable(secondVisit);
 
     expect(await printsInView(secondVisit)).toEqual(await printsInView(page));
     expect(await printDepths(secondVisit)).toEqual(await printDepths(page));
+    expect(await renderedWearAndPins(secondVisit)).toEqual(await renderedWearAndPins(page));
   });
 
   test("prints have a lighter shadow of at most two layers and no sheen", async ({ page }) => {

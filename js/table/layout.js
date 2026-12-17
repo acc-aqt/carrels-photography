@@ -1,5 +1,6 @@
 const TILE_SEED = 35;
 const DEPTH_SEED = 64;
+const WEAR_AND_PIN_SEED = 66;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 const CELL_SIZE = 230;
@@ -9,6 +10,16 @@ const TAPE_SHARE = 0.1;
 const TAPE_PIECES = 3;
 const MAX_TAPE_TILT = 10;
 const TAPE_SPOTS = { top: 0, "top-left": -40, "top-right": 40, "bottom-right": -40, "bottom-left": 40 };
+const CREASE_SHARE = 1 / 6;
+const CREASE_MAPS = 6;
+const TEAR_SHARE = 1 / 8;
+const TEAR_SHAPES = 3;
+const TEAR_EDGES = ["top", "bottom", "left", "right"];
+/** The chance that a tear takes the corner at each end of its edge, rather than a stretch of the edge between them. */
+const TEAR_AT_EACH_CORNER = 0.25;
+const PIN_SHARE = 1 / 6;
+const PIN_COLOURS = ["red", "white", "black", "yellow"];
+const PIN_SPOTS = ["top", "top-left", "top-right"];
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
 function createRandom(seed) {
@@ -47,6 +58,34 @@ function tapeFor(random) {
   };
 }
 
+/** About one print in six is creased: one of the crease maps, never mirrored, so every crease is lit from the same side. */
+function creaseFor(random) {
+  if (random() >= CREASE_SHARE) return null;
+  return { map: 1 + Math.floor(random() * CREASE_MAPS) };
+}
+
+/**
+ * About one print in eight has a piece torn out of one of its edges: one of the tear shapes,
+ * centred `along` that edge, from 0 at its left or top end to 1 at its right or bottom end. At 0 or 1 it takes a corner.
+ */
+function tearFor(random) {
+  if (random() >= TEAR_SHARE) return null;
+  const shape = 1 + Math.floor(random() * TEAR_SHAPES);
+  const edge = TEAR_EDGES[Math.floor(random() * TEAR_EDGES.length)];
+  const place = random();
+  const along = place < TEAR_AT_EACH_CORNER ? 0 : place > 1 - TEAR_AT_EACH_CORNER ? 1 : between(random, 0.3, 0.7);
+  return { shape, edge, along };
+}
+
+/** About one untaped print in six is held down by a pin instead: one of the pin colours, at its top centre or a top corner. */
+function pinFor(random, tape) {
+  if (tape || random() >= PIN_SHARE) return null;
+  return {
+    colour: PIN_COLOURS[Math.floor(random() * PIN_COLOURS.length)],
+    spot: PIN_SPOTS[Math.floor(random() * PIN_SPOTS.length)],
+  };
+}
+
 function printSize(photo, longEdge) {
   const ratio = photo.width / photo.height;
   return ratio >= 1
@@ -61,10 +100,14 @@ function printSize(photo, longEdge) {
  * Its elevation, from 0 to 1, is how high it lies above the table, its tone, from 0 to 1, how warm its paper is,
  * and its tape is null or the strip of tape stuck on it. They come from their own seeded sequence,
  * so they never change the positions, sizes and tilts.
+ * Its crease is null or how the print was crumpled, its tear null or where a piece is torn out of it,
+ * and its pin null or the pin holding it down (never with tape).
+ * They come from a third seeded sequence, so they never change anything above.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
   const random = createRandom(TILE_SEED);
   const depthRandom = createRandom(DEPTH_SEED);
+  const wearAndPinRandom = createRandom(WEAR_AND_PIN_SEED);
   const columns = Math.ceil(Math.sqrt(photos.length));
   const cellSize = CELL_SIZE * scale;
   const cells = shuffled(
@@ -75,15 +118,21 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const placements = shuffled(photos, random).map((photo, index) => {
     const cell = cells[index];
     const jitter = cellSize * JITTER;
+    const elevation = depthRandom();
+    const tone = depthRandom();
+    const tape = tapeFor(depthRandom);
     return {
       photo,
       x: (cell.column + 0.5) * cellSize + between(random, -jitter, jitter),
       y: (cell.row + 0.5) * cellSize + between(random, -jitter, jitter),
       ...printSize(photo, between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
       tilt: between(random, -MAX_TILT, MAX_TILT),
-      elevation: depthRandom(),
-      tone: depthRandom(),
-      tape: tapeFor(depthRandom),
+      elevation,
+      tone,
+      tape,
+      crease: creaseFor(wearAndPinRandom),
+      tear: tearFor(wearAndPinRandom),
+      pin: pinFor(wearAndPinRandom, tape),
     };
   });
 

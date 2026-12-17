@@ -1,4 +1,5 @@
-import { sizePrint } from "./print.js";
+import { createDecoration, sizePrint } from "./print.js";
+import { addWear } from "./wear.js";
 
 const CELLS_PER_CHUNK = 3;
 /** Prints stack from 0 to this by elevation; `--top-stack`, one above, lifts a focused print over them all (css/home.css). */
@@ -36,15 +37,14 @@ function createPhoto(photo, width, height) {
   return image;
 }
 
+/** A pushpin through the print near its top, holding it down instead of tape. */
+function createPin({ colour, spot }) {
+  return createDecoration(`pin pin-${spot}`, `/textures/pin-${colour}.webp`);
+}
+
 function createTape({ piece, spot, angle }) {
-  const tape = document.createElement("img");
-  tape.className = `tape tape-${spot}`;
-  tape.alt = "";
-  tape.setAttribute("aria-hidden", "true");
-  tape.draggable = false;
-  tape.decoding = "async";
+  const tape = createDecoration(`tape tape-${spot}`, `/textures/tape-${piece}.webp`);
   tape.style.setProperty("--tape-angle", `${angle}deg`);
-  tape.src = `/textures/tape-${piece}.webp`;
   return tape;
 }
 
@@ -61,7 +61,9 @@ function createPrint(placement, chunkLeft, chunkTop) {
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;
   print.append(image);
+  addWear(print, placement);
   if (placement.tape) print.append(createTape(placement.tape));
+  if (placement.pin) print.append(createPin(placement.pin));
   placements.set(print, placement);
   return print;
 }

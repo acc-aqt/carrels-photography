@@ -17,12 +17,28 @@ A square region of the table that appears or disappears as a unit as the visitor
 _Avoid_: Block, cell, region
 
 **Print**:
-One photo on the table, with its off-white paper border, tilt and height above the table (`elevation` in code), which decides what it lies on top of and how long and soft its shadow is; about one print in ten has tape.
+One photo on the table, with its off-white paper border, tilt and height above the table (`elevation` in code), which decides what it lies on top of and how long and soft its shadow is; about one print in ten is held down by tape and about one in six of the others by a pin, and some show wear.
 _Avoid_: Card, tile, thumbnail
 
 **Tape**:
 A strip of masking tape stuck across the top edge or a corner of some prints.
 _Avoid_: Sticker, label
+
+**Pin**:
+A round-head pushpin holding a print down near its top, as tape does on others: a print is held by tape or a pin, never both.
+_Avoid_: Thumbtack, nail, magnet
+
+**Wear**:
+The signs of a print having been handled: its creases and its tear, if any. A print keeps its wear when lifted, but not its tape or pin.
+_Avoid_: Damage, distress, aging
+
+**Crease**:
+The fold lines of a print that was crumpled and flattened out again, catching the light across the whole print.
+_Avoid_: Wrinkle, fold, scratch
+
+**Tear**:
+A small piece torn away from one corner or edge of a print, so the table shows through.
+_Avoid_: Cut, hole, rip
 
 **Lift**:
 Bringing one print forward, straight and enlarged, for a closer look; **put back** returns it to the table.

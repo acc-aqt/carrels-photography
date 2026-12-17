@@ -114,6 +114,105 @@ body {
   -webkit-user-drag: none;
 }
 
+.crease {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* A tear is centred --tear-along its edge, from 0 at its left or top end to 1 at its right or bottom end, and
+   --tear-length of the print's width long, so it is as deep on every edge: its images are a quarter as deep as long
+   (TEAR_WIDTH and TEAR_HEIGHT in make_table_textures.py). --tear-share is that length as a share of its edge. */
+.is-torn {
+  --tear-length: 0.4;
+  --tear-start: calc((var(--tear-along) - var(--tear-share) / 2) * 100%);
+  --tear-gap-along: calc((var(--tear-along) - var(--tear-share) / 2) / (1 - var(--tear-share)) * 100%);
+  --tear-gap-long: calc(var(--tear-share) * 100%);
+  /* The first layer reaches past the print so its shadow stays; the torn-out piece, within the print, is subtracted from it. */
+  mask:
+    linear-gradient(#000 0 0) -100px -100px / calc(100% + 200px) calc(100% + 200px) no-repeat,
+    var(--tear-gap) var(--tear-gap-x) var(--tear-gap-y) / var(--tear-gap-size) no-repeat;
+  mask-composite: subtract;
+  mask-clip: no-clip, border-box;
+}
+
+.is-torn-top,
+.is-torn-bottom {
+  --tear-share: var(--tear-length);
+  --tear-gap-x: var(--tear-gap-along);
+  --tear-gap-size: var(--tear-gap-long) auto;
+}
+
+.is-torn-left,
+.is-torn-right {
+  /* As long as on the top edge, but on the short side of a wide print no more than fits within it. */
+  --tear-share: min(var(--tear-length) * var(--paper-aspect), 1 - var(--tear-length));
+  --tear-gap-y: var(--tear-gap-along);
+  --tear-gap-size: auto var(--tear-gap-long);
+}
+
+.is-torn-top {
+  --tear-gap-y: 0%;
+}
+
+.is-torn-bottom {
+  --tear-gap-y: 100%;
+}
+
+.is-torn-left {
+  --tear-gap-x: 0%;
+}
+
+.is-torn-right {
+  --tear-gap-x: 100%;
+}
+
+.tear {
+  /* At a corner, half the torn edge lies beyond the print: clip that half off. */
+  --tear-clip-start: max(0%, (var(--tear-share) / 2 - var(--tear-along)) / var(--tear-share) * 100%);
+  --tear-clip-end: max(0%, (var(--tear-along) - 1 + var(--tear-share) / 2) / var(--tear-share) * 100%);
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.tear-top,
+.tear-bottom {
+  left: var(--tear-start);
+  width: calc(var(--tear-share) * 100%);
+  height: auto;
+  clip-path: inset(0 var(--tear-clip-end) 0 var(--tear-clip-start));
+}
+
+.tear-left,
+.tear-right {
+  top: var(--tear-start);
+  width: auto;
+  height: calc(var(--tear-share) * 100%);
+  clip-path: inset(var(--tear-clip-start) 0 var(--tear-clip-end) 0);
+}
+
+.tear-top {
+  top: 0;
+}
+
+.tear-bottom {
+  bottom: 0;
+}
+
+.tear-left {
+  left: 0;
+}
+
+.tear-right {
+  right: 0;
+}
+
 .tape {
   position: absolute;
   z-index: 1;
@@ -147,6 +246,34 @@ body {
 .tape-bottom-left {
   top: calc(100% - 6px);
   left: 6px;
+}
+
+/* Sized and placed by the print's width, so pins shrink with the print; left and top place the pin's head. */
+.pin {
+  --pin-head: calc(52 / 128 * 100%); /* where the head's centre lies in the image: PIN_HEAD in make_table_textures.py */
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: 17%;
+  max-width: none;
+  margin-top: 4%;
+  transform: translate(calc(-1 * var(--pin-head)), calc(-1 * var(--pin-head)));
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.pin-top {
+  left: 50%;
+}
+
+.pin-top-left {
+  left: 0;
+  margin-left: 7%;
+}
+
+.pin-top-right {
+  left: 100%;
+  margin-left: -7%;
 }
 
 @media (max-width: 767px) {
@@ -228,7 +355,21 @@ body {
   pointer-events: auto;
 }
 
-.lifted-print img {
+.lifted-paper {
+  display: grid;
+}
+
+.lifted-photo,
+.lifted-wear {
+  grid-area: 1 / 1;
+}
+
+.lifted-wear {
+  position: relative;
+  pointer-events: none;
+}
+
+.lifted-photo {
   max-width: none;
   background: #fff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 24px 48px rgba(0, 0, 0, 0.3);
