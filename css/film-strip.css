@@ -412,11 +412,11 @@
 
     .film-note-arrow {
         order: 1;
-        transform: scaleX(-1) rotate(-60deg);
+        transform: rotate(90deg) scaleX(-1) rotate(-60deg);
     }
 
     .film-note[data-side="right"] .film-note-arrow {
-        transform: rotate(-60deg);
+        transform: rotate(-150deg);
     }
 }
 
