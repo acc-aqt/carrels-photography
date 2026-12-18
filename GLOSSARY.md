@@ -37,7 +37,7 @@ One photo on the table, with the border of its print format, tilt and height abo
 _Avoid_: Card, tile, thumbnail
 
 **Print format**:
-The kind of print a photo is on the table: a paper print or an instant print. A print keeps its format when lifted.
+The kind of print a photo is on the table: a paper print, an instant print or a film-border print. A print keeps its format when lifted.
 _Avoid_: Style, type, frame
 
 **Paper print**:
@@ -47,6 +47,10 @@ _Avoid_: Normal print, standard print, default print
 **Instant print**:
 A print format like instant film: the whole photo, uncropped, in a brighter, cooler white frame, narrow at the sides and top and thick at the bottom. About one print in six is instant, never an analog photo.
 _Avoid_: Polaroid, Instax
+
+**Film-border print**:
+The print format of every analog photo and no other: the whole negative printed in an off-white paper border, with the film's black rebate and edge print around the photo, in the shape of a 35mm or 120 negative.
+_Avoid_: Negative print, film print, filed-carrier print, contact print
 
 **Tape**:
 A strip of masking tape stuck across the top edge or a corner of some prints.
@@ -71,3 +75,13 @@ _Avoid_: Cut, hole, rip
 **Lift**:
 Bringing one print forward, straight and enlarged, for a closer look; **put back** returns it to the table.
 _Avoid_: Open, zoom, expand, select
+
+## Film
+
+**Rebate**:
+The band of film around a negative's frames, holding its sprocket holes (35mm only) and edge print; wider on 120 than on 35mm.
+_Avoid_: Border, margin, film edge
+
+**Edge print**:
+The writing along a film's rebate: the film stock and frame numbers, and on 35mm a DX barcode.
+_Avoid_: Edge markings, label, caption
