@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { fakeGalleryApi } from "./fake-gallery-api";
 import portfolio from "../_data/portfolio.json";
 
@@ -104,4 +104,13 @@ export async function expectSharedHeader(page: Page) {
   await expect(impressumLinks).not.toHaveAttribute("target", /./);
 
   await expect(page.locator("footer")).toHaveCount(0);
+}
+
+/** Checks that an element reaches from the header's bottom to the viewport's, and the page has nothing below it. */
+export async function expectFillsViewportBelowHeader(page: Page, element: Locator) {
+  const view = page.viewportSize()!;
+  const header = await page.locator("header").boundingBox();
+
+  expect(await element.boundingBox()).toMatchObject({ y: header!.height, height: view.height - header!.height });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(view.height);
 }

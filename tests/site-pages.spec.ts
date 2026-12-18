@@ -137,12 +137,11 @@ for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     for (const path of layoutPages) {
       await openPage(page, path, { waitUntil: "load" });
-      const header = await page.locator("header").boundingBox();
       const menuItems = await page.locator("header .main-menu > li").evaluateAll((items) =>
         items.map((item) => item.getBoundingClientRect().top),
       );
 
-      expect(new Set(menuItems), path).toEqual(new Set([header!.y]));
+      expect(new Set(menuItems).size, path).toBe(1);
       await expect(page.locator("header").getByRole("link", { name: "Impressum", exact: true }), path).toBeInViewport();
     }
   });

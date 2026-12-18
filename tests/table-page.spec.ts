@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
-import { expectSharedHeader, photoLists } from "./site";
+import { expectFillsViewportBelowHeader, expectSharedHeader, photoLists } from "./site";
 
 const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
 
@@ -37,14 +37,10 @@ function table(page: Page) {
   return page.getByRole("region", { name: "Prints" });
 }
 
-/** The table reaches from the header's bottom to the viewport's, edge to edge, and the page has nothing below it. */
+/** The table fills the viewport below the header, edge to edge. */
 async function expectTableFillsBelowHeader(page: Page) {
-  const view = page.viewportSize()!;
-  const header = await page.locator("header").boundingBox();
-  const tableBox = await table(page).boundingBox();
-
-  expect(tableBox).toEqual({ x: 0, y: header!.height, width: view.width, height: view.height - header!.height });
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(view.height);
+  await expectFillsViewportBelowHeader(page, table(page));
+  expect(await table(page).boundingBox()).toMatchObject({ x: 0, width: page.viewportSize()!.width });
 }
 
 /** The prints whose centre is inside the viewport, with their image path and on-screen box. */

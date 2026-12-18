@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectSharedHeader } from "./site";
+import { expectFillsViewportBelowHeader, expectSharedHeader } from "./site";
 
 const carouselAsBeforeJekyll = [
   { gallery: "/analog/", cover: "/analog/images/L1044063-3_med.jpg" },
@@ -84,11 +84,7 @@ test.describe("home page in the browser", () => {
 
   test("the carousel fills the viewport below the header", async ({ page }) => {
     await page.goto("/", { waitUntil: "load" });
-    const header = await page.locator("header").boundingBox();
-    const carousel = await page.locator(".swiper-container").boundingBox();
-
-    expect(carousel).toMatchObject({ y: header!.height, height: 800 - header!.height });
-    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
+    await expectFillsViewportBelowHeader(page, page.locator(".swiper-container"));
   });
 
   test("the portfolio menu opens from the header", async ({ page }) => {
