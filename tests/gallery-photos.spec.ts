@@ -16,7 +16,7 @@ async function renderedPhotos(page: Page): Promise<RenderedPhoto[]> {
   return page.evaluate(() => {
     const sitePath = (url: string) => decodeURI(new URL(url, document.baseURI).pathname);
     const photoLinks = [...document.querySelectorAll("a")].filter(
-      (link) => link.querySelector("img") && !link.closest("header, footer"),
+      (link) => link.querySelector("img") && !link.closest("header"),
     );
 
     return photoLinks.map((link) => {

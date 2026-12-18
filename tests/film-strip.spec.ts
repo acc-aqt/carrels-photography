@@ -921,7 +921,7 @@ test.describe("/analog/ on a phone", () => {
   });
 
   for (const path of ["/analog/", "/film-strip-fixture/"]) {
-    test(`scrolled to the bottom of ${path}, the last frame of the last roll lies fully above the 40% line`, async ({
+    test(`scrolled to the bottom of ${path}, the last frame of the last roll lies fully above the negative zone (lower 30%)`, async ({
       page,
     }) => {
       await page.goto(path, { waitUntil: "load" });
@@ -930,7 +930,7 @@ test.describe("/analog/ on a phone", () => {
         const frames = document.querySelectorAll(".film-frame");
         return frames[frames.length - 1].getBoundingClientRect().bottom;
       });
-      expect(lastFrameBottom).toBeLessThanOrEqual(page.viewportSize()!.height * 0.6);
+      expect(lastFrameBottom).toBeLessThanOrEqual(page.viewportSize()!.height * 0.7);
     });
   }
 

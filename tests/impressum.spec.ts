@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { expectSharedFooter, expectSharedHeader } from "./site";
+import { expectSharedHeader } from "./site";
 
 test.describe("/impressum.html as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });
@@ -15,10 +15,9 @@ test.describe("/impressum.html as served (JavaScript disabled)", () => {
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /Impressum/);
   });
 
-  test("has the shared header and footer", async ({ page }) => {
+  test("has the shared header and no footer", async ({ page }) => {
     await page.goto("/impressum.html");
     await expectSharedHeader(page);
-    await expectSharedFooter(page);
   });
 
   test("shows the legal notice in German", async ({ page }) => {

@@ -131,3 +131,35 @@ test("no page links to the hidden /table/ page", async ({ page }) => {
   }
   expect(links).toEqual([]);
 });
+
+for (const width of [1024, 1280, 1440]) {
+  test(`at ${width}px the header menu fits on one line with its Impressum link in view`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of layoutPages) {
+      await openPage(page, path, { waitUntil: "load" });
+      const menuItems = await page.locator("header .main-menu > li").evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().top),
+      );
+
+      expect(new Set(menuItems).size, path).toBe(1);
+      await expect(page.locator("header").getByRole("link", { name: "Impressum", exact: true }), path).toBeInViewport();
+    }
+  });
+}
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const path of layoutPages) {
+    test(`${path} reaches the Impressum from the menu`, async ({ page }) => {
+      await openPage(page, path, { waitUntil: "load" });
+      const impressum = page.locator("header").getByRole("link", { name: "Impressum", exact: true });
+      await expect(impressum).toBeHidden();
+
+      await page.locator("header").getByRole("button", { name: "Menu", exact: true }).click();
+      await expect(impressum).toBeInViewport();
+      await impressum.click();
+      await expect(page).toHaveURL(/\/impressum\.html$/);
+    });
+  }
+});
