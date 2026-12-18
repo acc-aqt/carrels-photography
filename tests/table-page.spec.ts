@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
-import { expectFillsViewportBelowHeader, expectSharedHeader, photoLists } from "./site";
+import { expectSharedHeader, photoLists } from "./site";
 
 const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
 
@@ -37,10 +37,25 @@ function table(page: Page) {
   return page.getByRole("region", { name: "Prints" });
 }
 
-/** The table fills the viewport below the header, edge to edge. */
-async function expectTableFillsBelowHeader(page: Page) {
-  await expectFillsViewportBelowHeader(page, table(page));
-  expect(await table(page).boundingBox()).toMatchObject({ x: 0, width: page.viewportSize()!.width });
+/**
+ * The table fills the whole viewport, edge to edge, and the page has nothing below it; the header lies over the
+ * table's top, translucent, so the table shows through it while its links stay on a light ground.
+ */
+async function expectTableFillsViewportUnderHeader(page: Page) {
+  const view = page.viewportSize()!;
+  expect(await table(page).boundingBox()).toEqual({ x: 0, y: 0, width: view.width, height: view.height });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(view.height);
+
+  const header = page.locator("header");
+  expect(await header.boundingBox()).toMatchObject({ x: 0, y: 0, width: view.width });
+  const logo = (await header.getByRole("link", { name: "carrels.photography home" }).boundingBox())!;
+  const besideLogo = { x: logo.x + logo.width + 8, y: logo.y + logo.height / 2 };
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("header") !== null, besideLogo)).toBe(true);
+  const background = await header.evaluate((header) => getComputedStyle(header).backgroundColor);
+  expect(background).toMatch(/^rgba\(255, 255, 255, [\d.]+\)$/);
+  const alpha = Number(background.slice("rgba(255, 255, 255, ".length, -1));
+  expect(alpha).toBeGreaterThan(0.4);
+  expect(alpha).toBeLessThan(0.9);
 }
 
 /** The prints whose centre is inside the viewport, with their image path and on-screen box. */
@@ -166,6 +181,24 @@ async function liftFinished(page: Page) {
 
 function liftedPrint(page: Page) {
   return page.getByRole("figure");
+}
+
+/**
+ * Lifts an upright print and checks that it and its caption lie clear of the header, centred in the view below it.
+ * Upright prints are the tallest when lifted, so they come closest to the header.
+ */
+async function expectLiftedPrintClearOfHeader(page: Page, lift: (point: { x: number; y: number }) => Promise<void>) {
+  const { point } = await printPoint(page, (photo) => photo.height > photo.width);
+  await lift(point);
+  await liftFinished(page);
+
+  const headerBottom = (await page.locator("header").boundingBox())!.height;
+  const view = page.viewportSize()!;
+  const photo = (await liftedPrint(page).getByRole("img").boundingBox())!;
+  const caption = (await liftedPrint(page).locator("figcaption").boundingBox())!;
+  expect(photo.y).toBeGreaterThanOrEqual(headerBottom + 16);
+  expect(caption.y + caption.height).toBeLessThanOrEqual(view.height - 16);
+  expect((photo.y - headerBottom) / (view.height - caption.y - caption.height)).toBeCloseTo(1, 1);
 }
 
 type Shadow = { layers: number; offset: number; blur: number };
@@ -1060,9 +1093,9 @@ test.describe("table page on a desktop", () => {
     expect(mean(twoGalleries) / mean(sameGallery)).toBeGreaterThan(1.4);
   });
 
-  test("the table fills the viewport below the header", async ({ page }) => {
+  test("the table fills the whole viewport beneath a translucent header", async ({ page }) => {
     await openTable(page);
-    await expectTableFillsBelowHeader(page);
+    await expectTableFillsViewportUnderHeader(page);
   });
 
   test("the table is a coloured, not white, surface with a grain made in its colour that loads", async ({ page }) => {
@@ -1504,6 +1537,26 @@ test.describe("table page on a desktop", () => {
     expect(lifted.captionBottom).toBeLessThanOrEqual(0.95 * viewport.height);
   });
 
+  test("a lifted print and its caption lie clear of the header, centred in the view below it", async ({ page }) => {
+    await openTable(page);
+    await expectLiftedPrintClearOfHeader(page, (point) => page.mouse.click(point.x, point.y));
+  });
+
+  test("while a print is lifted the header stays bright white over the dimmed table, and goes back to translucent after", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const header = page.locator("header");
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+    await expect(header).toHaveCSS("background-color", "rgb(255, 255, 255)");
+
+    await page.keyboard.press("Escape");
+    await expect(header).toHaveCSS("background-color", /^rgba\(255, 255, 255, 0\.\d+\)$/);
+  });
+
   test("a lifted instant print keeps its creases and tear", async ({ page }) => {
     await openTable(page);
     const selector = ".print-instant:has(.crease, .tear)";
@@ -1801,6 +1854,49 @@ test.describe("table page on a desktop", () => {
     expect(await focusedPrint()).toEqual(focused);
   });
 
+  test("the list of galleries, shown while a link in it has keyboard focus, lies below the header", async ({ page }) => {
+    await openTable(page);
+    const galleryIndex = page.getByRole("navigation", { name: "Galleries" });
+    const firstLink = galleryIndex.getByRole("link").first();
+    await firstLink.focus();
+
+    const headerBottom = (await page.locator("header").boundingBox())!.height;
+    const link = (await firstLink.boundingBox())!;
+    expect((await galleryIndex.boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom);
+    const linkAtCentre = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.textContent,
+      { x: link.x + link.width / 2, y: link.y + link.height / 2 },
+    );
+    expect(linkAtCentre).toBe(menuGalleries[0].name);
+  });
+
+  test("keyboard focus on a print half under the header pans it into the view below the header", async ({ page }) => {
+    await openTable(page);
+    const headerBottom = (await page.locator("header").boundingBox())!.height;
+    // A print wholly in the viewport, but with its top under the header.
+    const focusPrintUnderHeader = () =>
+      table(page).evaluate((table, headerBottom) => {
+        const photo = [...table.querySelectorAll<HTMLImageElement>(".print-photo")].find((photo) => {
+          const box = photo.getBoundingClientRect();
+          return box.top > 0 && box.top < headerBottom - 10 && box.left > 0 && box.right < innerWidth && box.bottom < innerHeight;
+        });
+        photo?.focus();
+        return photo !== undefined;
+      }, headerBottom);
+    await page.keyboard.press("Tab"); // Keyboard focus, which the table pans to, rather than a click's.
+
+    let found = await focusPrintUnderHeader();
+    for (let steps = 0; steps < 60 && !found; steps++) {
+      await page.mouse.wheel(0, 20);
+      found = await focusPrintUnderHeader();
+    }
+    expect(found).toBe(true);
+
+    const focused = await page.evaluate(() => document.activeElement!.getBoundingClientRect().toJSON() as DOMRect);
+    expect(focused.top).toBeGreaterThanOrEqual(headerBottom);
+    expect(focused.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
+  });
+
   test("a print with keyboard focus comes to the top of its chunk, so its outline shows", async ({ page }) => {
     await openTable(page);
     for (let presses = 0; presses < 40; presses++) {
@@ -2073,9 +2169,28 @@ test.describe("table page on a 1440 × 900 desktop", () => {
 test.describe("table page on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("the table fills the viewport below the header", async ({ page }) => {
+  test("the table fills the whole viewport beneath a translucent header", async ({ page }) => {
     await openTable(page);
-    await expectTableFillsBelowHeader(page);
+    await expectTableFillsViewportUnderHeader(page);
+  });
+
+  test("the menu opens over the table, on an opaque ground, and its links and portfolio menu work", async ({ page }) => {
+    await openTable(page);
+    await page.getByRole("button", { name: "Menu" }).tap();
+    const menu = page.locator("#main-menu");
+    await expect(menu).toBeVisible();
+    await expect(menu).toHaveCSS("background-color", "rgb(255, 255, 255)");
+
+    const clients = (await menu.getByRole("link", { name: "Clients", exact: true }).boundingBox())!;
+    const atClients = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.textContent,
+      { x: clients.x + clients.width / 2, y: clients.y + clients.height / 2 },
+    );
+    expect(atClients).toBe("Clients");
+
+    await menu.getByRole("button", { name: "Portfolio" }).tap();
+    await menu.getByRole("link", { name: "Analog", exact: true }).tap();
+    await expect(page).toHaveURL("/analog/");
   });
 
   test("one-finger drag pans the table and the page does not scroll", async ({ page }) => {
@@ -2093,6 +2208,11 @@ test.describe("table page on a phone", () => {
     const moved = (await printsInView(page)).find((candidate) => candidate.src === print.src);
     expect(moved).toMatchObject({ x: print.x - 100, y: print.y - 300 });
     expect(await page.evaluate(() => [scrollX, scrollY, document.scrollingElement!.scrollTop])).toEqual([0, 0, 0]);
+  });
+
+  test("a tapped print and its caption lie clear of the header, centred in the view below it", async ({ page }) => {
+    await openTable(page);
+    await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y));
   });
 
   test("tapping a print lifts it to about the width of the screen", async ({ page }) => {
