@@ -2,14 +2,9 @@
 
 import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
-import { PRINT_BORDER, sizePrint } from "./print.js";
+import { fitPrint, sizePrint } from "./print.js";
 import { addWear, tearAway } from "./wear.js";
 const CAPTION_HEIGHT = 48;
-
-function fitWithin(placement, maxWidth, maxHeight) {
-  const scale = Math.min(maxWidth / placement.width, maxHeight / placement.height);
-  return { width: Math.round(placement.width * scale), height: Math.round(placement.height * scale) };
-}
 
 /** `boxShadow` with every length divided by `scale`, so it looks the same on an element scaled by `scale`. */
 function unscaledShadow(boxShadow, scale) {
@@ -49,7 +44,7 @@ function createLiftedPrint(source) {
   const placement = placementOf(source);
   const sourcePhoto = photoOf(source);
   const figure = document.createElement("figure");
-  figure.className = "lifted-print";
+  figure.className = `lifted-print lifted-print-${placement.format}`;
   figure.tabIndex = -1;
   const image = document.createElement("img");
   image.className = "lifted-photo";
@@ -74,12 +69,15 @@ export function createLift(table) {
   let lifted = null;
 
   function size() {
-    const { width, height } = fitWithin(
-      lifted.placement,
-      layer.clientWidth * (phone.matches ? 0.9 : 0.8) / (1 + 2 * PRINT_BORDER),
-      (layer.clientHeight * 0.85 - CAPTION_HEIGHT) / (1 + 2 * PRINT_BORDER),
+    const { placement } = lifted;
+    const { width, height } = fitPrint(
+      placement.width,
+      placement.height,
+      placement.format,
+      layer.clientWidth * (phone.matches ? 0.9 : 0.8),
+      layer.clientHeight * 0.85 - CAPTION_HEIGHT,
     );
-    sizePrint(lifted.image, width, height);
+    sizePrint(lifted.image, width, height, placement.format);
   }
 
   /** Moves `image` between where the source print lies on the table and where it is now. */

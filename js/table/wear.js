@@ -13,11 +13,11 @@ function createTornEdge({ shape, edge }) {
 }
 
 /** Masks the torn-out piece of a placement's tear out of `element`, a print or the layers of a lifted print, so whatever is below shows. */
-export function tearAway(element, { tear: { shape, edge, along }, width, height }) {
+export function tearAway(element, { tear: { shape, edge, along }, width, height, format }) {
   element.classList.add("is-torn", `is-torn-${edge}`);
   element.style.setProperty("--tear-gap", `url("/textures/tear-${shape}-${edge}-gap.webp")`);
   element.style.setProperty("--tear-along", along);
-  element.style.setProperty("--paper-aspect", paperAspect(width, height));
+  element.style.setProperty("--paper-aspect", paperAspect(width, height, format));
 }
 
 /** Gives `element`, a print or the wear layer of a lifted print, the creases and tear of a placement on the table. */

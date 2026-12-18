@@ -193,6 +193,15 @@ body {
   transition: opacity 0.4s ease;
 }
 
+/* Instant film's bright, cool white frame; only the warmest tones yellow it a little, as with age. */
+:root {
+  --instant-white: rgb(250 252 255);
+}
+
+.print-instant {
+  background: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
+}
+
 .print::after {
   content: "";
   position: absolute;
@@ -476,6 +485,10 @@ body {
   max-width: none;
   background: #fff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 24px 48px rgba(0, 0, 0, 0.3);
+}
+
+.lifted-print-instant .lifted-photo {
+  background: var(--instant-white);
 }
 
 .lifted-print figcaption {

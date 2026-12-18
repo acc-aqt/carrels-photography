@@ -201,6 +201,12 @@ async function printDepths(page: Page) {
   return prints.map(({ boxShadow, ...print }) => ({ ...print, shadow: parseShadow(boxShadow) }));
 }
 
+/** The red, green and blue, from 0 to 255, of a computed CSS colour: `rgb()` or, as `color-mix()` computes, `color(srgb …)`. */
+function rgbOf(colour: string) {
+  const channels = colour.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  return colour.startsWith("color(srgb") ? channels.map((channel) => channel * 255) : channels;
+}
+
 /** The paper colour, sheen and number of shadow layers of each print in view. */
 async function printPapers(page: Page) {
   const inView = new Set((await printsInView(page)).map((print) => print.src));
@@ -212,7 +218,7 @@ async function printPapers(page: Page) {
         const after = getComputedStyle(print, "::after");
         return {
           src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
-          tone: getComputedStyle(print).backgroundColor.match(/[\d.]+/g)!.slice(0, 3).map(Number),
+          tone: getComputedStyle(print).backgroundColor,
           sheen: after.content === "none" ? "none" : after.backgroundImage,
           boxShadow: getComputedStyle(print).boxShadow,
         };
@@ -220,7 +226,7 @@ async function printPapers(page: Page) {
     );
   return papers
     .filter((paper) => inView.has(paper.src))
-    .map(({ boxShadow, ...paper }) => ({ ...paper, shadowLayers: parseShadow(boxShadow).layers }));
+    .map(({ boxShadow, tone, ...paper }) => ({ ...paper, tone: rgbOf(tone), shadowLayers: parseShadow(boxShadow).layers }));
 }
 
 /** Every print in the page, and whether it has tape. */
@@ -243,6 +249,8 @@ type WearAndPin = {
   tornEdge: "top" | "bottom" | "left" | "right" | null;
   /** How far its torn paper edge reaches into the print, as a share of the print's width. */
   tornDepth: number | null;
+  /** How long its torn paper edge is along the edge, as a share of the print's width. */
+  tornLength: number | null;
   /** Where the pin's head is, as fractions of the print's width and height from its top left. */
   pin: { src: string; x: number; y: number } | null;
   taped: boolean;
@@ -276,6 +284,7 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
           tear: tear && { src: path(tear), mask: getComputedStyle(print).maskImage },
           tornEdge: tear && edgeOf(tear as HTMLElement, print),
           tornDepth: tear && Math.min((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
+          tornLength: tear && Math.max((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
           pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
           taped: print.querySelector(".tape") !== null,
         };
@@ -283,18 +292,60 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
     });
 }
 
-/** The wear and pin of every print met wheeling across a good part of the tile. */
-async function wearAndPinsAcrossTheTile(page: Page) {
-  const wear = new Map<string, WearAndPin>();
+/** What `read` tells of every print met wheeling across a good part of the tile. */
+async function acrossTheTile<T extends { src: string }>(page: Page, read: (page: Page) => Promise<T[]>) {
+  const seen = new Map<string, T>();
   await page.mouse.move(640, 400);
   for (let row = 0; row < 4; row++) {
     for (let column = 0; column < 5; column++) {
-      for (const print of await renderedWearAndPins(page)) wear.set(print.src, print);
+      for (const print of await read(page)) seen.set(print.src, print);
       await page.mouse.wheel(1280, 0);
     }
     await page.mouse.wheel(-5 * 1280, 800);
   }
-  return [...wear.values()];
+  return [...seen.values()];
+}
+
+/** The wear and pin of every print met wheeling across a good part of the tile. */
+async function wearAndPinsAcrossTheTile(page: Page) {
+  return acrossTheTile(page, renderedWearAndPins);
+}
+
+/** A print's frame around its photo on each side, as a share of the photo's width. */
+type Frame = { top: number; right: number; bottom: number; left: number };
+
+/** A photo's padding, top, right, bottom and left, and its width, padding included, as measured in the page. */
+type Padded = { padding: number[]; width: number };
+
+/** The frame of a print's photo, on the table or lifted, from its padding. */
+function frameOf({ padding: [top, right, bottom, left], width }: Padded): Frame {
+  const photoWidth = width - left - right;
+  return { top: top / photoWidth, right: right / photoWidth, bottom: bottom / photoWidth, left: left / photoWidth };
+}
+
+/** Whether a frame is an instant print's: much thicker at the bottom than at the top. */
+function isInstant(frame: Frame) {
+  return frame.bottom > 2 * frame.top;
+}
+
+/** Every print in the page with its frame and the colour of its paper. */
+async function renderedFrames(page: Page) {
+  const prints = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const style = getComputedStyle(image);
+        return {
+          src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+          padded: {
+            padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
+            width: (image as HTMLElement).offsetWidth,
+          },
+          paper: getComputedStyle(image.closest(".print")!).backgroundColor,
+        };
+      }),
+    );
+  return prints.map(({ padded, paper, ...print }) => ({ ...print, frame: frameOf(padded), paper: rgbOf(paper) }));
 }
 
 /** Whether every image matching `selector` on the table loads, and how many there are. */
@@ -308,8 +359,8 @@ async function allLoad(page: Page, selector: string) {
 type Placed = { x: number; y: number };
 /** A centre with the size of the outline it takes on screen, tilt included. */
 type Bounded = Placed & { bounds: { width: number; height: number } };
-/** A print's centre, its gallery and its paper's size, untilted, as well as its outline on screen. */
-type PlacedPrint = Bounded & { src: string; gallery: string; width: number; height: number };
+/** A print's centre, its gallery, its paper's size, untilted, and its photo's long edge, without its frame, as well as its outline on screen. */
+type PlacedPrint = Bounded & { src: string; gallery: string; width: number; height: number; photoLongEdge: number };
 /** A gallery note, with the direction its pencilled arrow points on the table in degrees (0 to the right, 90 down) and its paper's printed pattern. */
 type PlacedNote = Bounded & { path: string; text: string; font: string; tilt: number; arrow: number; paperPattern: string; torn: boolean };
 /** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
@@ -329,7 +380,12 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
     const prints = [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => {
       const src = decodeURI(new URL((image as HTMLImageElement).src).pathname);
       const { offsetWidth: width, offsetHeight: height } = image as HTMLElement;
-      return { ...centre(image), src, gallery: src.split("/")[1], width, height };
+      const style = getComputedStyle(image);
+      const photoLongEdge = Math.max(
+        width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+      );
+      return { ...centre(image), src, gallery: src.split("/")[1], width, height, photoLongEdge };
     });
     const rotation = (element: Element | null) => {
       if (!element) return NaN;
@@ -423,7 +479,7 @@ function outlinesOverlap(a: Bounded, b: Bounded, size: number) {
 }
 
 function longEdge(print: PlacedPrint) {
-  return Math.max(print.width, print.height);
+  return print.photoLongEdge;
 }
 
 function mean(values: number[]) {
@@ -951,6 +1007,34 @@ test.describe("table page on a desktop", () => {
     expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
   });
 
+  test("about 1 print in 6, never an analog photo, is an instant print: narrow at the sides and top, thick at the bottom, on brighter, cooler paper", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const prints = await acrossTheTile(page, renderedFrames);
+    const instant = prints.filter((print) => isInstant(print.frame));
+    const paperPrints = prints.filter((print) => !isInstant(print.frame));
+    const notAnalog = prints.filter((print) => !photoOf(print.src).format);
+
+    expect(prints.length).toBeGreaterThan(300);
+    expect(instant.filter((print) => photoOf(print.src).format).map((print) => print.src)).toEqual([]);
+    expect(instant.length / notAnalog.length).toBeGreaterThan(0.11);
+    expect(instant.length / notAnalog.length).toBeLessThan(0.22);
+    for (const { src, frame } of instant) {
+      for (const side of [frame.top, frame.right, frame.left]) expect(side, src).toBeCloseTo(0.06, 1.7);
+      expect(frame.bottom, src).toBeCloseTo(0.22, 1.7);
+    }
+    for (const { src, frame } of paperPrints) {
+      for (const side of Object.values(frame)) expect(side, src).toBeCloseTo(0.04, 1.7);
+    }
+    const lightness = (colours: typeof prints) => mean(colours.map(({ paper: [r, g, b] }) => r + g + b));
+    const isCool = ({ paper: [r, , b] }: (typeof prints)[number]) => b > r;
+    expect(lightness(instant)).toBeGreaterThan(lightness(paperPrints));
+    expect(instant.filter(isCool).length).toBeGreaterThan(instant.length / 2);
+    expect(instant.filter(isCool).length).toBeLessThan(instant.length);
+    expect(paperPrints.filter(isCool).map((print) => print.src)).toEqual([]);
+  });
+
   test("about 1 print in 10 has a strip of tape, and every tape image loads", async ({ page }) => {
     await openTable(page);
     const taped = new Map<string, boolean>();
@@ -1029,6 +1113,19 @@ test.describe("table page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
+  test("a tear is as long on every edge of every print, instant prints too: 0.4 of its width", async ({ page }) => {
+    await openTable(page);
+    const wearAndFrames = async (page: Page) => {
+      const frames = new Map((await renderedFrames(page)).map((print) => [print.src, print.frame]));
+      return (await renderedWearAndPins(page)).map((print) => ({ ...print, frame: frames.get(print.src)! }));
+    };
+    const torn = (await acrossTheTile(page, wearAndFrames)).filter((print) => print.tear);
+
+    const instantEdges = new Set(torn.filter((print) => isInstant(print.frame)).map((print) => print.tornEdge));
+    expect([...instantEdges].filter((edge) => edge === "left" || edge === "right").length).toBeGreaterThan(0);
+    for (const print of torn) expect(print.tornLength, `${print.src} (${print.tornEdge})`).toBeCloseTo(0.4, 1.7);
+  });
+
   test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {
     await openTable(page);
     const { point, src } = await searchTable(page, "tape", onTape);
@@ -1086,6 +1183,49 @@ test.describe("table page on a desktop", () => {
       await page.keyboard.press("Escape");
       await expect(liftedPrint(page)).toBeHidden();
     }
+  });
+
+  test("a lifted instant print keeps its frame and fits on screen with its caption, upright too", async ({ page }) => {
+    await openTable(page);
+    const upright = (page: Page) =>
+      atCentreOf(".print-instant")(page).then((spots) => spots.filter(({ src }) => photoOf(src).height > photoOf(src).width));
+    const { point, src } = await searchTable(page, "upright instant print", upright);
+    const onTable = (await renderedFrames(page)).find((print) => print.src === src)!;
+
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    const lifted = await liftedPrint(page)
+      .getByRole("img")
+      .evaluate((image) => {
+        const style = getComputedStyle(image);
+        return {
+          padded: {
+            padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
+            width: (image as HTMLElement).offsetWidth,
+          },
+          box: image.getBoundingClientRect().toJSON() as DOMRect,
+          captionBottom: image.closest("figure")!.querySelector("figcaption")!.getBoundingClientRect().bottom,
+        };
+      });
+    const frame = frameOf(lifted.padded);
+    for (const side of ["top", "right", "bottom", "left"] as const) expect(frame[side], side).toBeCloseTo(onTable.frame[side], 1.7);
+    const viewport = page.viewportSize()!;
+    expect(lifted.box.height).toBeGreaterThan(0.6 * viewport.height);
+    expect(lifted.box.top).toBeGreaterThanOrEqual(0);
+    expect(lifted.captionBottom).toBeLessThanOrEqual(0.95 * viewport.height);
+  });
+
+  test("a lifted instant print keeps its creases and tear", async ({ page }) => {
+    await openTable(page);
+    const selector = ".print-instant:has(.crease, .tear)";
+    const { point, src } = await searchTable(page, "worn instant print", atCentreOf(selector));
+    const onTable = (await renderedWearAndPins(page)).find((print) => print.src === src)!;
+
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    expect(await liftedWear(page)).toEqual({ crease: onTable.crease, tear: onTable.tear, pinned: false, taped: false });
   });
 
   test("wear and pins are hidden from assistive technology", async ({ page }) => {

@@ -33,8 +33,20 @@ A square region of the table that appears or disappears as a unit as the visitor
 _Avoid_: Block, cell, region
 
 **Print**:
-One photo on the table, with its off-white paper border, tilt and height above the table (`elevation` in code), which decides what it lies on top of and how long and soft its shadow is; about one print in ten is held down by tape and about one in six of the others by a pin, and some show wear.
+One photo on the table, with the border of its print format, tilt and height above the table (`elevation` in code), which decides what it lies on top of and how long and soft its shadow is; about one print in ten is held down by tape and about one in six of the others by a pin, and some show wear.
 _Avoid_: Card, tile, thumbnail
+
+**Print format**:
+The kind of print a photo is on the table: a paper print or an instant print. A print keeps its format when lifted.
+_Avoid_: Style, type, frame
+
+**Paper print**:
+The usual print format: the whole photo inside an even off-white paper border, warmer on some prints than others.
+_Avoid_: Normal print, standard print, default print
+
+**Instant print**:
+A print format like instant film: the whole photo, uncropped, in a brighter, cooler white frame, narrow at the sides and top and thick at the bottom. About one print in six is instant, never an analog photo.
+_Avoid_: Polaroid, Instax
 
 **Tape**:
 A strip of masking tape stuck across the top edge or a corner of some prints.
