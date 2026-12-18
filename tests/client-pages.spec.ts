@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { clientPages, expectSharedFooter, expectSharedHeader } from "./site";
+import { clientPages, expectSharedHeader } from "./site";
 
 test.describe("the client pages as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });
@@ -13,10 +13,9 @@ test.describe("the client pages as served (JavaScript disabled)", () => {
   });
 
   for (const path of clientPages) {
-    test(`${path} has the shared header and footer`, async ({ page }) => {
+    test(`${path} has the shared header and no footer`, async ({ page }) => {
       await page.goto(path);
       await expectSharedHeader(page);
-      await expectSharedFooter(page);
     });
 
     test(`${path} stays out of search engines`, async ({ page }) => {

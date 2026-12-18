@@ -7,7 +7,6 @@
    :root {
     --page-x: 10px;
     --header-h: 60px;
-    --footer-h: 60px;
   
     --text: #6C5D53;
     --hover: #CCC3BD;
@@ -261,23 +260,6 @@
     text-align: left;
   }
   
-  /* =========================================================
-     Footer
-     ========================================================= */
-  
-     footer {
-        position: static;
-      
-        height: var(--footer-h);
-        padding: 0 var(--page-x);
-        margin-left: calc(-1 * var(--page-x));
-        margin-right: calc(-1 * var(--page-x));
-      
-        overflow: hidden;
-        text-align: center;
-        background: var(--bg);
-      }
-
   /* =========================================================
      Shared layout helpers
      ========================================================= */

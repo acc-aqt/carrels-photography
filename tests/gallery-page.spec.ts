@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { displayOrder, expectSharedFooter, expectSharedHeader, photoLists } from "./site";
+import { displayOrder, expectSharedHeader, photoLists } from "./site";
 
 const convertedGalleries = Object.keys(photoLists);
 
@@ -16,15 +16,14 @@ for (const slug of convertedGalleries) {
   test.describe(`/${slug}/ as served (JavaScript disabled)`, () => {
     test.use({ javaScriptEnabled: false });
 
-    test("has the shared header and footer", async ({ page }) => {
+    test("has the shared header and no footer", async ({ page }) => {
       await page.goto(`/${slug}/`);
       await expectSharedHeader(page);
-      await expectSharedFooter(page);
     });
 
     test("shows the same gallery heading as before the migration", async ({ page }) => {
       await page.goto(`/${slug}/`);
-      const main = page.locator("body > :not(header):not(footer)");
+      const main = page.locator("body > :not(header)");
       const heading = galleryHeadings[slug];
 
       if (heading) {

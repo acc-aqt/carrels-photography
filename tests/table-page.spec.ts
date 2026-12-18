@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
-import { expectSharedFooter, expectSharedHeader, photoLists } from "./site";
+import { expectSharedHeader, photoLists } from "./site";
 
 const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
 
@@ -35,6 +35,16 @@ async function openTable(page: Page, { seed = 42 } = {}) {
 
 function table(page: Page) {
   return page.getByRole("region", { name: "Prints" });
+}
+
+/** The table reaches from the header's bottom to the viewport's, edge to edge, and the page has nothing below it. */
+async function expectTableFillsBelowHeader(page: Page) {
+  const view = page.viewportSize()!;
+  const header = await page.locator("header").boundingBox();
+  const tableBox = await table(page).boundingBox();
+
+  expect(tableBox).toEqual({ x: 0, y: header!.height, width: view.width, height: view.height - header!.height });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(view.height);
 }
 
 /** The prints whose centre is inside the viewport, with their image path and on-screen box. */
@@ -825,10 +835,9 @@ test.describe("table page as served (JavaScript disabled)", () => {
     expect(onTable.sort()).toEqual(expected.sort());
   });
 
-  test("has the shared header and footer", async ({ page }) => {
+  test("has the shared header and no footer", async ({ page }) => {
     await page.goto("/table/");
     await expectSharedHeader(page);
-    await expectSharedFooter(page);
   });
 
   test("has its own title and description", async ({ page }) => {
@@ -1055,14 +1064,9 @@ test.describe("table page on a desktop", () => {
     expect(mean(twoGalleries) / mean(sameGallery)).toBeGreaterThan(1.4);
   });
 
-  test("the table fills the space between header and footer", async ({ page }) => {
+  test("the table fills the viewport below the header", async ({ page }) => {
     await openTable(page);
-    const header = await page.locator("header").boundingBox();
-    const footer = await page.locator("footer").boundingBox();
-    const tableBox = await table(page).boundingBox();
-
-    expect(tableBox).toEqual({ x: 0, y: header!.height, width: 1280, height: footer!.y - header!.height });
-    expect(footer!.y + footer!.height).toBe(800);
+    await expectTableFillsBelowHeader(page);
   });
 
   test("the table is a coloured, not white, surface with a grain made in its colour that loads", async ({ page }) => {
@@ -2072,6 +2076,11 @@ test.describe("table page on a 1440 × 900 desktop", () => {
 
 test.describe("table page on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the table fills the viewport below the header", async ({ page }) => {
+    await openTable(page);
+    await expectTableFillsBelowHeader(page);
+  });
 
   test("one-finger drag pans the table and the page does not scroll", async ({ page }) => {
     await openTable(page);

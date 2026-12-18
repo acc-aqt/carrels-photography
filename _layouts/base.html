@@ -35,12 +35,6 @@
 
     {{ content }}
 
-    <footer>
-      <p class="copyright">
-        &copy; {{ site.time | date: "%Y" }} Alexander Carrels | All rights reserved |
-        <a href="{{ '/impressum.html' | relative_url }}" target="_blank">Impressum</a>
-      </p>
-    </footer>
     {%- for script in layout.vendor_scripts %}
     <script src="{% if script contains '://' %}{{ script }}{% else %}{{ script | relative_url }}{% endif %}"></script>
     {%- endfor %}

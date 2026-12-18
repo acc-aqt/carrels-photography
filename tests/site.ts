@@ -79,7 +79,11 @@ export async function openPage(page: Page, path: string, options?: Parameters<Pa
 
 const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
 
-/** Checks the shared header: the portfolio menu in data-file order and a single Clients link. */
+/**
+ * Checks the shared header: the portfolio menu in data-file order, a single Clients link and a
+ * single Impressum link (the legal notice must be reachable from every page), and that the page
+ * has no footer.
+ */
 export async function expectSharedHeader(page: Page) {
   const header = page.locator("header");
   const portfolioButton = page.getByRole("button", { name: "Portfolio" });
@@ -92,12 +96,12 @@ export async function expectSharedHeader(page: Page) {
   const clientsLink = header.getByRole("link", { name: "Clients", exact: true, includeHidden: true });
   await expect(clientsLink).toHaveCount(1);
   expect(new URL((await clientsLink.getAttribute("href"))!, page.url()).pathname).toBe("/clients/");
-}
 
-/** Checks the shared footer: the current year, the Impressum link and no script. */
-export async function expectSharedFooter(page: Page) {
-  const footer = page.locator("footer");
-  await expect(footer).toContainText(`© ${new Date().getFullYear()} Alexander Carrels`);
-  await expect(footer.getByRole("link", { name: "Impressum" })).toHaveAttribute("href", "/impressum.html");
-  await expect(footer.locator("script")).toHaveCount(0);
+  const impressumLinks = page.getByRole("link", { name: "Impressum", exact: true, includeHidden: true });
+  await expect(impressumLinks).toHaveCount(1);
+  await expect(header.getByRole("link", { name: "Impressum", exact: true, includeHidden: true })).toHaveCount(1);
+  expect(new URL((await impressumLinks.getAttribute("href"))!, page.url()).pathname).toBe("/impressum.html");
+  await expect(impressumLinks).not.toHaveAttribute("target", /./);
+
+  await expect(page.locator("footer")).toHaveCount(0);
 }
