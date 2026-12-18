@@ -33,6 +33,14 @@ function createGrain(element) {
   };
 }
 
+/** The lamp's light, fixed in the view over the table and its prints while they pan beneath it. */
+function createLamp() {
+  const lamp = document.createElement("div");
+  lamp.className = "table-lamp";
+  lamp.setAttribute("aria-hidden", "true");
+  return lamp;
+}
+
 function createTable(element, photos) {
   const scale = phone.matches ? PHONE_PRINT_SCALE : 1;
   const tile = layoutTile(photos, { scale });
@@ -42,6 +50,7 @@ function createTable(element, photos) {
   surface.style.setProperty("--print-scale", scale);
   element.append(surface);
   const chunks = createChunkRenderer(surface, tile);
+  element.append(createLamp());
 
   function render({ x, y }) {
     surface.style.transform = `translate(${-x}px, ${-y}px)`;
