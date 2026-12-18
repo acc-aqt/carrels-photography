@@ -5,6 +5,7 @@ import { phone, reducedMotion } from "./media.js";
 import { createFilm, sizeFilm } from "./film.js";
 import { fitPrint, sizePrint } from "./print.js";
 import { addWear, tearAway } from "./wear.js";
+import { viewBelowHeader } from "./view.js";
 const CAPTION_HEIGHT = 48;
 
 /** `boxShadow` with every length divided by `scale`, so it looks the same on an element scaled by `scale`. */
@@ -79,7 +80,7 @@ export function createLift(table) {
       placement.height,
       placement,
       layer.clientWidth * (phone.matches ? 0.9 : 0.8),
-      layer.clientHeight * 0.85 - CAPTION_HEIGHT,
+      viewBelowHeader(layer).height * 0.85 - CAPTION_HEIGHT,
     );
     sizePrint(lifted.image, width, height, placement);
     if (lifted.film) sizeFilm(lifted.film, width, height);

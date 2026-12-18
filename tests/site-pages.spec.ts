@@ -40,6 +40,18 @@ for (const path of layoutPages) {
   });
 }
 
+for (const path of layoutPages.filter((path) => path !== "/table/")) {
+  test(`${path} has an opaque white header that its content starts below, unlike the table page`, async ({ page }) => {
+    await openPage(page, path);
+    const header = page.locator("header");
+
+    await expect(header).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(header).toHaveCSS("backdrop-filter", "none");
+    const headerHeight = (await header.boundingBox())!.height;
+    await expect(page.locator("body")).toHaveCSS("padding-top", `${headerHeight}px`);
+  });
+}
+
 const unpublishedFiles = [
   "/package.json",
   "/playwright.config.ts",

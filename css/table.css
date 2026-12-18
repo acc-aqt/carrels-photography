@@ -6,10 +6,27 @@ body {
   overscroll-behavior: none;
 }
 
+/* The table runs full-bleed beneath the header, which lies over it, translucent, like a pane of frosted glass. */
+body {
+  padding-top: 0;
+}
+
+header {
+  background: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  transition: background-color 0.3s ease;
+}
+
+/* Over the dimmed table it turns solid white, or the dimming would grey it. */
+body:has(.lift-layer.is-active) header {
+  background: var(--bg);
+}
+
 .table-page {
   position: relative;
-  height: calc(100vh - var(--header-h));
-  height: calc(100dvh - var(--header-h));
+  height: 100vh;
+  height: 100dvh;
   margin: 0 calc(-1 * var(--page-x));
 }
 
@@ -34,7 +51,7 @@ body {
 
 .has-table .gallery-index:focus-within {
   position: absolute;
-  top: 0;
+  top: var(--header-h);
   left: 0;
   z-index: 1;
   background: var(--bg);
@@ -500,12 +517,14 @@ body {
   visibility: hidden;
 }
 
+/* It dims the whole table, but holds the lifted print in the view below the header. */
 .lift-layer {
   position: absolute;
   inset: 0;
   z-index: 2;
   display: grid;
   place-items: center;
+  padding-top: var(--header-h);
   pointer-events: none;
   transition: background-color 0.3s ease;
 }
@@ -571,6 +590,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  header,
   .lift-layer {
     transition: none;
   }
