@@ -45,7 +45,7 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #e8e5de; /* TABLE_COLOUR in make_table_textures.py */
+  background: #e8e5de; /* TABLE_COLOUR in scripts/make_table_textures.py */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -146,7 +146,7 @@ body {
 
 /* A tear is centred --tear-along its edge, from 0 at its left or top end to 1 at its right or bottom end, and
    --tear-length of the print's width long, so it is as deep on every edge: its images are a quarter as deep as long
-   (TEAR_WIDTH and TEAR_HEIGHT in make_table_textures.py). --tear-share is that length as a share of its edge. */
+   (TEAR_WIDTH and TEAR_HEIGHT in scripts/make_table_textures.py). --tear-share is that length as a share of its edge. */
 .is-torn {
   --tear-length: 0.4;
   --tear-start: calc((var(--tear-along) - var(--tear-share) / 2) * 100%);
@@ -270,7 +270,7 @@ body {
 
 /* Sized and placed by the print's width, so pins shrink with the print; left and top place the pin's head. */
 .pin {
-  --pin-head: calc(52 / 128 * 100%); /* where the head's centre lies in the image: PIN_HEAD in make_table_textures.py */
+  --pin-head: calc(52 / 128 * 100%); /* where the head's centre lies in the image: PIN_HEAD in scripts/make_table_textures.py */
   position: absolute;
   z-index: 1;
   top: 0;

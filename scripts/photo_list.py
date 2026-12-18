@@ -11,7 +11,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = Path(__file__).resolve().parent.parent
 FILM_KEYS = ("film", "format")
 IMAGE_KEYS = ("full", "grid", "thumb")
 TABLE_KEY = "table"

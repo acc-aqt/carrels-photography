@@ -2,7 +2,7 @@
 """Generate the table's grain texture, masking tape pieces and print wear.
 
 Run from the repo root:
-    python3 make_table_textures.py
+    python3 scripts/make_table_textures.py
 
 Writes textures/table-grain.webp (a seamless paper grain tile),
 textures/tape-1.webp to textures/tape-<n>.webp (translucent strips of masking
