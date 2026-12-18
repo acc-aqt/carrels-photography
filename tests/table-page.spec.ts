@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
 import { expectSharedFooter, expectSharedHeader, photoLists } from "./site";
 
@@ -306,8 +306,11 @@ async function allLoad(page: Page, selector: string) {
 }
 
 type Placed = { x: number; y: number };
-type PlacedPrint = Placed & { src: string; gallery: string };
-type PlacedNote = Placed & { path: string; text: string; font: string; tilt: number };
+/** A centre with the size of the outline it takes on screen, tilt included. */
+type Bounded = Placed & { bounds: { width: number; height: number } };
+/** A print's centre, its gallery and its paper's size, untilted, as well as its outline on screen. */
+type PlacedPrint = Bounded & { src: string; gallery: string; width: number; height: number };
+type PlacedNote = Bounded & { path: string; text: string; font: string; tilt: number };
 /** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
 type TileMap = { size: number; prints: PlacedPrint[]; notes: PlacedNote[] };
 
@@ -316,11 +319,16 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
   return table(page).evaluate((table, offset) => {
     const centre = (element: Element) => {
       const box = element.getBoundingClientRect();
-      return { x: box.x + box.width / 2 + offset.x, y: box.y + box.height / 2 + offset.y };
+      return {
+        x: box.x + box.width / 2 + offset.x,
+        y: box.y + box.height / 2 + offset.y,
+        bounds: { width: box.width, height: box.height },
+      };
     };
     const prints = [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => {
       const src = decodeURI(new URL((image as HTMLImageElement).src).pathname);
-      return { ...centre(image), src, gallery: src.split("/")[1] };
+      const { offsetWidth: width, offsetHeight: height } = image as HTMLElement;
+      return { ...centre(image), src, gallery: src.split("/")[1], width, height };
     });
     const notes = [...table.querySelectorAll("a")].map((note) => ({
       ...centre(note),
@@ -387,6 +395,69 @@ function offsetOnTile(from: Placed, to: Placed, size: number) {
 function distanceOnTile(from: Placed, to: Placed, size: number) {
   const { x, y } = offsetOnTile(from, to, size);
   return Math.hypot(x, y);
+}
+
+/** How much of the smaller of two prints' paper, untilted, the other one covers, from 0 to 1. */
+function overlapOnTile(a: PlacedPrint, b: PlacedPrint, size: number) {
+  const offset = offsetOnTile(a, b, size);
+  const across = Math.max(0, (a.width + b.width) / 2 - Math.abs(offset.x));
+  const down = Math.max(0, (a.height + b.height) / 2 - Math.abs(offset.y));
+  return (across * down) / Math.min(a.width * a.height, b.width * b.height);
+}
+
+/** Whether the outlines on screen of two things on the table overlap. */
+function outlinesOverlap(a: Bounded, b: Bounded, size: number) {
+  const offset = offsetOnTile(a, b, size);
+  return (
+    Math.abs(offset.x) < (a.bounds.width + b.bounds.width) / 2 && Math.abs(offset.y) < (a.bounds.height + b.bounds.height) / 2
+  );
+}
+
+function longEdge(print: PlacedPrint) {
+  return Math.max(print.width, print.height);
+}
+
+function mean(values: number[]) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+/**
+ * `prints` in groups that overlap: two prints lie in one group when either covers more than 75% of the other,
+ * which only a pile's prints do, more than two at a time. A print overlapping no other is a group of its own.
+ */
+function overlappingGroupsOf(prints: PlacedPrint[], size: number) {
+  const seen = new Set<PlacedPrint>();
+  const groups: PlacedPrint[][] = [];
+  for (const print of prints) {
+    if (seen.has(print)) continue;
+    const group = [print];
+    seen.add(print);
+    for (const member of group) {
+      for (const other of prints) {
+        if (!seen.has(other) && overlapOnTile(member, other, size) > 0.75) {
+          seen.add(other);
+          group.push(other);
+        }
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+
+/** The middle of `prints`, all close together on a tile of `size`. */
+function middleOnTile(prints: PlacedPrint[], size: number): Placed {
+  const [first] = prints;
+  const offsets = prints.map((print) => offsetOnTile(first, print, size));
+  return { x: first.x + mean(offsets.map(({ x }) => x)), y: first.y + mean(offsets.map(({ y }) => y)) };
+}
+
+/** The prints of `prints` nearest `print` on a tile of `size`, nearest first. */
+function nearestOnTile(print: PlacedPrint, prints: PlacedPrint[], size: number, count: number) {
+  return prints
+    .filter((other) => other !== print)
+    .sort((a, b) => distanceOnTile(print, a, size) - distanceOnTile(print, b, size))
+    .slice(0, count);
 }
 
 /** A gallery note in view whose middle no print covers: its gallery's page, its text and its middle on screen. */
@@ -742,12 +813,70 @@ test.describe("table page on a desktop", () => {
       });
       expect(printsInItsCells.map((print) => print.src), gallery.slug).toEqual([]);
 
-      // The note lies about as near the middle as its gallery's most central print: on average no further from the others.
-      const own = prints.filter((print) => print.gallery === gallery.slug);
-      const meanDistance = (from: Placed) => own.reduce((sum, print) => sum + distanceOnTile(from, print, size), 0) / own.length;
-      const mostCentral = Math.min(...own.map(meanDistance));
+      // The note lies about as near the middle as its gallery's most central print or pile: on average no further from
+      // the others. A pile counts once, at its middle, or the prints in it would seem central for lying on each other.
+      const spots = overlappingGroupsOf(
+        prints.filter((print) => print.gallery === gallery.slug),
+        size,
+      ).map((group) => middleOnTile(group, size));
+      const meanDistance = (from: Placed) => mean(spots.map((spot) => distanceOnTile(from, spot, size)));
+      const mostCentral = Math.min(...spots.map(meanDistance));
       expect(meanDistance(note), gallery.slug).toBeLessThan(mostCentral * 1.15);
     }
+  });
+
+  test("each gallery has one tight pile of 4 to 6 prints, overlapping far more than its other prints do", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+      const piles = overlappingGroupsOf(galleryPrints, size)
+        .filter((group) => group.length > 2)
+        .map((pile) => pile.length);
+      expect(piles.length, gallery).toBe(1);
+      expect(piles[0], gallery).toBeGreaterThanOrEqual(4);
+      expect(piles[0], gallery).toBeLessThanOrEqual(6);
+    }
+  });
+
+  test("each gallery has one hero print, about 1.4 times the size of its others, by its note but not covering it", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const { size, prints, notes } = await mapTheTile(page);
+
+    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+      // Other prints are 220–300 px on the long edge, so a hero 1.4 times their average stands out from the largest of them.
+      const [hero, ...others] = [...galleryPrints].sort((a, b) => longEdge(b) - longEdge(a));
+      expect(longEdge(hero) / longEdge(others[0]), gallery).toBeGreaterThan(1.15);
+      const scale = longEdge(hero) / mean(others.map(longEdge));
+      expect(scale, gallery).toBeGreaterThan(1.25);
+      expect(scale, gallery).toBeLessThan(1.55);
+
+      const note = notes.find((candidate) => candidate.path === `/${gallery}/`)!;
+      expect(distanceOnTile(hero, note, size), gallery).toBeLessThan(400);
+      expect(outlinesOverlap(hero, note, size), gallery).toBe(false);
+    }
+  });
+
+  test("areas lie apart: neighbouring prints of two galleries lie further apart than those of one gallery", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    // A print most of whose nearest neighbours come from other galleries has strayed into another area where they mix.
+    const settled = prints.filter(
+      (print) => nearestOnTile(print, prints, size, 6).filter((other) => other.gallery === print.gallery).length >= 3,
+    );
+    const sameGallery: number[] = [];
+    const twoGalleries: number[] = [];
+    for (const print of settled) {
+      for (const other of nearestOnTile(print, settled, size, 4)) {
+        (other.gallery === print.gallery ? sameGallery : twoGalleries).push(distanceOnTile(print, other, size));
+      }
+    }
+    // Spread evenly over the table, as before areas lay apart, the two came out about 1.1 times apart.
+    expect(twoGalleries.length).toBeGreaterThan(50);
+    expect(mean(twoGalleries) / mean(sameGallery)).toBeGreaterThan(1.4);
   });
 
   test("the table fills the space between header and footer", async ({ page }) => {
@@ -1488,15 +1617,8 @@ test.describe("table page on a phone", () => {
     }
   });
 
-  test("prints are smaller than on a desktop", async ({ page }) => {
-    await openTable(page);
-    const longEdges = (await printsInView(page)).map((print) => Math.max(print.width, print.height));
-
-    // The smallest desktop print is 220 px plus its border; tilt widens the boxes measured here a little.
-    expect(Math.max(...longEdges)).toBeLessThan(237);
-  });
-
-  test("gallery notes are scaled down along with the prints", async ({ page, browser }) => {
+  /** The width of every print in view and the gallery notes' font size, on the phone and on a desktop. */
+  async function sizesOnPhoneAndDesktop(page: Page, browser: Browser) {
     const sizes = async (visit: Page) => {
       await openTable(visit);
       await noteInView(visit);
@@ -1511,6 +1633,23 @@ test.describe("table page on a phone", () => {
     const onDesktop = await sizes(await desktop.newPage());
     const onPhone = await sizes(page);
     await desktop.close();
+    return { onPhone, onDesktop };
+  }
+
+  test("prints are smaller than on a desktop, all by the same factor, hero prints too", async ({ page, browser }) => {
+    const { onPhone, onDesktop } = await sizesOnPhoneAndDesktop(page, browser);
+
+    const scales = Object.keys(onPhone.prints)
+      .filter((src) => src in onDesktop.prints)
+      .map((src) => onPhone.prints[src] / onDesktop.prints[src]);
+    expect(scales.length).toBeGreaterThan(5);
+    expect(Math.max(...scales)).toBeLessThan(0.8);
+    // Widths are whole pixels, so a print's scale may stray by a pixel's share of it.
+    expect(Math.max(...scales) - Math.min(...scales)).toBeLessThan(0.02);
+  });
+
+  test("gallery notes are scaled down along with the prints", async ({ page, browser }) => {
+    const { onPhone, onDesktop } = await sizesOnPhoneAndDesktop(page, browser);
 
     const shared = Object.keys(onPhone.prints).filter((src) => src in onDesktop.prints);
     expect(shared.length).toBeGreaterThan(0);
