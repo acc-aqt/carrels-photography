@@ -76,16 +76,46 @@ function createPrint(placement, chunkLeft, chunkTop) {
   return print;
 }
 
-/** A gallery's name pencilled on the table, linking to the gallery. */
+const SVG = "http://www.w3.org/2000/svg";
+
+/** A torn scrap of lined or checkered paper, beneath the note's writing, with its own shadow on the table. */
+function createScrap({ ruling, shape }) {
+  const scrap = document.createElement("span");
+  scrap.className = "note-scrap";
+  const paper = document.createElement("span");
+  paper.className = `note-paper note-paper-${ruling} note-scrap-${shape}`;
+  scrap.append(paper);
+  return scrap;
+}
+
+/** A short pencilled arrow beside the name, on the side of the pile, pointing at it. */
+function createArrow(angle) {
+  const arrow = document.createElementNS(SVG, "svg");
+  arrow.setAttribute("class", "note-arrow");
+  arrow.setAttribute("viewBox", "0 0 24 24");
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.style.setProperty("--arrow-angle", `${angle}deg`);
+  if (Math.cos((angle * Math.PI) / 180) < 0) arrow.classList.add("is-before");
+  const stroke = document.createElementNS(SVG, "path");
+  stroke.setAttribute("d", "M3 12.6C8 11.4 13.5 13 20.5 11.9M14.2 6.8 20.7 11.9 14.4 17.6");
+  arrow.append(stroke);
+  return arrow;
+}
+
+/** A gallery's name pencilled and underlined on a scrap of paper lying on the table, linking to the gallery. */
 function createNote(note, chunkLeft, chunkTop) {
   const link = document.createElement("a");
   link.className = "gallery-note";
   link.href = note.gallery.url;
-  link.textContent = note.gallery.name;
   link.draggable = false;
   link.style.left = `${note.x - chunkLeft}px`;
   link.style.top = `${note.y - chunkTop}px`;
   link.style.setProperty("--tilt", `${note.tilt}deg`);
+  const name = document.createElement("span");
+  name.className = "note-name";
+  name.textContent = note.gallery.name;
+  // The scrap turns with the note, so the arrow turns back by the note's tilt to point at the pile on the table.
+  link.append(createScrap(note.paper), name, createArrow(note.pileAngle - note.tilt));
   return link;
 }
 

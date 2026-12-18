@@ -310,7 +310,8 @@ type Placed = { x: number; y: number };
 type Bounded = Placed & { bounds: { width: number; height: number } };
 /** A print's centre, its gallery and its paper's size, untilted, as well as its outline on screen. */
 type PlacedPrint = Bounded & { src: string; gallery: string; width: number; height: number };
-type PlacedNote = Bounded & { path: string; text: string; font: string; tilt: number };
+/** A gallery note, with the direction its pencilled arrow points on the table in degrees (0 to the right, 90 down) and its paper's printed pattern. */
+type PlacedNote = Bounded & { path: string; text: string; font: string; tilt: number; arrow: number; paperPattern: string; torn: boolean };
 /** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
 type TileMap = { size: number; prints: PlacedPrint[]; notes: PlacedNote[] };
 
@@ -330,16 +331,24 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
       const { offsetWidth: width, offsetHeight: height } = image as HTMLElement;
       return { ...centre(image), src, gallery: src.split("/")[1], width, height };
     });
-    const notes = [...table.querySelectorAll("a")].map((note) => ({
-      ...centre(note),
-      path: new URL((note as HTMLAnchorElement).href).pathname,
-      text: note.textContent!,
-      font: getComputedStyle(note).fontFamily,
-      tilt: (() => {
-        const { a, b } = new DOMMatrix(getComputedStyle(note).transform);
-        return (Math.atan2(b, a) * 180) / Math.PI;
-      })(),
-    }));
+    const rotation = (element: Element | null) => {
+      if (!element) return NaN;
+      const { a, b } = new DOMMatrix(getComputedStyle(element).transform);
+      return (Math.atan2(b, a) * 180) / Math.PI;
+    };
+    const notes = [...table.querySelectorAll("a")].map((note) => {
+      const paper = note.querySelector(".note-paper");
+      return {
+        ...centre(note),
+        path: new URL((note as HTMLAnchorElement).href).pathname,
+        text: note.textContent!,
+        font: getComputedStyle(note).fontFamily,
+        tilt: rotation(note),
+        arrow: rotation(note) + rotation(note.querySelector(".note-arrow")),
+        paperPattern: paper ? getComputedStyle(paper).backgroundImage : "none",
+        torn: paper !== null && getComputedStyle(paper).clipPath !== "none",
+      };
+    });
     return { prints, notes };
   }, offset);
 }
@@ -469,7 +478,7 @@ async function noteInView(page: Page) {
         const box = note.getBoundingClientRect();
         const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         const inView = box.left > 20 && box.top > 80 && box.right < innerWidth - 20 && box.bottom < bottom - 40;
-        if (inView && document.elementFromPoint(point.x, point.y) === note) {
+        if (inView && note.contains(document.elementFromPoint(point.x, point.y))) {
           return { path: new URL((note as HTMLAnchorElement).href).pathname, text: note.textContent!, point };
         }
       }
@@ -859,6 +868,26 @@ test.describe("table page on a desktop", () => {
     }
   });
 
+  test("each gallery note lies on a torn scrap of lined or checkered paper, with a pencilled arrow towards its gallery's pile", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const { size, prints, notes } = await mapTheTile(page);
+
+    expect(new Set(notes.map((note) => note.paperPattern)).size, "both rulings").toBe(2);
+    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+      const note = notes.find((candidate) => candidate.path === `/${gallery}/`)!;
+      expect(note.paperPattern, gallery).toMatch(/repeating-linear-gradient/);
+      expect(note.torn, gallery).toBe(true);
+
+      const pile = overlappingGroupsOf(galleryPrints, size).find((group) => group.length > 2)!;
+      const toPile = offsetOnTile(note, middleOnTile(pile, size), size);
+      const towardsPile = (Math.atan2(toPile.y, toPile.x) * 180) / Math.PI;
+      const off = Math.abs(modulo(note.arrow - towardsPile + 180, 360) - 180);
+      expect(off, gallery).toBeLessThan(20);
+    }
+  });
+
   test("areas lie apart: neighbouring prints of two galleries lie further apart than those of one gallery", async ({ page }) => {
     await openTable(page);
     const { size, prints } = await mapTheTile(page);
@@ -1106,6 +1135,24 @@ test.describe("table page on a desktop", () => {
     await page.mouse.click(point.x, point.y);
 
     await expect(liftedPrint(page).locator("figcaption")).toHaveText(`${photo.galleryName} →`);
+  });
+
+  test("gallery notes are pencilled large and dark, and underlined", async ({ page }) => {
+    await openTable(page);
+    await noteInView(page);
+    const note = await table(page).evaluate((table) => {
+      const note = table.querySelector("a")!;
+      const name = note.querySelector(".note-name");
+      return {
+        fontSize: parseFloat(getComputedStyle(note).fontSize),
+        colour: getComputedStyle(note).color.match(/[\d.]+/g)!.slice(0, 3).map(Number),
+        underline: name ? getComputedStyle(name).backgroundImage : "none",
+      };
+    });
+
+    expect(note.fontSize).toBeGreaterThanOrEqual(50);
+    expect(Math.max(...note.colour)).toBeLessThan(0x40);
+    expect(note.underline).toMatch(/^url\(/);
   });
 
   test("clicking a gallery note opens its gallery, and so does a movement of a few pixels", async ({ page }) => {
@@ -1558,6 +1605,41 @@ test.describe("table page on a desktop", () => {
       expect(Math.max(...counts)).toBeLessThan(400);
     });
   }
+});
+
+test.describe("table page on a 1440 × 900 desktop", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("panned anywhere across the tile, the view often shows a gallery note, clear of the prints", async ({ page }) => {
+    await openTable(page);
+    const view = page.viewportSize()!;
+    await page.mouse.move(view.width / 2, view.height / 2);
+    // The tile is about 6200 px wide and high: 12 × 12 steps of 520 px cover it evenly.
+    const step = 520;
+    let views = 0;
+    let withANote = 0;
+    for (let row = 0; row < 12; row++) {
+      for (let column = 0; column < 12; column++) {
+        const shown = await table(page).evaluate((table) => {
+          const bounds = table.getBoundingClientRect();
+          return [...table.querySelectorAll("a")].some((note) => {
+            const box = note.getBoundingClientRect();
+            const width = Math.min(box.right, bounds.right) - Math.max(box.left, bounds.left);
+            const height = Math.min(box.bottom, bounds.bottom) - Math.max(box.top, bounds.top);
+            const halfInView = width > 0 && height > 0 && width * height >= (box.width * box.height) / 2;
+            return halfInView && note.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+          });
+        });
+        views++;
+        if (shown) withANote++;
+        await page.mouse.wheel(step, 0);
+      }
+      await page.mouse.wheel(-12 * step, step);
+    }
+
+    // One note per gallery, 17 of them, can show in at most about half the views: each view is about 1/35 of the tile.
+    expect(withANote / views).toBeGreaterThan(0.4);
+  });
 });
 
 test.describe("table page on a phone", () => {
