@@ -1,8 +1,11 @@
+import { extraHeight } from "./print.js";
+
 const TILE_SEED = 35;
 const DEPTH_SEED = 64;
 const WEAR_AND_PIN_SEED = 66;
 const NOTE_SEED = 69;
 const NOTE_PAPER_SEED = 79;
+const FORMAT_SEED = 76;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 const CELL_SIZE = 230;
@@ -42,6 +45,7 @@ const TEAR_AT_EACH_CORNER = 0.25;
 const PIN_SHARE = 1 / 6;
 const PIN_COLOURS = ["red", "white", "black", "yellow"];
 const PIN_SPOTS = ["top", "top-left", "top-right"];
+const INSTANT_SHARE = 1 / 6;
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
 function createRandom(seed) {
@@ -114,6 +118,15 @@ function pinFor(random, tape) {
     colour: PIN_COLOURS[Math.floor(random() * PIN_COLOURS.length)],
     spot: PIN_SPOTS[Math.floor(random() * PIN_SPOTS.length)],
   };
+}
+
+/**
+ * About one print in six is an instant print, and the rest paper prints, but an analog photo is never instant.
+ * Every print takes a number from `random`, so which photos are analog never changes another print's format.
+ */
+function formatFor(random, photo) {
+  const instant = random() < INSTANT_SHARE;
+  return instant && !photo.format ? "instant" : "paper";
 }
 
 function printSize(photo, longEdge) {
@@ -319,6 +332,8 @@ function tiltedHeight(width, height, tilt) {
  * Its crease is null or how the print was crumpled, its tear null or where a piece is torn out of it,
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
+ * Its format, "paper" or "instant", is its print format, from a seeded sequence of its own,
+ * so it changes nothing above but how far an instant hero print lies from its note.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
  * from a fourth seeded sequence, and the direction of its area's pile from it, in degrees (0 to the right, 90 down).
  * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has.
@@ -329,6 +344,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const wearAndPinRandom = createRandom(WEAR_AND_PIN_SEED);
   const noteRandom = createRandom(NOTE_SEED);
   const notePaperRandom = createRandom(NOTE_PAPER_SEED);
+  const formatRandom = createRandom(FORMAT_SEED);
   const galleries = shuffled(galleriesOf(photos), random);
   const columns = Math.ceil(Math.sqrt(photos.length + NOTE_CELLS * galleries.length));
   const cellSize = CELL_SIZE * scale;
@@ -389,7 +405,8 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     const elevation = depthRandom();
     const tone = depthRandom();
     const tape = tapeFor(depthRandom);
-    const placed = placeInCell(occupant, column, row);
+    const format = formatFor(formatRandom, occupant.photo);
+    const placed = placeInCell(occupant, column, row, format);
     placements.push({
       photo: occupant.photo,
       ...placed,
@@ -402,13 +419,14 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       crease: creaseFor(wearAndPinRandom),
       tear: tearFor(wearAndPinRandom),
       pin: pinFor(wearAndPinRandom, tape),
+      format,
     });
   });
 
   return { size, cellSize, placements, notes };
 
-  /** Where and how large a print lies, and its tilt: a pile's prints close together, a hero print large by its note. */
-  function placeInCell({ photo, area, role, note, noteSide, pileMiddle }, column, row) {
+  /** Where and how large a print of `format` lies, and its tilt: a pile's prints close together, a hero print large by its note, clear of it. */
+  function placeInCell({ photo, area, role, note, noteSide, pileMiddle }, column, row, format) {
     if (role === "pile") {
       const spread = cellSize * PILE_SPREAD;
       return {
@@ -423,7 +441,8 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       const tilt = between(random, -MAX_TILT, MAX_TILT);
       const x = (column + 0.5) * cellSize;
       if (noteSide === 0) return { x, y: (row + 0.5) * cellSize, ...paper, tilt };
-      const clearance = Math.max(cellSize, tiltedHeight(paper.width, paper.height, tilt) / 2 + NOTE_HALF_HEIGHT * scale);
+      const outline = tiltedHeight(paper.width, paper.height + extraHeight(format, paper.width), tilt);
+      const clearance = Math.max(cellSize, outline / 2 + NOTE_HALF_HEIGHT * scale);
       return { x, y: note.y + noteSide * clearance, ...paper, tilt };
     }
     const jitter = cellSize * JITTER;

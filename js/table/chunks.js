@@ -34,14 +34,14 @@ export function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }
 
-function createPhoto(photo, width, height) {
+function createPhoto({ photo, width, height, format }) {
   const image = document.createElement("img");
   image.className = "print-photo";
   image.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
   image.draggable = false;
   image.tabIndex = 0;
   image.decoding = "async";
-  sizePrint(image, width, height);
+  sizePrint(image, width, height, format);
   return image;
 }
 
@@ -58,14 +58,14 @@ function createTape({ piece, spot, angle }) {
 
 function createPrint(placement, chunkLeft, chunkTop) {
   const print = document.createElement("div");
-  print.className = "print";
+  print.className = `print print-${placement.format}`;
   print.style.left = `${placement.x - chunkLeft}px`;
   print.style.top = `${placement.y - chunkTop}px`;
   print.style.setProperty("--tilt", `${placement.tilt}deg`);
   print.style.setProperty("--elevation", placement.elevation);
   print.style.setProperty("--tone", placement.tone);
   print.style.setProperty("--stack", 1 + Math.round(placement.elevation * STACKING_STEPS));
-  const image = createPhoto(placement.photo, placement.width, placement.height);
+  const image = createPhoto(placement);
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;
   print.append(image);
