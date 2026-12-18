@@ -49,7 +49,7 @@ A print format like instant film: the whole photo, uncropped, in a brighter, coo
 _Avoid_: Polaroid, Instax
 
 **Film-border print**:
-The print format of every analog photo and no other: the whole negative printed in an off-white paper border, with the film's black rebate and edge print around the photo, in the shape of a 35mm or 120 negative.
+The print format of every analog photo and no other: a piece of film without paper, the photo in the shape of its 35mm or 120 negative with the film's black rebate and edge print around it, and the table showing through its sprocket holes.
 _Avoid_: Negative print, film print, filed-carrier print, contact print
 
 **Tape**:

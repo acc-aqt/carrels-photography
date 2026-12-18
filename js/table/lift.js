@@ -2,6 +2,7 @@
 
 import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
+import { createFilm, sizeFilm } from "./film.js";
 import { fitPrint, sizePrint } from "./print.js";
 import { addWear, tearAway } from "./wear.js";
 const CAPTION_HEIGHT = 48;
@@ -57,9 +58,12 @@ function createLiftedPrint(source) {
   const paper = document.createElement("div");
   paper.className = "lifted-paper";
   const wear = createWear(placement);
+  // A film-border print's film lies beneath its wear, in the wear's layer, so it moves and tears with the print.
+  const film = placement.format === "film-border" ? createFilm(placement) : null;
+  if (film) wear.prepend(film);
   paper.append(image, wear);
   figure.append(paper, createCaption(placement.photo));
-  return { figure, image, wear, placement };
+  return { figure, image, wear, film, placement };
 }
 
 export function createLift(table) {
@@ -73,11 +77,12 @@ export function createLift(table) {
     const { width, height } = fitPrint(
       placement.width,
       placement.height,
-      placement.format,
+      placement,
       layer.clientWidth * (phone.matches ? 0.9 : 0.8),
       layer.clientHeight * 0.85 - CAPTION_HEIGHT,
     );
-    sizePrint(lifted.image, width, height, placement.format);
+    sizePrint(lifted.image, width, height, placement);
+    if (lifted.film) sizeFilm(lifted.film, width, height);
   }
 
   /** Moves `image` between where the source print lies on the table and where it is now. */

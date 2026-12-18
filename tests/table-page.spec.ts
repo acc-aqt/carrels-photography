@@ -348,6 +348,71 @@ async function renderedFrames(page: Page) {
   return prints.map(({ padded, paper, ...print }) => ({ ...print, frame: frameOf(padded), paper: rgbOf(paper) }));
 }
 
+/** Every print in the page with its format's class, the shape of its photo area and what fills that area around the photo. */
+async function renderedFilmBorders(page: Page) {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const style = getComputedStyle(image);
+        const area = {
+          width: (image as HTMLElement).offsetWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+          height: (image as HTMLElement).offsetHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+        };
+        return {
+          src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+          filmBorder: image.closest(".print")!.classList.contains("print-film-border"),
+          area,
+          padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
+          outer: { width: (image as HTMLElement).offsetWidth, height: (image as HTMLElement).offsetHeight },
+          areaAspect: area.width / area.height,
+          fit: style.objectFit,
+          behindPhoto: { colour: style.backgroundColor, clip: style.backgroundClip },
+        };
+      }),
+    );
+}
+
+/** The film drawn on every film-border print in the page: its band of film base, sprocket holes and edge print. */
+async function renderedFilm(page: Page) {
+  return table(page)
+    .locator(".print-film-border")
+    .evaluateAll((prints) =>
+      prints.map((print) => {
+        const image = print.querySelector(".print-photo") as HTMLImageElement;
+        const film = print.querySelector(".print-film") as HTMLElement | null;
+        const style = film && getComputedStyle(film);
+        const { a, b } = new DOMMatrix(style?.transform === "none" ? undefined : style?.transform);
+        const edge = film?.querySelector(".film-edge");
+        const photoStyle = getComputedStyle(image);
+        return {
+          src: decodeURI(new URL(image.src).pathname),
+          area: {
+            width: image.offsetWidth - parseFloat(photoStyle.paddingLeft) - parseFloat(photoStyle.paddingRight),
+            height: image.offsetHeight - parseFloat(photoStyle.paddingTop) - parseFloat(photoStyle.paddingBottom),
+          },
+          hidden: film?.getAttribute("aria-hidden"),
+          base: style && [style.borderTopColor, style.borderLeftColor],
+          band: style && [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth].map(parseFloat),
+          negative: film && { width: film.clientWidth, height: film.clientHeight },
+          turn: Math.round((Math.atan2(b, a) * 180) / Math.PI),
+          paper: getComputedStyle(print).backgroundColor,
+          cutOut: style?.maskImage ?? "none",
+          edgePrint: edge ? getComputedStyle(edge).color : null,
+          dx: film?.querySelector(".film-dx") !== null && film?.querySelector(".film-dx") !== undefined,
+          stock: film?.querySelector(".film-edge-stock")?.textContent ?? null,
+          number: film?.querySelector(".film-edge-number > span")?.textContent ?? null,
+        };
+      }),
+    );
+}
+
+/** The aspect of the photo area of an analog photo's film-border print: its negative's shape, turned as the photo is. */
+function negativeAspect({ format, width, height }: { format?: string; width: number; height: number }) {
+  if (format === "120") return 1;
+  return height > width ? 2 / 3 : 3 / 2;
+}
+
 /** Whether every image matching `selector` on the table loads, and how many there are. */
 async function allLoad(page: Page, selector: string) {
   const loads = await table(page)
@@ -995,9 +1060,11 @@ test.describe("table page on a desktop", () => {
     expect(shift(before.y, after.y)).toBe(before.size - 23);
   });
 
-  test("each print is off-white paper of its own tone, with a faint sheen and a shadow of several layers", async ({ page }) => {
+  test("each print but a film-border one is off-white paper of its own tone, with a faint sheen and a shadow of several layers", async ({
+    page,
+  }) => {
     await openTable(page);
-    const papers = await printPapers(page);
+    const papers = (await printPapers(page)).filter((paper) => !photoOf(paper.src).format);
 
     for (const paper of papers) {
       expect(Math.min(...paper.tone), paper.src).toBeGreaterThanOrEqual(235);
@@ -1013,8 +1080,8 @@ test.describe("table page on a desktop", () => {
     await openTable(page);
     const prints = await acrossTheTile(page, renderedFrames);
     const instant = prints.filter((print) => isInstant(print.frame));
-    const paperPrints = prints.filter((print) => !isInstant(print.frame));
     const notAnalog = prints.filter((print) => !photoOf(print.src).format);
+    const paperPrints = notAnalog.filter((print) => !isInstant(print.frame));
 
     expect(prints.length).toBeGreaterThan(300);
     expect(instant.filter((print) => photoOf(print.src).format).map((print) => print.src)).toEqual([]);
@@ -1033,6 +1100,100 @@ test.describe("table page on a desktop", () => {
     expect(instant.filter(isCool).length).toBeGreaterThan(instant.length / 2);
     expect(instant.filter(isCool).length).toBeLessThan(instant.length);
     expect(paperPrints.filter(isCool).map((print) => print.src)).toEqual([]);
+  });
+
+  test("every analog photo, and no other, is a film-border print: the photo whole inside its negative's shape, on black", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const prints = await acrossTheTile(page, renderedFilmBorders);
+    const analog = prints.filter((print) => photoOf(print.src).format);
+
+    expect(analog.length).toBeGreaterThan(30);
+    expect(analog.some((print) => photoOf(print.src).format === "120")).toBe(true);
+    expect(analog.some((print) => photoOf(print.src).height > photoOf(print.src).width)).toBe(true);
+    expect(analog.some((print) => photoOf(print.src).height === photoOf(print.src).width && photoOf(print.src).format === "35mm")).toBe(
+      true,
+    );
+    expect(prints.filter((print) => print.filmBorder !== Boolean(photoOf(print.src).format)).map((print) => print.src)).toEqual([]);
+    for (const { src, areaAspect, fit, behindPhoto } of analog) {
+      expect(areaAspect, src).toBeCloseTo(negativeAspect(photoOf(src)), 1.5);
+      expect(fit, src).toBe("contain");
+      expect(behindPhoto, src).toEqual({ colour: "rgb(0, 0, 0)", clip: "content-box" });
+    }
+  });
+
+  test("a film-border print is film alone, no paper: a rebate along its negative's long sides and a thin black strip across its ends, and no larger than other prints", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const analog = (await acrossTheTile(page, renderedFilmBorders)).filter((print) => photoOf(print.src).format);
+    // On the Analog page, around a frame 180px high: a 40px rebate on 35mm, 56px on 120, and 10px between frames.
+    const rebate = { "35mm": 40 / 180, "120": 56 / 180 };
+    const end = 10 / 180;
+
+    for (const { src, area, padding: [top, right, bottom, left], outer } of analog) {
+      const photo = photoOf(src);
+      const short = Math.min(area.width, area.height);
+      const [across, along] = area.height > area.width ? [end, rebate[photo.format!]] : [rebate[photo.format!], end];
+      for (const side of [top, bottom]) expect(side / short, `${src} top and bottom`).toBeCloseTo(across, 1.7);
+      for (const side of [left, right]) expect(side / short, `${src} sides`).toBeCloseTo(along, 1.7);
+      const longEdge = Math.max(outer.width, outer.height);
+      expect(longEdge, src).toBeGreaterThanOrEqual(219);
+      expect(longEdge, src).toBeLessThanOrEqual(365);
+    }
+    const longEdges = analog.map(({ outer }) => Math.max(outer.width, outer.height)).sort((a, b) => a - b);
+    expect(longEdges.filter((edge) => edge > 301).length).toBeLessThanOrEqual(2);
+  });
+
+  test("a film-border print's film looks as on the Analog page, brown-black with amber edge print, with sprocket holes the table shows through and a DX barcode on 35mm only", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const films = await acrossTheTile(page, renderedFilm);
+
+    expect(films.length).toBeGreaterThan(30);
+    expect(films.some((film) => film.area.height > film.area.width)).toBe(true);
+    for (const film of films) {
+      const { format } = photoOf(film.src);
+      const { area } = film;
+      expect(film.hidden, film.src).toBe("true");
+      expect(film.base, film.src).toEqual(["rgb(23, 19, 15)", "rgb(23, 19, 15)"]);
+      expect(film.edgePrint, film.src).toBe("rgb(242, 163, 58)");
+      // No paper behind the film, and on 35mm the rows of sprocket holes are masked out of it.
+      expect(film.paper, film.src).toBe("rgba(0, 0, 0, 0)");
+      expect(film.cutOut.match(/repeating-linear-gradient/g)?.length ?? 0, film.src).toBe(format === "35mm" ? 2 : 0);
+      expect(film.dx, film.src).toBe(format === "35mm");
+      // The film lies drawn the right way round for a wide negative, turned a quarter for a tall one.
+      expect(film.turn, film.src).toBe(area.height > area.width ? 90 : 0);
+      const short = Math.min(area.width, area.height);
+      const rebate = (format === "120" ? 56 : 40) / 180;
+      expect(film.negative!.width, film.src).toBeCloseTo(Math.max(area.width, area.height), -0.5);
+      expect(film.negative!.height, film.src).toBeCloseTo(short, -0.5);
+      for (const width of [film.band![0], film.band![2]]) expect(width / short, film.src).toBeCloseTo(rebate, 1.7);
+      for (const width of [film.band![1], film.band![3]]) expect(width / short, film.src).toBeCloseTo(10 / 180, 1.7);
+    }
+  });
+
+  test("a film-border print's edge print shows the stock and frame number of its frame on the Analog page", async ({ page }) => {
+    await openTable(page);
+    const films = await acrossTheTile(page, renderedFilm);
+    await page.goto("/analog/");
+    const frames = await page.locator(".film-frame").evaluateAll((frames) =>
+      frames.map((frame) => ({
+        full: decodeURI(new URL(frame.querySelector("a")!.href).pathname),
+        stock: frame.querySelector(".film-edge-stock")?.textContent ?? null,
+        number: frame.querySelector(".film-edge-number > span")!.textContent,
+      })),
+    );
+    const onAnalogPage = new Map(frames.map(({ full, ...edgePrint }) => [full, edgePrint]));
+
+    expect(films.length).toBeGreaterThan(30);
+    expect(new Set(films.map((film) => film.stock)).size).toBeGreaterThan(3);
+    for (const film of films) {
+      const { slug, full } = photoOf(film.src);
+      expect({ stock: film.stock, number: film.number }, film.src).toEqual(onAnalogPage.get(`/${slug}/images/${full}`));
+    }
   });
 
   test("about 1 print in 10 has a strip of tape, and every tape image loads", async ({ page }) => {
@@ -1113,7 +1274,7 @@ test.describe("table page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
-  test("a tear is as long on every edge of every print, instant prints too: 0.4 of its width", async ({ page }) => {
+  test("a tear is as long on every edge of every print, instant and film-border prints too: 0.4 of its width", async ({ page }) => {
     await openTable(page);
     const wearAndFrames = async (page: Page) => {
       const frames = new Map((await renderedFrames(page)).map((print) => [print.src, print.frame]));
@@ -1123,6 +1284,7 @@ test.describe("table page on a desktop", () => {
 
     const instantEdges = new Set(torn.filter((print) => isInstant(print.frame)).map((print) => print.tornEdge));
     expect([...instantEdges].filter((edge) => edge === "left" || edge === "right").length).toBeGreaterThan(0);
+    expect(torn.filter((print) => photoOf(print.src).format).length).toBeGreaterThan(0);
     for (const print of torn) expect(print.tornLength, `${print.src} (${print.tornEdge})`).toBeCloseTo(0.4, 1.7);
   });
 
@@ -1210,6 +1372,51 @@ test.describe("table page on a desktop", () => {
       });
     const frame = frameOf(lifted.padded);
     for (const side of ["top", "right", "bottom", "left"] as const) expect(frame[side], side).toBeCloseTo(onTable.frame[side], 1.7);
+    const viewport = page.viewportSize()!;
+    expect(lifted.box.height).toBeGreaterThan(0.6 * viewport.height);
+    expect(lifted.box.top).toBeGreaterThanOrEqual(0);
+    expect(lifted.captionBottom).toBeLessThanOrEqual(0.95 * viewport.height);
+  });
+
+  test("a lifted film-border print keeps its film, turned too, and fits on screen with its caption", async ({ page }) => {
+    await openTable(page);
+    const tall = (page: Page) =>
+      atCentreOf(".print-film-border")(page).then((spots) => spots.filter(({ src }) => photoOf(src).height > photoOf(src).width));
+    const { point, src } = await searchTable(page, "portrait film-border print", tall);
+    const onTable = (await renderedFilm(page)).find((film) => film.src === src)!;
+
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    const lifted = await liftedPrint(page).evaluate((figure) => {
+      const image = figure.querySelector("img:not([aria-hidden])") as HTMLImageElement;
+      const film = figure.querySelector(".print-film") as HTMLElement | null;
+      const style = getComputedStyle(image);
+      const filmStyle = film && getComputedStyle(film);
+      const { a, b } = new DOMMatrix(filmStyle?.transform === "none" ? undefined : filmStyle?.transform);
+      return {
+        area: {
+          width: image.offsetWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+          height: image.offsetHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+        },
+        fit: style.objectFit,
+        behindPhoto: { colour: style.backgroundColor, clip: style.backgroundClip },
+        band: filmStyle && [filmStyle.borderTopWidth, filmStyle.borderRightWidth].map(parseFloat),
+        turn: Math.round((Math.atan2(b, a) * 180) / Math.PI),
+        stock: film?.querySelector(".film-edge-stock")?.textContent ?? null,
+        number: film?.querySelector(".film-edge-number > span")?.textContent ?? null,
+        box: image.getBoundingClientRect().toJSON() as DOMRect,
+        captionBottom: figure.querySelector("figcaption")!.getBoundingClientRect().bottom,
+      };
+    });
+    expect(lifted.area.width / lifted.area.height).toBeCloseTo(onTable.area.width / onTable.area.height, 1.5);
+    expect(lifted.fit).toBe("contain");
+    // Black fills the negative around the photo, its first background layer, over the white paper.
+    expect(lifted.behindPhoto.clip.split(", ")[0]).toBe("content-box");
+    expect(lifted.turn).toBe(90);
+    expect(lifted.band![0] / lifted.area.width).toBeCloseTo(40 / 180, 1.7);
+    expect(lifted.band![1] / lifted.area.width).toBeCloseTo(10 / 180, 1.7);
+    expect({ stock: lifted.stock, number: lifted.number }).toEqual({ stock: onTable.stock, number: onTable.number });
     const viewport = page.viewportSize()!;
     expect(lifted.box.height).toBeGreaterThan(0.6 * viewport.height);
     expect(lifted.box.top).toBeGreaterThanOrEqual(0);

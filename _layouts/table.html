@@ -4,6 +4,7 @@ robots: noindex
 vendor_stylesheets:
   - https://fonts.googleapis.com/css2?family=Reenie+Beanie&display=swap
 stylesheets:
+  - /css/film.css
   - /css/table.css
 scripts:
   - /js/menu.js
@@ -31,9 +32,24 @@ module_scripts:
     {%- if photos %}
     {%- assign gallery_url = gallery.slug | append: "/" | relative_url %}
     {{ separator }}{"slug": {{ gallery.slug | jsonify }}, "name": {{ gallery.name | jsonify }}, "url": {{ gallery_url | jsonify }}, "images": {{ gallery_url | append: "images/" | jsonify }}, "photos": [
-      {%- assign table_photos = photos | where_exp: "photo", "photo.table != false" %}
-      {%- for photo in table_photos %}
-      {"thumb": {{ photo.thumb | default: photo.grid | uri_escape | jsonify }}, "grid": {{ photo.grid | uri_escape | jsonify }}, "width": {{ photo.width }}, "height": {{ photo.height }}, "title": {{ photo.title | jsonify }}, "alt": {{ photo.alt | jsonify }}{% if photo.format %}, "format": {{ photo.format | jsonify }}{% endif %}}{% unless forloop.last %},{% endunless %}
+      {%- assign photo_separator = "" %}
+      {%- for photo in photos %}
+      {%- if photo.table == false %}{% continue %}{% endif %}
+      {%- capture film_fields %}
+      {%- if photo.format %}
+        {%- comment %} Its frame number on the Analog page: counted on its roll (film and format) through the whole photo list, off-table photos too. {% endcomment %}
+        {%- assign roll = photo.film | default: "" | append: "|" | append: photo.format %}
+        {%- assign frame = 0 %}
+        {%- for earlier in photos limit: forloop.index %}
+          {%- assign earlier_format = earlier.format | default: "35mm" %}
+          {%- assign earlier_roll = earlier.film | default: "" | append: "|" | append: earlier_format %}
+          {%- if earlier_roll == roll %}{% assign frame = frame | plus: 1 %}{% endif %}
+        {%- endfor -%}
+        , "format": {{ photo.format | jsonify }}{% if photo.film %}, "film": {{ photo.film | jsonify }}{% endif %}, "frame": {{ frame }}
+      {%- endif %}
+      {%- endcapture %}
+      {{ photo_separator }}{"thumb": {{ photo.thumb | default: photo.grid | uri_escape | jsonify }}, "grid": {{ photo.grid | uri_escape | jsonify }}, "width": {{ photo.width }}, "height": {{ photo.height }}, "title": {{ photo.title | jsonify }}, "alt": {{ photo.alt | jsonify }}{{ film_fields }}}
+      {%- assign photo_separator = "," %}
       {%- endfor %}
     ]}
     {%- assign separator = "," %}

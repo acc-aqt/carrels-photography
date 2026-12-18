@@ -202,6 +202,41 @@ body {
   background: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
 }
 
+/* A film-border print is a piece of film lying on the table, without paper: its photo lies whole in its negative's
+   shape, on black where it is cropped, as on the Analog page. */
+.print-film-border {
+  background: none;
+}
+
+.print-film-border .print-photo {
+  object-fit: contain;
+  background: #000 content-box;
+}
+
+/* Its film, drawn as on the Analog page (css/film.css) and sized by js/table/film.js: the film base is a border around
+   the negative, the rebate along its long sides and the gap between frames across its ends, with the sprocket holes
+   of 35mm cut out of it. */
+.print-film {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-sizing: content-box;
+  border: solid var(--film-base);
+  border-width: var(--rebate) var(--frame-gap);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  mask: linear-gradient(#000 0 0), var(--sprocket-rows);
+  mask-composite: subtract, add;
+}
+
+.print-film[data-format="120"] {
+  mask: none;
+}
+
+.print-film.is-turned {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
 .print::after {
   content: "";
   position: absolute;
@@ -489,6 +524,11 @@ body {
 
 .lifted-print-instant .lifted-photo {
   background: var(--instant-white);
+}
+
+.lifted-print-film-border .lifted-photo {
+  object-fit: contain;
+  background: #000 content-box;
 }
 
 .lifted-print figcaption {
