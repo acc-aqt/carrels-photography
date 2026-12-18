@@ -13,8 +13,16 @@ One fixed arrangement containing every photo on the table exactly once, grouped 
 _Avoid_: Pattern, page, sheet
 
 **Area**:
-The part of the tile where one gallery's prints lie together, sized by how many of its photos are on the table. Where two areas meet, their prints mix a little.
+The part of the tile where one gallery's prints lie together, sized by how many of its photos are on the table, with wider bare table between areas than between the prints within one. Where two areas meet, their prints mix a little.
 _Avoid_: Island, region, zone, cluster
+
+**Pile**:
+The 4–6 prints of an area lying heaped on top of each other in one spot; every area has exactly one.
+_Avoid_: Stack, heap, cluster
+
+**Hero print**:
+The one print of each area, chosen by seed, lying larger than the others (about 1.4 times) next to its gallery note.
+_Avoid_: Feature, highlight, cover
 
 **Gallery note**:
 A gallery's name, handwritten in pencil on the table in the middle of its area, beneath the prints; it links to the gallery.
