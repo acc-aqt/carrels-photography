@@ -22,14 +22,14 @@ from __future__ import annotations
 
 import math
 import random
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 OUTPUT = Path("textures")
-# Mirrored in css/home.css (.light-table background) and js/table/table.js (GRAIN_SIZE): change them together.
-TABLE_COLOUR = "#e8e5de"
-GRAIN_SIZE = 256
+TABLE_CSS = Path("css/table.css")  # its --table-colour is the table's colour, which the grain is made in
+GRAIN_SIZE = 256  # mirrored in js/table/table.js (GRAIN_SIZE)
 GRAIN_SEED = 64
 TAPE_COLOUR = "#e3cf9e"
 TAPE_WIDTH = 220
@@ -42,11 +42,11 @@ CREASE_SEEDS = (5, 17, 29, 41, 53, 67)
 CREASE_STEPS = 32  # straight pieces each crease is drawn in, each a little stronger towards its middle
 CREASE_LIGHTEST = 0.18  # the most a crease's glint lightens the print
 CREASE_DEEPEST = 0.38  # the most a crease's shadow darkens the print
-CREASE_LIGHT = (-math.sqrt(0.5), -math.sqrt(0.5))  # the direction the light comes from: the top left
+CREASE_LIGHT = (-math.sqrt(0.5), -math.sqrt(0.5))  # the direction the light comes from: the top left, as the lamp in css/table.css (.table-lamp) does
 PIN_SIZE = 128
-PIN_HEAD = (52, 52, 26)  # centre x, centre y and radius; mirrored in css/home.css (.pin's --pin-head)
+PIN_HEAD = (52, 52, 26)  # centre x, centre y and radius; mirrored in css/table.css (.pin's --pin-head)
 PIN_COLOURS = {"red": "#a4473d", "white": "#e4e0d6", "black": "#34322f", "yellow": "#cfa444"}
-TEAR_WIDTH = 256  # a quarter as tall as wide, as css/home.css (.is-torn) expects
+TEAR_WIDTH = 256  # a quarter as tall as wide, as css/table.css (.is-torn) expects
 TEAR_HEIGHT = 64
 TEAR_SEEDS = (41, 53, 67)
 TEAR_TURNS = {"bottom": ["-flip"], "left": ["-rotate", "-90"], "right": ["-rotate", "90"]}  # from the top edge to each other edge
@@ -80,10 +80,18 @@ def overlay_noise(width: int, height: int, seed: int, strength: float, blur: lis
     return [*noise(width, height, seed, strength, blur), "-compose", "overlay", "-composite"]
 
 
-def make_grain(path: Path) -> None:
+def table_colour(css: str) -> str:
+    """The hex colour css/table.css gives --table-colour."""
+    match = re.search(r"--table-colour:\s*(#[0-9a-fA-F]{6})\s*;", css)
+    if not match:
+        raise TextureError(f"{TABLE_CSS} sets no --table-colour as a six-digit hex colour.")
+    return match.group(1)
+
+
+def make_grain(path: Path, colour: str) -> None:
     size = GRAIN_SIZE
     magick(
-        "-size", f"{size}x{size}", f"xc:{TABLE_COLOUR}",
+        "-size", f"{size}x{size}", f"xc:{colour}",
         *overlay_noise(size, size, GRAIN_SEED, 0.9, ["-blur", "0x0.4"]),
         *overlay_noise(size, size, GRAIN_SEED + 1, 1.4, ["-motion-blur", "0x4+30"]),
         *overlay_noise(size, size, GRAIN_SEED + 3, 1.4, ["-motion-blur", "0x4+115"]),
@@ -331,7 +339,7 @@ def make_tear(directory: Path, number: int, seed: int) -> None:
 def main() -> int:
     OUTPUT.mkdir(exist_ok=True)
     try:
-        make_grain(OUTPUT / "table-grain.webp")
+        make_grain(OUTPUT / "table-grain.webp", table_colour(TABLE_CSS.read_text()))
         for number, seed in enumerate(TAPE_SEEDS, start=1):
             make_tape(OUTPUT / f"tape-{number}.webp", seed)
         for number, seed in enumerate(CREASE_SEEDS, start=1):

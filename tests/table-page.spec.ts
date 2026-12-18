@@ -749,7 +749,30 @@ async function liftedWear(page: Page) {
   });
 }
 
-/** The table's background colour, and where its grain texture lies on screen and whether its image loads. */
+function lampOf(page: Page) {
+  return page.locator(".table-lamp");
+}
+
+/**
+ * Which of `selectors` lie at `point`, topmost first. Layers that let the pointer through, as the lamp does,
+ * are made to catch it for the moment of looking.
+ */
+async function layersAt(page: Page, point: Point, selectors: string[]) {
+  return page.evaluate(
+    ({ point, selectors }) => {
+      const style = document.createElement("style");
+      style.textContent = `${selectors.join(", ")} { pointer-events: auto !important; }`;
+      document.head.append(style);
+      const stack = document.elementsFromPoint(point.x, point.y);
+      style.remove();
+      const depth = (selector: string) => stack.findIndex((element) => element.closest(selector));
+      return selectors.filter((selector) => depth(selector) >= 0).sort((a, b) => depth(a) - depth(b));
+    },
+    { point, selectors },
+  );
+}
+
+/** The table's background colour, and where its grain texture lies on screen, whether its image loads and its average colour. */
 async function tableTexture(page: Page) {
   return table(page).evaluate(async (table) => {
     const textured = [table, ...table.querySelectorAll("*")].find((element) =>
@@ -763,10 +786,13 @@ async function tableTexture(page: Page) {
       () => image.naturalWidth > 0,
       () => false,
     );
+    const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+    if (loaded) context.drawImage(image, 0, 0, 1, 1);
+    const average = [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
     const box = textured.getBoundingClientRect();
     return {
       colour: getComputedStyle(table).backgroundColor,
-      texture: { loaded, x: Math.round(box.x), y: Math.round(box.y), size: parseFloat(style.backgroundSize) },
+      texture: { loaded, average, x: Math.round(box.x), y: Math.round(box.y), size: parseFloat(style.backgroundSize) },
     };
   });
 }
@@ -1039,13 +1065,16 @@ test.describe("table page on a desktop", () => {
     expect(footer!.y + footer!.height).toBe(800);
   });
 
-  test("the table is a light, not white, surface with a grain texture that loads", async ({ page }) => {
+  test("the table is a coloured, not white, surface with a grain made in its colour that loads", async ({ page }) => {
     await openTable(page);
     const surface = await tableTexture(page);
+    const colour = rgbOf(surface.colour);
 
     expect(surface.colour).not.toBe("rgb(255, 255, 255)");
-    expect(surface.colour).not.toBe("rgba(0, 0, 0, 0)");
     expect(surface.texture.loaded).toBe(true);
+    for (const [channel, value] of surface.texture.average.entries()) {
+      expect(Math.abs(value - colour[channel])).toBeLessThanOrEqual(6);
+    }
   });
 
   test("the grain moves with the prints when the table is dragged", async ({ page }) => {
@@ -1058,6 +1087,58 @@ test.describe("table page on a desktop", () => {
     const shift = (from: number, to: number) => (((to - from) % before.size) + before.size) % before.size;
     expect(shift(before.x, after.x)).toBe(before.size - 37);
     expect(shift(before.y, after.y)).toBe(before.size - 23);
+  });
+
+  test("a lamp lights the whole table, hidden from assistive technology and letting clicks and drags through", async ({ page }) => {
+    await openTable(page);
+    const lamp = lampOf(page);
+
+    await expect(lamp).toHaveAttribute("aria-hidden", "true");
+    await expect(lamp).toHaveCSS("pointer-events", "none");
+    expect(await lamp.boundingBox()).toEqual(await table(page).boundingBox());
+  });
+
+  test("the lamp stays where it is in the view while the table and its prints pan beneath it", async ({ page }) => {
+    await openTable(page);
+    const lamp = lampOf(page);
+    const before = { box: await lamp.boundingBox(), light: await lamp.evaluate((lamp) => getComputedStyle(lamp).backgroundImage) };
+    const print = (await printsInView(page))[0];
+
+    await drag(page, { x: 640, y: 400 }, { x: -137, y: -83 });
+
+    expect(await printWithSource(page, print.src)).toMatchObject({ x: print.x - 137, y: print.y - 83 });
+    expect(await lamp.boundingBox()).toEqual(before.box);
+    expect(await lamp.evaluate((lamp) => getComputedStyle(lamp).backgroundImage)).toBe(before.light);
+  });
+
+  test("the lamp lies over the prints and gallery notes, under the hint, the gallery index and the dimming behind a lifted print", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const hint = (await table(page).getByText("Drag to explore").boundingBox())!;
+    expect(await layersAt(page, { x: hint.x + hint.width / 2, y: hint.y + hint.height / 2 }, [".table-lamp", ".table-hint"])).toEqual([
+      ".table-hint",
+      ".table-lamp",
+    ]);
+
+    const note = await noteInView(page);
+    expect(await layersAt(page, note.point, [".table-lamp", ".gallery-note"])).toEqual([".table-lamp", ".gallery-note"]);
+
+    const print = await printPoint(page, () => true);
+    expect(await layersAt(page, print.point, [".table-lamp", ".print"])).toEqual([".table-lamp", ".print"]);
+
+    await page.mouse.click(print.point.x, print.point.y);
+    await liftFinished(page);
+
+    expect(await layersAt(page, { x: 10, y: 100 }, [".table-lamp", ".lift-layer"])).toEqual([".lift-layer", ".table-lamp"]);
+
+    const galleryIndex = page.getByRole("navigation", { name: "Galleries" });
+    await galleryIndex.getByRole("link").first().focus();
+    const index = (await galleryIndex.boundingBox())!;
+    expect(await layersAt(page, { x: index.x + 20, y: index.y + 20 }, [".table-lamp", ".gallery-index"])).toEqual([
+      ".gallery-index",
+      ".table-lamp",
+    ]);
   });
 
   test("each print but a film-border one is off-white paper of its own tone, with a faint sheen and a shadow of several layers", async ({
