@@ -1,0 +1,109 @@
+/* css/film.css: the look of film, shared by the Analog page's rolls (css/film-strip.css) and the table's film-border prints
+   (css/table.css). Every length is in film units, --film-unit each: 1px on the Analog page, where a frame is 180 units high,
+   and on the table whatever makes a print's negative 180 units across its short side. */
+
+.film-sheet,
+.print-film {
+    --film-unit: 1px;
+    --film-base: #17130f;
+    --film-edge-print: #f2a33a;
+    --film-hole: #fff;
+    --rebate: calc(40 * var(--film-unit));
+    --frame-gap: calc(10 * var(--film-unit));
+    --hole-w: calc(12 * var(--film-unit));
+    --hole-h: calc(16 * var(--film-unit));
+    --hole-pitch: calc(36 * var(--film-unit));
+    --hole-offset: calc(16 * var(--film-unit));
+}
+
+/* The two rows of sprocket holes along a strip of 35mm film, opaque where the holes are: drawn white on the Analog page's
+   light table, cut out of a film-border print so the table shows through. */
+.film-strip,
+.print-film {
+    --sprockets: repeating-linear-gradient(
+        to right,
+        transparent 0 calc(var(--hole-pitch) - var(--hole-w)),
+        var(--film-hole) calc(var(--hole-pitch) - var(--hole-w)) var(--hole-pitch)
+    );
+    --sprocket-rows:
+        var(--sprockets) left 0 top var(--hole-offset) / 100% var(--hole-h) no-repeat,
+        var(--sprockets) left 0 bottom var(--hole-offset) / 100% var(--hole-h) no-repeat;
+}
+
+/* Edge print: the stock along one edge of a frame, its number and DX barcode along the other, in the rebate around it. */
+
+.film-edge {
+    position: absolute;
+    left: calc(4 * var(--film-unit));
+    color: var(--film-edge-print);
+    font-family: "Courier New", monospace;
+    font-size: calc(10 * var(--film-unit));
+    font-weight: 700;
+    letter-spacing: var(--film-unit);
+    line-height: calc(14 * var(--film-unit));
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.film-edge-stock {
+    top: calc(2 * var(--film-unit) - var(--rebate));
+}
+
+.film-edge-number {
+    right: calc(4 * var(--film-unit));
+    bottom: calc(2 * var(--film-unit) - var(--rebate));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* DX barcode: a regular clock track beside the photo and a data track along the film edge, as on the frame-number edge of 135 film.
+   The tracks stack in block order, so the phone's vertical print turns them with the strip. */
+.film-dx {
+    --dx-direction: to right;
+    display: flex;
+    flex: 0 1 50%;
+    flex-direction: column;
+    justify-content: space-between;
+    block-size: calc(9 * var(--film-unit));
+}
+
+.film-dx-clock,
+.film-dx-data {
+    block-size: calc(4 * var(--film-unit));
+}
+
+.film-dx-clock {
+    background: repeating-linear-gradient(
+        var(--dx-direction),
+        currentColor 0 calc(1.5 * var(--film-unit)),
+        transparent calc(1.5 * var(--film-unit)) calc(4 * var(--film-unit))
+    );
+}
+
+.film-dx-data {
+    background: repeating-linear-gradient(
+        var(--dx-direction),
+        currentColor 0 calc(3 * var(--film-unit)),
+        transparent calc(3 * var(--film-unit)) calc(5 * var(--film-unit)),
+        currentColor calc(5 * var(--film-unit)) calc(6 * var(--film-unit)),
+        transparent calc(6 * var(--film-unit)) calc(10 * var(--film-unit)),
+        currentColor calc(10 * var(--film-unit)) calc(14 * var(--film-unit)),
+        transparent calc(14 * var(--film-unit)) calc(16 * var(--film-unit)),
+        currentColor calc(16 * var(--film-unit)) calc(17 * var(--film-unit)),
+        transparent calc(17 * var(--film-unit)) calc(20 * var(--film-unit)),
+        currentColor calc(20 * var(--film-unit)) calc(22 * var(--film-unit)),
+        transparent calc(22 * var(--film-unit)) calc(27 * var(--film-unit)),
+        currentColor calc(27 * var(--film-unit)) calc(28 * var(--film-unit)),
+        transparent calc(28 * var(--film-unit)) calc(30 * var(--film-unit)),
+        currentColor calc(30 * var(--film-unit)) calc(33 * var(--film-unit)),
+        transparent calc(33 * var(--film-unit)) calc(36 * var(--film-unit))
+    );
+}
+
+/* 120: a wider rebate (and no sprocket holes) */
+
+.film-roll[data-format="120"],
+.print-film[data-format="120"] {
+    --rebate: calc(56 * var(--film-unit));
+}

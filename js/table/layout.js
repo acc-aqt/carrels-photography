@@ -1,4 +1,4 @@
-import { extraHeight } from "./print.js";
+import { extraHeight, photoArea } from "./print.js";
 
 const TILE_SEED = 35;
 const DEPTH_SEED = 64;
@@ -121,19 +121,13 @@ function pinFor(random, tape) {
 }
 
 /**
- * About one print in six is an instant print, and the rest paper prints, but an analog photo is never instant.
+ * An analog photo is a film-border print; of the others, about one in six is an instant print and the rest paper prints.
  * Every print takes a number from `random`, so which photos are analog never changes another print's format.
  */
 function formatFor(random, photo) {
   const instant = random() < INSTANT_SHARE;
-  return instant && !photo.format ? "instant" : "paper";
-}
-
-function printSize(photo, longEdge) {
-  const ratio = photo.width / photo.height;
-  return ratio >= 1
-    ? { width: longEdge, height: longEdge / ratio }
-    : { width: longEdge * ratio, height: longEdge };
+  if (photo.format) return "film-border";
+  return instant ? "instant" : "paper";
 }
 
 /** The galleries of `photos`, in order of their first photo, each with its photos. */
@@ -332,8 +326,9 @@ function tiltedHeight(width, height, tilt) {
  * Its crease is null or how the print was crumpled, its tear null or where a piece is torn out of it,
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
- * Its format, "paper" or "instant", is its print format, from a seeded sequence of its own,
- * so it changes nothing above but how far an instant hero print lies from its note.
+ * Its format, "paper", "instant" or "film-border", is its print format, from a seeded sequence of its own,
+ * so it changes nothing above but how far an instant hero print lies from its note. Its width and height are its photo
+ * area's: the photo's, or a film-border print's negative, shrunk so the whole print is as long as a paper print's photo.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
  * from a fourth seeded sequence, and the direction of its area's pile from it, in degrees (0 to the right, 90 down).
  * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has.
@@ -432,16 +427,16 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       return {
         x: (pileMiddle.column + 0.5) * cellSize + between(random, -spread, spread),
         y: (pileMiddle.row + 0.5) * cellSize + between(random, -spread, spread),
-        ...printSize(photo, between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
+        ...photoArea(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale, { format, photo }),
         tilt: between(random, -MAX_PILE_TILT, MAX_PILE_TILT),
       };
     }
     if (role === "hero") {
-      const paper = printSize(photo, ((HERO_SCALE * (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE)) / 2) * scale);
+      const paper = photoArea(((HERO_SCALE * (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE)) / 2) * scale, { format, photo });
       const tilt = between(random, -MAX_TILT, MAX_TILT);
       const x = (column + 0.5) * cellSize;
       if (noteSide === 0) return { x, y: (row + 0.5) * cellSize, ...paper, tilt };
-      const outline = tiltedHeight(paper.width, paper.height + extraHeight(format, paper.width), tilt);
+      const outline = tiltedHeight(paper.width, paper.height + extraHeight(paper.width, paper.height, { format, photo }), tilt);
       const clearance = Math.max(cellSize, outline / 2 + NOTE_HALF_HEIGHT * scale);
       return { x, y: note.y + noteSide * clearance, ...paper, tilt };
     }
@@ -450,7 +445,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     return {
       x: (column + 0.5) * cellSize + gap.x + between(random, ...jitterRange(isNote(column - 1, row), isNote(column + 1, row), jitter)),
       y: (row + 0.5) * cellSize + gap.y + between(random, ...jitterRange(isNote(column, row - 1), isNote(column, row + 1), jitter)),
-      ...printSize(photo, between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
+      ...photoArea(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale, { format, photo }),
       tilt: between(random, -MAX_TILT, MAX_TILT),
     };
   }

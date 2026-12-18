@@ -1,17 +1,8 @@
 /* css/film-strip.css */
 
 .film-sheet {
-    --film-base: #17130f;
-    --film-edge-print: #f2a33a;
-    --film-hole: #fff;
     --frame-h: 180px;
     --frame-w: calc(var(--frame-h) * 1.5);
-    --frame-gap: 10px;
-    --rebate: 40px;
-    --hole-w: 12px;
-    --hole-h: 16px;
-    --hole-pitch: 36px;
-    --hole-offset: 16px;
     --negative-zone: 0.4;
     --negative-edge: 20px;
     --negative-lift: 0.25;
@@ -30,11 +21,6 @@
 }
 
 .film-strip {
-    --sprockets: repeating-linear-gradient(
-        to right,
-        transparent 0 calc(var(--hole-pitch) - var(--hole-w)),
-        var(--film-hole) calc(var(--hole-pitch) - var(--hole-w)) var(--hole-pitch)
-    );
     position: relative;
     display: flex;
     gap: var(--frame-gap);
@@ -51,9 +37,7 @@
     inset: 0;
     z-index: 1;
     pointer-events: none;
-    background:
-        var(--sprockets) left 0 top var(--hole-offset) / 100% var(--hole-h) no-repeat,
-        var(--sprockets) left 0 bottom var(--hole-offset) / 100% var(--hole-h) no-repeat;
+    background: var(--sprocket-rows);
 }
 
 .film-strip,
@@ -104,71 +88,6 @@
     visibility: hidden;
 }
 
-.film-edge {
-    position: absolute;
-    left: 4px;
-    color: var(--film-edge-print);
-    font-family: "Courier New", monospace;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    line-height: 14px;
-    white-space: nowrap;
-    pointer-events: none;
-}
-
-.film-edge-stock {
-    top: calc(2px - var(--rebate));
-}
-
-.film-edge-number {
-    right: 4px;
-    bottom: calc(2px - var(--rebate));
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-/* DX barcode: a regular clock track beside the photo and a data track along the film edge, as on the frame-number edge of 135 film.
-   The tracks stack in block order, so the phone's vertical print turns them with the strip. */
-.film-dx {
-    --dx-direction: to right;
-    display: flex;
-    flex: 0 1 50%;
-    flex-direction: column;
-    justify-content: space-between;
-    block-size: 9px;
-}
-
-.film-dx-clock,
-.film-dx-data {
-    block-size: 4px;
-}
-
-.film-dx-clock {
-    background: repeating-linear-gradient(var(--dx-direction), currentColor 0 1.5px, transparent 1.5px 4px);
-}
-
-.film-dx-data {
-    background: repeating-linear-gradient(
-        var(--dx-direction),
-        currentColor 0 3px,
-        transparent 3px 5px,
-        currentColor 5px 6px,
-        transparent 6px 10px,
-        currentColor 10px 14px,
-        transparent 14px 16px,
-        currentColor 16px 17px,
-        transparent 17px 20px,
-        currentColor 20px 22px,
-        transparent 22px 27px,
-        currentColor 27px 28px,
-        transparent 28px 30px,
-        currentColor 30px 33px,
-        transparent 33px 36px
-    );
-}
-
 /* Negative zone: layers added by the script that show the film in the right part of each roll as a colour negative. */
 
 .negative-layer {
@@ -204,7 +123,6 @@
 
 .film-roll[data-format="120"] {
     --frame-w: var(--frame-h);
-    --rebate: 56px;
 }
 
 .film-roll[data-format="120"] .film-strip::before {

@@ -1,3 +1,4 @@
+import { createFilm, sizeFilm } from "./film.js";
 import { createDecoration, sizePrint } from "./print.js";
 import { addWear } from "./wear.js";
 
@@ -34,14 +35,15 @@ export function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }
 
-function createPhoto({ photo, width, height, format }) {
+function createPhoto(placement) {
+  const { photo, width, height } = placement;
   const image = document.createElement("img");
   image.className = "print-photo";
   image.alt = photo.alt || photo.title || `Photo from ${photo.gallery.name}`;
   image.draggable = false;
   image.tabIndex = 0;
   image.decoding = "async";
-  sizePrint(image, width, height, format);
+  sizePrint(image, width, height, placement);
   return image;
 }
 
@@ -69,6 +71,11 @@ function createPrint(placement, chunkLeft, chunkTop) {
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;
   print.append(image);
+  if (placement.format === "film-border") {
+    const film = createFilm(placement);
+    sizeFilm(film, placement.width, placement.height);
+    print.append(film);
+  }
   addWear(print, placement);
   if (placement.tape) print.append(createTape(placement.tape));
   if (placement.pin) print.append(createPin(placement.pin));
