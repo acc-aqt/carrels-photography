@@ -2,6 +2,7 @@ const TILE_SEED = 35;
 const DEPTH_SEED = 64;
 const WEAR_AND_PIN_SEED = 66;
 const NOTE_SEED = 69;
+const NOTE_PAPER_SEED = 79;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 const CELL_SIZE = 230;
@@ -12,6 +13,8 @@ const BAND_WIDTH = 6;
 /** The cells each area keeps free of prints for its gallery note, side by side. */
 const NOTE_CELLS = 2;
 const MAX_NOTE_TILT = 8;
+const NOTE_RULINGS = ["lined", "checkered"];
+const NOTE_SCRAP_SHAPES = 3;
 /** The chance that a print next to another area's print swaps places with it. */
 const SWAP_SHARE = 0.25;
 /** How far, as a share of a cell, a print next to another area's cells lies back from them, so areas lie apart. */
@@ -23,8 +26,8 @@ const PILE_SPREAD = 0.1;
 const MAX_PILE_TILT = 15;
 /** How much larger than the average print an area's hero print is. */
 const HERO_SCALE = 1.4;
-/** Half the height a gallery note takes on the table, tilt included, which its hero print keeps clear of. */
-const NOTE_HALF_HEIGHT = 50;
+/** Half the height a gallery note takes on the table, two lines and tilt included, which its hero print keeps clear of. */
+const NOTE_HALF_HEIGHT = 100;
 const TAPE_SHARE = 0.1;
 const TAPE_PIECES = 3;
 const MAX_TAPE_TILT = 10;
@@ -94,6 +97,14 @@ function tearFor(random) {
   const place = random();
   const along = place < TEAR_AT_EACH_CORNER ? 0 : place > 1 - TEAR_AT_EACH_CORNER ? 1 : between(random, 0.3, 0.7);
   return { shape, edge, along };
+}
+
+/** The scrap of paper a gallery note is written on: lined or checkered, in one of the torn scrap shapes. */
+function paperFor(random) {
+  return {
+    ruling: NOTE_RULINGS[Math.floor(random() * NOTE_RULINGS.length)],
+    shape: 1 + Math.floor(random() * NOTE_SCRAP_SHAPES),
+  };
 }
 
 /** About one untaped print in six is held down by a pin instead: one of the pin colours, at its top centre or a top corner. */
@@ -309,13 +320,15 @@ function tiltedHeight(width, height, tilt) {
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
- * from a fourth seeded sequence.
+ * from a fourth seeded sequence, and the direction of its area's pile from it, in degrees (0 to the right, 90 down).
+ * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
   const random = createRandom(TILE_SEED);
   const depthRandom = createRandom(DEPTH_SEED);
   const wearAndPinRandom = createRandom(WEAR_AND_PIN_SEED);
   const noteRandom = createRandom(NOTE_SEED);
+  const notePaperRandom = createRandom(NOTE_PAPER_SEED);
   const galleries = shuffled(galleriesOf(photos), random);
   const columns = Math.ceil(Math.sqrt(photos.length + NOTE_CELLS * galleries.length));
   const cellSize = CELL_SIZE * scale;
@@ -345,10 +358,13 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       x: (left.column + 1) * cellSize,
       y: (left.row + 0.5) * cellSize,
       tilt: between(noteRandom, -MAX_NOTE_TILT, MAX_NOTE_TILT),
+      paper: paperFor(notePaperRandom),
     };
     notes.push(note);
     const hero = heroCellOf(printCells, noteCells, random);
     const [pileMiddle, ...pileCells] = pileCellsOf(printCells.filter((cell) => cell !== hero.cell), noteCells, random);
+    note.pileAngle =
+      (Math.atan2((pileMiddle.row + 0.5) * cellSize - note.y, (pileMiddle.column + 0.5) * cellSize - note.x) * 180) / Math.PI;
     const roles = new Map([
       [hero.cell, { role: "hero", note, noteSide: hero.side }],
       [pileMiddle, { role: "pile", pileMiddle }],
