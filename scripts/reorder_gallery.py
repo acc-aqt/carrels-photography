@@ -2,7 +2,7 @@
 """Reorder a portfolio gallery in the browser.
 
 Run from the repo root:
-    python3 reorder_gallery.py <gallery> [--port 4300] [--no-browser]
+    python3 scripts/reorder_gallery.py <gallery> [--port 4300] [--no-browser]
 
 Builds the site with Jekyll into _site/, serves it on 127.0.0.1 and opens the
 gallery page with an edit layer injected into the served page only. Save writes
@@ -22,13 +22,15 @@ import webbrowser
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import photo_list
 from photo_list import REPO_ROOT
 
 SITE_DIR = REPO_ROOT / "_site"
-EDIT_LAYER_SCRIPT = REPO_ROOT / "reorder_gallery.js"
-EDIT_LAYER_STYLE = REPO_ROOT / "reorder_gallery.css"
+SCRIPTS_DIR = Path(__file__).resolve().parent
+EDIT_LAYER_SCRIPT = SCRIPTS_DIR / "reorder_gallery.js"
+EDIT_LAYER_STYLE = SCRIPTS_DIR / "reorder_gallery.css"
 SAVE_PATH = "/__reorder__/save"
 MAX_SAVE_BYTES = 1_000_000
 SAVE_BODY_SHAPE = 'The request body must be {"order": [full image names], "offTable": [full image names]}'

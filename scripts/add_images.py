@@ -2,8 +2,8 @@
 """Add photos to the top of a portfolio gallery.
 
 Run from the repo root:
-    python3 add_images.py <gallery> [--from <folder>]
-    python3 add_images.py <gallery> <photo.jpg> [<photo.jpg> ...]
+    python3 scripts/add_images.py <gallery> [--from <folder>]
+    python3 scripts/add_images.py <gallery> <photo.jpg> [<photo.jpg> ...]
 
 Without photo paths, a Finder picker opens (starting in --from if given).
 Each new photo is resized with resize-images into <gallery>/images/ as

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "delete_unreferenced_images.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "delete_unreferenced_images.py"
 
 
 def write(path: Path, text: str = "") -> None:
