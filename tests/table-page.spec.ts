@@ -4,6 +4,12 @@ import { expectSharedHeader, photoLists } from "./site";
 
 const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
 
+/** How near the start of a visit a gallery's area lies on the table: 1 in the middle, 3 farthest out; 2 unless set. */
+function tierOf(slug: string) {
+  const gallery: { table_tier?: number } | undefined = portfolio.galleries.find((gallery) => gallery.slug === slug);
+  return gallery?.table_tier ?? 2;
+}
+
 const thumbnails = new Set(
   Object.entries(photoLists).flatMap(([slug, photos]) => photos.map((photo) => `/${slug}/images/${photo.thumb}`)),
 );
@@ -513,6 +519,21 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
   }, offset);
 }
 
+/** Opens the table with `seed` and expects every print and gallery note in view to be a tier 1 gallery's. */
+async function expectStartAmidTier1(page: Page, seed: number) {
+  await openTable(page, { seed });
+  const view = page.viewportSize()!;
+  const inView = ({ x, y }: Placed) => x > 0 && x < view.width && y > 0 && y < view.height;
+  const { prints, notes } = await renderedPrintsAndNotes(page, { x: 0, y: 0 });
+
+  const galleriesInView = [
+    ...prints.filter(inView).map((print) => print.gallery),
+    ...notes.filter(inView).map((note) => note.path.split("/")[1]),
+  ];
+  expect(galleriesInView.length).toBeGreaterThan(0);
+  for (const gallery of galleriesInView) expect(tierOf(gallery), gallery).toBe(1);
+}
+
 /**
  * Wheels across more than a whole tile, recording where every print and note lies on the table.
  * The tile's size is how far apart two sightings of the same print are.
@@ -927,6 +948,43 @@ test.describe("table page on a desktop", () => {
     expect((await printsInView(otherSeed)).map((print) => print.src)).not.toEqual(
       (await printsInView(page)).map((print) => print.src),
     );
+  });
+
+  for (const seed of [42, 7, 1234, 99999]) {
+    test(`a visit starts amid tier 1 galleries: every print and gallery note in view is theirs (seed ${seed})`, async ({
+      page,
+    }) => {
+      await expectStartAmidTier1(page, seed);
+    });
+  }
+
+  test("on average over visits, tier 1 galleries lie nearest where a visit starts, tier 3 galleries farthest", async ({
+    page,
+    context,
+  }) => {
+    await openTable(page);
+    const view = page.viewportSize()!;
+    const { size, prints } = await mapTheTile(page);
+    const onTile = new Map(prints.map((print) => [print.src, print]));
+
+    const starts: Placed[] = [];
+    for (const seed of [42, 7, 1234, 99999, 31337, 2024]) {
+      const visit = await context.newPage();
+      await openTable(visit, { seed });
+      const [seen] = (await renderedPrintsAndNotes(visit, { x: 0, y: 0 })).prints;
+      const mapped = onTile.get(seen.src)!;
+      starts.push({ x: mapped.x - seen.x + view.width / 2, y: mapped.y - seen.y + view.height / 2 });
+      await visit.close();
+    }
+
+    const meanDistance = (tier: number) =>
+      mean(
+        starts.flatMap((start) =>
+          prints.filter((print) => tierOf(print.gallery) === tier).map((print) => distanceOnTile(start, print, size)),
+        ),
+      );
+    expect(meanDistance(1)).toBeLessThan(meanDistance(2));
+    expect(meanDistance(2)).toBeLessThan(meanDistance(3));
   });
 
   test("each gallery's prints lie together: most of a print's nearest neighbours come from its own gallery", async ({ page }) => {
@@ -2168,6 +2226,14 @@ test.describe("table page on a 1440 × 900 desktop", () => {
 
 test.describe("table page on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  for (const seed of [42, 7]) {
+    test(`a visit starts amid tier 1 galleries: every print and gallery note in view is theirs (seed ${seed})`, async ({
+      page,
+    }) => {
+      await expectStartAmidTier1(page, seed);
+    });
+  }
 
   test("the table fills the whole viewport beneath a translucent header", async ({ page }) => {
     await openTable(page);

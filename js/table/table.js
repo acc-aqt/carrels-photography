@@ -15,7 +15,7 @@ function readPhotos() {
   return galleries.flatMap((gallery) =>
     gallery.photos.map((photo) => ({
       ...photo,
-      gallery: { slug: gallery.slug, name: gallery.name, url: gallery.url },
+      gallery: { slug: gallery.slug, name: gallery.name, url: gallery.url, tier: gallery.tier },
       thumb: gallery.images + photo.thumb,
       grid: gallery.images + photo.grid,
     })),
@@ -39,6 +39,18 @@ function createLamp() {
   lamp.className = "table-lamp";
   lamp.setAttribute("aria-hidden", "true");
   return lamp;
+}
+
+/**
+ * Where a visit starts: the top left of a view of `width` and `height` at a random point within the tile's `middle`,
+ * a cell clear of its edges, so only the nearest tier's prints show; at the middle's centre if the view is larger.
+ */
+function startingPoint({ middle, cellSize }, width, height) {
+  const along = (start, length, viewLength) => {
+    const room = length - 2 * cellSize - viewLength;
+    return room > 0 ? start + cellSize + Math.random() * room : start + (length - viewLength) / 2;
+  };
+  return { x: along(middle.x, middle.width, width), y: along(middle.y, middle.height, height) };
 }
 
 function createTable(element, photos) {
@@ -67,7 +79,8 @@ const element = document.querySelector(".light-table");
 element.hidden = false;
 element.closest(".table-page").classList.add("has-table");
 const table = createTable(element, readPhotos());
-table.pan.panTo(Math.random() * table.tile.size, Math.random() * table.tile.size);
+const start = startingPoint(table.tile, element.clientWidth, element.clientHeight);
+table.pan.panTo(start.x, start.y);
 
 const lift = createLift(element);
 panToFocusedPrintsAndNotes(element, table.pan);
