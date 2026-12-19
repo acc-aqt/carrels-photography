@@ -402,10 +402,12 @@ body:has(.lift-layer.is-active) header {
   right: 0;
 }
 
+/* Sized by the print scale, so tape shrinks with the prints on phones. */
 .tape {
+  --tape-inset: calc(6px * var(--print-scale));
   position: absolute;
   z-index: 1;
-  width: 96px;
+  width: calc(96px * var(--print-scale));
   max-width: none;
   transform: translate(-50%, -50%) rotate(var(--tape-angle));
   pointer-events: none;
@@ -418,23 +420,23 @@ body:has(.lift-layer.is-active) header {
 }
 
 .tape-top-left {
-  top: 6px;
-  left: 6px;
+  top: var(--tape-inset);
+  left: var(--tape-inset);
 }
 
 .tape-top-right {
-  top: 6px;
-  left: calc(100% - 6px);
+  top: var(--tape-inset);
+  left: calc(100% - var(--tape-inset));
 }
 
 .tape-bottom-right {
-  top: calc(100% - 6px);
-  left: calc(100% - 6px);
+  top: calc(100% - var(--tape-inset));
+  left: calc(100% - var(--tape-inset));
 }
 
 .tape-bottom-left {
-  top: calc(100% - 6px);
-  left: 6px;
+  top: calc(100% - var(--tape-inset));
+  left: var(--tape-inset);
 }
 
 /* Sized and placed by the print's width, so pins shrink with the print; left and top place the pin's head. */
@@ -466,10 +468,6 @@ body:has(.lift-layer.is-active) header {
 }
 
 @media (max-width: 767px) {
-  .tape {
-    width: 64px;
-  }
-
   .print {
     box-shadow:
       0 0 1px rgb(0 0 0 / 0.25),
