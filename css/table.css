@@ -26,7 +26,8 @@ body:has(.lift-layer.is-active) header {
 .table-page {
   position: relative;
   height: 100vh;
-  height: 100dvh;
+  /* The large viewport runs on beneath Safari's toolbar, which lies over the table rather than below a white stripe. */
+  height: 100lvh;
   margin: 0 calc(-1 * var(--page-x));
 }
 
