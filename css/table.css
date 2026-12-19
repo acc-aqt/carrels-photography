@@ -33,7 +33,8 @@ body:has(.lift-layer.is-active) header {
 .table-page {
   position: relative;
   height: 100vh;
-  height: 100dvh;
+  /* The large viewport, not the dynamic one: the table runs on beneath Safari's toolbar, as a scrolling page does. */
+  height: 100lvh;
   margin: 0 calc(-1 * var(--page-x));
 }
 
