@@ -2252,13 +2252,14 @@ test.describe("table page on a phone", () => {
     }
   });
 
-  /** The width of every print in view and the gallery notes' font size, on the phone and on a desktop. */
+  /** The width of every print in view, the gallery notes' font size and the tape's width, on the phone and on a desktop. */
   async function sizesOnPhoneAndDesktop(page: Page, browser: Browser) {
     const sizes = async (visit: Page) => {
       await openTable(visit);
       await noteInView(visit);
       return table(visit).evaluate((table) => ({
         note: parseFloat(getComputedStyle(table.querySelector("a")!).fontSize),
+        tape: (table.querySelector(".tape") as HTMLElement | null)?.offsetWidth ?? 0,
         prints: Object.fromEntries(
           [...table.querySelectorAll("img:not([aria-hidden])")].map((image) => [(image as HTMLImageElement).src, (image as HTMLElement).offsetWidth]),
         ),
@@ -2271,14 +2272,14 @@ test.describe("table page on a phone", () => {
     return { onPhone, onDesktop };
   }
 
-  test("prints are smaller than on a desktop, all by the same factor, hero prints too", async ({ page, browser }) => {
+  test("prints are about half their desktop size, all by the same factor, hero prints too", async ({ page, browser }) => {
     const { onPhone, onDesktop } = await sizesOnPhoneAndDesktop(page, browser);
 
     const scales = Object.keys(onPhone.prints)
       .filter((src) => src in onDesktop.prints)
       .map((src) => onPhone.prints[src] / onDesktop.prints[src]);
     expect(scales.length).toBeGreaterThan(5);
-    expect(Math.max(...scales)).toBeLessThan(0.8);
+    for (const scale of scales) expect(scale).toBeCloseTo(0.5, 1);
     // Widths are whole pixels, so a print's scale may stray by a pixel's share of it.
     expect(Math.max(...scales) - Math.min(...scales)).toBeLessThan(0.02);
   });
@@ -2289,7 +2290,24 @@ test.describe("table page on a phone", () => {
     const shared = Object.keys(onPhone.prints).filter((src) => src in onDesktop.prints);
     expect(shared.length).toBeGreaterThan(0);
     const printScale = onPhone.prints[shared[0]] / onDesktop.prints[shared[0]];
-    expect(printScale).toBeLessThan(0.8);
+    expect(printScale).toBeCloseTo(0.5, 1);
     expect(onPhone.note / onDesktop.note).toBeCloseTo(printScale, 1);
+  });
+
+  test("tape is scaled down along with the prints", async ({ page, browser }) => {
+    const { onPhone, onDesktop } = await sizesOnPhoneAndDesktop(page, browser);
+
+    expect(onDesktop.tape).toBe(96);
+    expect(onPhone.tape / onDesktop.tape).toBeCloseTo(0.5, 1);
+  });
+
+  test("two or three prints of typical width fit across the screen", async ({ page }) => {
+    await openTable(page);
+    const widths = (await printsInView(page)).map((print) => print.width).sort((a, b) => a - b);
+    expect(widths.length).toBeGreaterThan(5);
+
+    const printsAcross = page.viewportSize()!.width / widths[Math.floor(widths.length / 2)];
+    expect(printsAcross).toBeGreaterThan(2.5);
+    expect(printsAcross).toBeLessThan(3.5);
   });
 });

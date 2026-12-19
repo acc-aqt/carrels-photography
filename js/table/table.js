@@ -7,7 +7,7 @@ import { createLift } from "./lift.js";
 import { panToFocusedPrintsAndNotes } from "./focus.js";
 import { phone } from "./media.js";
 
-const PHONE_PRINT_SCALE = 0.65;
+const PHONE_PRINT_SCALE = 0.5;
 const GRAIN_SIZE = 256; // The tile size scripts/make_table_textures.py writes.
 
 function readPhotos() {
