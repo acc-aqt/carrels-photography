@@ -1,20 +1,24 @@
 /* css/table.css */
 
+/* No overflow: hidden here: iOS Safari keeps a page whose root cannot scroll out from under its toolbar. */
 html,
 body {
-  overflow: hidden;
   overscroll-behavior: none;
+}
+
+/* Safari paints the page's own ground under its toolbar and home indicator, where the table may not reach: there it is the table's colour, not white. */
+html {
+  --table-colour: #bfa685; /* scripts/make_table_textures.py makes the grain in it: rerun it after a change */
+  background: var(--table-colour);
 }
 
 /* The table runs full-bleed beneath the header, which lies over it, translucent, like a pane of frosted glass. */
 body {
   padding-top: 0;
+  background: var(--table-colour);
 }
 
-/* The page runs on under the notch and home indicator (viewport-fit=cover): the header keeps its logo and menu clear of them. */
 header {
-  padding-left: max(var(--page-x), env(safe-area-inset-left));
-  padding-right: max(var(--page-x), env(safe-area-inset-right));
   background: rgb(255 255 255 / 0.72);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
@@ -29,8 +33,7 @@ body:has(.lift-layer.is-active) header {
 .table-page {
   position: relative;
   height: 100vh;
-  /* The large viewport runs on beneath Safari's toolbar, which lies over the table rather than below a white stripe. */
-  height: 100lvh;
+  height: 100dvh;
   margin: 0 calc(-1 * var(--page-x));
 }
 
@@ -66,7 +69,6 @@ body:has(.lift-layer.is-active) header {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  --table-colour: #bfa685; /* scripts/make_table_textures.py makes the grain in it: rerun it after a change */
   background: var(--table-colour);
   touch-action: none;
   user-select: none;
