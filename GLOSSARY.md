@@ -16,6 +16,10 @@ _Avoid_: Pattern, page, sheet
 The part of the tile where one gallery's prints lie together, sized by how many of its photos are on the table, with wider bare table between areas than between the prints within one. Where two areas meet, their prints mix a little.
 _Avoid_: Island, region, zone, cluster
 
+**Tier**:
+How near the start of a visit a gallery's area lies on the table, set per gallery in the portfolio as `table_tier`: tier 1 areas fill the middle of the tile, where every visit starts; tier 3 areas lie farthest out, round the tile's corner; tier 2, the default, lies between.
+_Avoid_: Priority, ring, rank
+
 **Pile**:
 The 4–6 prints of an area lying heaped on top of each other in one spot; every area has exactly one.
 _Avoid_: Stack, heap, cluster

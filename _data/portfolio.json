@@ -2,12 +2,14 @@
   "galleries": [
     {
       "slug": "analog",
+      "table_tier": 1,
       "name": "Analog",
       "menu": true,
       "cover": "L1044063-3_med.jpg"
     },
     {
       "slug": "munich",
+      "table_tier": 1,
       "name": "Munich",
       "menu": true
     },
@@ -18,11 +20,13 @@
     },
     {
       "slug": "slovenia",
+      "table_tier": 3,
       "name": "Slovenia",
       "menu": true
     },
     {
       "slug": "outdoor",
+      "table_tier": 1,
       "name": "Outdoor",
       "menu": true
     },
@@ -33,6 +37,7 @@
     },
     {
       "slug": "peru",
+      "table_tier": 1,
       "name": "Peru '25",
       "menu": true,
       "cover": "L1012145-Bearbeitet-4_med.jpg"
@@ -51,18 +56,21 @@
     },
     {
       "slug": "nepal",
+      "table_tier": 1,
       "name": "Nepal '24",
       "menu": true,
       "cover": "DSC0113-Bearbeitet-2_med.jpg"
     },
     {
       "slug": "newyork",
+      "table_tier": 1,
       "name": "New York '24",
       "menu": true,
       "cover": "DSC7977_med.jpg"
     },
     {
       "slug": "norway-skitouring",
+      "table_tier": 1,
       "name": "Skitouring Norway '23 & '24",
       "menu": true,
       "cover": "DSC1932-Bearbeitet-2-3_med.jpg",
@@ -70,27 +78,32 @@
     },
     {
       "slug": "brandenburg-houseboat",
+      "table_tier": 3,
       "name": "Houseboat Brandenburg '23",
       "menu": true
     },
     {
       "slug": "norddeutschland",
+      "table_tier": 3,
       "name": "Northern Germany '23",
       "menu": true
     },
     {
       "slug": "jordan",
+      "table_tier": 1,
       "name": "Jordan '22",
       "menu": true,
       "cover": "DSC7979-Bearbeitet-7_med.jpg"
     },
     {
       "slug": "morocco",
+      "table_tier": 3,
       "name": "Morocco '19",
       "menu": true
     },
     {
       "slug": "others",
+      "table_tier": 3,
       "name": "Odds & Ends",
       "menu": true
     }
