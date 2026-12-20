@@ -27,6 +27,8 @@ npm test
 
 Set `PORT` to use another port than 4123, for example when another preview server is running (`PORT=4124 npm test`).
 
+`scripts/check.sh` runs every check a change must pass: the Python tests below, then `npm test`. To run it on every commit: `git config core.hooksPath scripts/git-hooks`.
+
 - `tests/gallery-photos.spec.ts` checks every public gallery page, with JavaScript disabled, against its photo list `_data/photos/<slug>.json`: the photos in list order (sheet order for a gallery with `layout: film-strip`: roll by roll, see `displayOrder` in `tests/site.ts`), each with grid image, full image, width, height and caption (an empty caption means no `data-title`). It also checks that every photo of a gallery with `layout: film-strip` has a `film` and a `format` of `35mm` or `120`, that every photo has a `thumb` whose file exists in its gallery's `images` folder, and that the portfolio menu links exactly the galleries that have a photo list. The galleries come from the photo lists, so a new gallery is covered without editing the test.
 - `tests/film-strip.spec.ts` checks the film-strip layout on Analog, and that only Analog uses it:
   - Served HTML (JavaScript disabled): one roll per film stock in order of first appearance, each holding its photos in list order, with the stock and frame numbers restarting at 1 in its edge print, which assistive technology doesn't see. FP4+ and HP5+ rolls are marked black and white, every other roll colour, including the fixture's roll without a stock. Every roll, on Analog and the fixture page, ends in a blank tail without edge print. There is no negative zone. A handwritten note is its frame's accessible description, with `<3` drawn as a heart (fixture notes).
