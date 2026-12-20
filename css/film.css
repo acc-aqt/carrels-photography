@@ -101,9 +101,18 @@
     );
 }
 
-/* 120: a wider rebate (and no sprocket holes) */
+/* 120: true to scale, a 56 mm frame with about 2.75 mm of rebate either side and 7 mm between frames, as the Bronica
+   spaces them (and no sprocket holes) */
 
 .film-roll[data-format="120"],
 .print-film[data-format="120"] {
-    --rebate: calc(56 * var(--film-unit));
+    --rebate: calc(9 * var(--film-unit));
+    --frame-gap: calc(22 * var(--film-unit));
+}
+
+/* Small enough to fit inside the thin rebate. */
+:is(.film-roll, .print-film)[data-format="120"] .film-edge {
+    font-size: calc(6 * var(--film-unit));
+    line-height: calc(7 * var(--film-unit));
+    letter-spacing: 0;
 }

@@ -465,6 +465,15 @@ function processOf(film: string | undefined) {
 /** How many pixels a millimetre is on the table on a desktop: a 6×4 in print (152 mm) is 260 px, the prints' average long edge. */
 const PIXELS_PER_MM = 260 / 152;
 
+/**
+ * A negative's film as a share of its frame's short side, as on the Analog page around a frame 180px high: a 40px rebate
+ * and 10px between frames on 35mm; on 120, true to its 56 mm frame in 61.5 mm film, a 9px rebate and the Bronica's 22px.
+ */
+const NEGATIVE_FILM = {
+  rebate: { "35mm": 40 / 180, "120": 9 / 180 },
+  ends: { "35mm": 10 / 180, "120": 22 / 180 },
+};
+
 /** The aspect of the photo area of an analog photo's negative: its frame's shape, turned as the photo is. */
 function negativeAspect({ format, width, height }: { format?: string; width: number; height: number }) {
   if (format === "120") return 1;
@@ -1321,28 +1330,29 @@ test.describe("table page on a desktop", () => {
     }
   });
 
-  test("a negative is film alone, true to scale beside 6×4 in prints: as wide as its film, 35 mm or 61.5 mm, with a rebate along its frame's long sides and a thin strip across its ends", async ({
+  test("a negative is film alone, true to scale beside 6×4 in prints: as wide as its film, 35 mm or 61.5 mm, around a 24 mm or 56 mm frame, with a rebate along its frame's long sides and a strip across its ends", async ({
     page,
   }) => {
     await openTable(page);
     const negatives = (await acrossTheTile(page, renderedNegatives)).filter((print) => print.negative);
-    // On the Analog page, around a frame 180px high: a 40px rebate on 35mm, 56px on 120, and 10px between frames.
-    const rebate = { "35mm": 40 / 180, "120": 56 / 180 };
+    const { rebate, ends } = NEGATIVE_FILM;
     const filmWidth = { "35mm": 35, "120": 61.5 };
-    const end = 10 / 180;
+    const frameWidth = { "35mm": 24, "120": 56 };
 
     expect(negatives.length).toBeGreaterThan(10);
     for (const { src, area, padding: [top, right, bottom, left], outer } of negatives) {
       const photo = photoOf(src);
       const short = Math.min(area.width, area.height);
+      const end = ends[photo.format!];
       const [across, along] = area.height > area.width ? [end, rebate[photo.format!]] : [rebate[photo.format!], end];
       for (const side of [top, bottom]) expect(side / short, `${src} top and bottom`).toBeCloseTo(across, 1.5);
       for (const side of [left, right]) expect(side / short, `${src} sides`).toBeCloseTo(along, 1.5);
       // Across the film is across its rebate: up and down a wide or square frame, from side to side of a tall one.
       const width = (area.height > area.width ? outer.width : outer.height) / PIXELS_PER_MM;
       expect(Math.abs(width - filmWidth[photo.format!]), `${src} is ${width} mm wide`).toBeLessThan(2);
-      // Far smaller than the smallest print, 220px on its long edge.
-      expect(Math.max(outer.width, outer.height), src).toBeLessThan(110);
+      expect(Math.abs(short / PIXELS_PER_MM - frameWidth[photo.format!]), `${src}'s frame is ${short / PIXELS_PER_MM} mm`).toBeLessThan(2);
+      // At most about half the smallest print, 220px on its long edge: a 6×6 negative is some 70 mm of film.
+      expect(Math.max(outer.width, outer.height), src).toBeLessThan(220 * 0.55);
     }
   });
 
@@ -1370,11 +1380,12 @@ test.describe("table page on a desktop", () => {
       // The film lies drawn the right way round for a wide frame, turned a quarter for a tall one.
       expect(film.turn, film.src).toBe(area.height > area.width ? 90 : 0);
       const short = Math.min(area.width, area.height);
-      const rebate = (format === "120" ? 56 : 40) / 180;
+      const rebate = NEGATIVE_FILM.rebate[format!];
+      const end = NEGATIVE_FILM.ends[format!];
       expect(film.negative!.width, film.src).toBeCloseTo(Math.max(area.width, area.height), -0.5);
       expect(film.negative!.height, film.src).toBeCloseTo(short, -0.5);
       for (const width of [film.band![0], film.band![2]]) expect(width / short, film.src).toBeCloseTo(rebate, 1.5);
-      for (const width of [film.band![1], film.band![3]]) expect(width / short, film.src).toBeCloseTo(10 / 180, 1.5);
+      for (const width of [film.band![1], film.band![3]]) expect(width / short, film.src).toBeCloseTo(end, 1.5);
       const filter = `url("#negative-${processOf(photoOf(film.src).film)}")`;
       expect(film.filters, film.src).toEqual({ photo: filter, film: filter });
     }

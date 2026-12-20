@@ -87,7 +87,7 @@ _Avoid_: Spotlight, overlay, vignette
 ## Film
 
 **Rebate**:
-The band of film around the frames on a film, holding its sprocket holes (35mm only) and edge print; wider on 120 than on 35mm.
+The band of film around the frames on a film, holding its sprocket holes (35mm only) and edge print; narrower on 120, about 2.75 mm, than the 5.5 mm of 35mm.
 _Avoid_: Border, margin, film edge
 
 **Edge print**:
