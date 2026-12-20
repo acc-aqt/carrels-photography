@@ -1358,8 +1358,11 @@ test.describe("table page on a desktop", () => {
       const { format } = photoOf(film.src);
       const { area } = film;
       expect(film.hidden, film.src).toBe("true");
-      expect(film.base, film.src).toEqual(["rgb(23, 19, 15)", "rgb(23, 19, 15)"]);
-      expect(film.edgePrint, film.src).toBe("rgb(242, 163, 58)");
+      // Black-and-white film has a neutral base and edge print, so they stay grey when inverted.
+      const blackAndWhite = processOf(photoOf(film.src).film) === "black-and-white";
+      const base = blackAndWhite ? "rgb(20, 20, 20)" : "rgb(23, 19, 15)";
+      expect(film.base, film.src).toEqual([base, base]);
+      expect(film.edgePrint, film.src).toBe(blackAndWhite ? "rgb(208, 208, 208)" : "rgb(242, 163, 58)");
       // No paper behind the film, and on 35mm the rows of sprocket holes are masked out of it.
       expect(film.paper, film.src).toBe("rgba(0, 0, 0, 0)");
       expect(film.cutOut.match(/repeating-linear-gradient/g)?.length ?? 0, film.src).toBe(format === "35mm" ? 2 : 0);
@@ -1396,7 +1399,7 @@ test.describe("table page on a desktop", () => {
       };
       return {
         colour: { base: apply("negative-colour", [23, 19, 15]), white: apply("negative-colour", [255, 255, 255]) },
-        blackAndWhite: { base: apply("negative-black-and-white", [23, 19, 15]), white: apply("negative-black-and-white", [255, 255, 255]) },
+        blackAndWhite: { base: apply("negative-black-and-white", [20, 20, 20]), white: apply("negative-black-and-white", [255, 255, 255]) },
       };
     });
 

@@ -264,6 +264,12 @@ body:has(.lift-layer.is-active) header {
   --negative-filter: url("#negative-black-and-white");
 }
 
+/* Black-and-white film has no dyes: its base and edge print are neutral grey, so they stay neutral when inverted. */
+.print-film[data-process="black-and-white"] {
+  --film-base: #141414;
+  --film-edge-print: #d0d0d0;
+}
+
 .print-negative {
   background: none;
 }

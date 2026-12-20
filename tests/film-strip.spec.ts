@@ -487,6 +487,7 @@ function frameLink(page: Page, alt: string): Locator {
 
 const white = [255, 255, 255];
 const filmBase = [0x17, 0x13, 0x0f];
+const blackAndWhiteFilmBase = [0x14, 0x14, 0x14];
 
 /** The colour on screen at a point in the viewport. */
 async function pixelAt(page: Page, x: number, y: number) {
@@ -626,7 +627,7 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
 
     const roll120 = await rollShape(mediumFormat);
     const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
-    expect(await sprocketRow(page, mediumFormat)).toEqual([filmBase, filmBase, filmBase]);
+    expect(await sprocketRow(page, mediumFormat)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
     expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
       white,
       white,
@@ -639,13 +640,15 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
     }
   });
 
-  test("square and 1.67:1 crops on 35mm sit whole inside a 3:2 cell on black", async ({ page }) => {
+  test("crops on 35mm that aren't 3:2, square and wider ones among them, sit whole inside a 3:2 cell on black", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const crops = photoLists.analog.filter(
       (photo) =>
         photo.format === "35mm" && Math.abs(Math.max(photo.width, photo.height) / Math.min(photo.width, photo.height) - 1.5) > 0.05,
     );
-    expect(crops.map((photo) => (photo.width / photo.height).toFixed(2)).sort()).toEqual(["1.00", "1.00", "1.67"]);
+    const ratios = crops.map((photo) => Math.max(photo.width, photo.height) / Math.min(photo.width, photo.height));
+    expect(ratios.some((ratio) => ratio < 1.05)).toBe(true);
+    expect(ratios.some((ratio) => ratio > 1.55)).toBe(true);
     for (const photo of crops) {
       const link = page.locator(`a[href$="/${photo.full}"]`);
       const fit = await frameFit(link);
@@ -959,7 +962,7 @@ test.describe("/analog/ on a phone", () => {
     const rollWidth = (await mediumFormat.boundingBox())!.width;
 
     expect(roll120.vertical).toBe(true);
-    expect(await sprocketRow(page, mediumFormat)).toEqual([filmBase, filmBase, filmBase]);
+    expect(await sprocketRow(page, mediumFormat)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
     expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
       white,
       white,

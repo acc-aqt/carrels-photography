@@ -27,6 +27,7 @@ export function createFilm({ photo }) {
   const film = document.createElement("div");
   film.className = "print-film";
   film.dataset.format = photo.format;
+  film.dataset.process = photo.process;
   film.setAttribute("aria-hidden", "true");
   if (photo.film) film.append(createSpan("film-edge film-edge-stock", photo.film.toUpperCase()));
   film.append(createNumberEdge(photo));
