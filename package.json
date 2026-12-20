@@ -1,11 +1,17 @@
 {
   "name": "carrels-photography-tests",
   "private": true,
-  "description": "Dev-only test tooling. Not part of the published site.",
+  "description": "Dev-only tooling, not part of the published site: the Playwright tests, and the Sandcastle scripts the agent-* workflows run.",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "factory:typecheck": "tsc -p .sandcastle/agent-workflows --noEmit"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2"
+    "@ai-hero/sandcastle": "^0.18.0",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "zod": "^3.25.76"
   }
 }
