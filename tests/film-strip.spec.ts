@@ -488,6 +488,7 @@ function frameLink(page: Page, alt: string): Locator {
 const white = [255, 255, 255];
 const filmBase = [0x17, 0x13, 0x0f];
 const blackAndWhiteFilmBase = [0x14, 0x14, 0x14];
+const thin120RebateSpots = { depth: 4, along: 100 };
 
 /** The colour on screen at a point in the viewport. */
 async function pixelAt(page: Page, x: number, y: number) {
@@ -504,17 +505,24 @@ async function pixelAt(page: Page, x: number, y: number) {
   }, png.toString("base64"));
 }
 
-/** The colours where three sprocket holes of a 35mm strip would sit along its top or left edge, clear of the negative zone. */
-async function sprocketRow(page: Page, roll: Locator) {
-  const spots = await roll.evaluate((rollElement) => {
-    rollElement.scrollIntoView({ block: "center" });
-    const strip = rollElement.querySelector(".film-strip")!;
-    const box = strip.getBoundingClientRect();
-    if (getComputedStyle(strip).flexDirection !== "column")
-      return [0, 1, 2].map((k) => ({ x: box.left + 36 * k + 30, y: box.top + 24 }));
-    const first = Math.ceil((innerHeight * 0.3 - box.top - 30) / 36);
-    return [0, 1, 2].map((k) => ({ x: box.left + 24, y: box.top + 36 * (first + k) + 30 }));
-  });
+/**
+ * The colours where three sprocket holes of a 35mm strip would sit along its top or left edge, clear of the negative zone:
+ * `depth` into the film from that edge and from `along` down the strip. A thin 120 rebate is sampled closer to its edge
+ * and further along, clear of the photo and the edge print.
+ */
+async function sprocketRow(page: Page, roll: Locator, { depth = 24, along = 30 } = {}) {
+  const spots = await roll.evaluate(
+    (rollElement, { depth, along }) => {
+      rollElement.scrollIntoView({ block: "center" });
+      const strip = rollElement.querySelector(".film-strip")!;
+      const box = strip.getBoundingClientRect();
+      if (getComputedStyle(strip).flexDirection !== "column")
+        return [0, 1, 2].map((k) => ({ x: box.left + 36 * k + along, y: box.top + depth }));
+      const first = Math.ceil((innerHeight * 0.3 - box.top - along) / 36);
+      return [0, 1, 2].map((k) => ({ x: box.left + depth, y: box.top + 36 * (first + k) + along }));
+    },
+    { depth, along },
+  );
   const colours = [];
   for (const { x, y } of spots) colours.push(await pixelAt(page, x, y));
   return colours;
@@ -525,10 +533,12 @@ async function rollShape(roll: Locator) {
     const strip = rollElement.querySelector(".film-strip")!;
     const stripBox = strip.getBoundingClientRect();
     const frames = [...rollElement.querySelectorAll(".film-frame-link")].map((link) => link.getBoundingClientRect());
+    const vertical = getComputedStyle(strip).flexDirection === "column";
     return {
       rebate: frames[0].top - stripBox.top,
       sideRebate: frames[0].left - stripBox.left,
-      vertical: getComputedStyle(strip).flexDirection === "column",
+      gap: vertical ? frames[1].top - frames[0].bottom : frames[1].left - frames[0].right,
+      vertical,
       frames: frames.map((box) => ({ width: box.width, height: box.height })),
     };
   });
@@ -611,7 +621,7 @@ async function frameFit(link: Locator) {
 }
 
 test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
-  test("the HP5+ photos form their own 120 roll with square frames, a wider rebate and no sprocket holes", async ({
+  test("the HP5+ photos form their own 120 roll with square frames the size of 35mm ones, a true-scale rebate, a wider gap between frames and no sprocket holes", async ({
     page,
   }) => {
     await page.goto("/analog/", { waitUntil: "load" });
@@ -627,17 +637,28 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
 
     const roll120 = await rollShape(mediumFormat);
     const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
-    expect(await sprocketRow(page, mediumFormat)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
+    expect(await sprocketRow(page, mediumFormat, thin120RebateSpots)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
     expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
       white,
       white,
       white,
     ]);
-    expect(roll120.rebate).toBeGreaterThan(roll35.rebate);
+    // Real 120 film: a 56 mm frame with about 2.75 mm of rebate either side, and the Bronica's 7 mm between frames.
+    const short = roll120.frames[0].height;
+    expect(roll120.rebate / short).toBeCloseTo(9 / 180, 2);
+    expect(roll120.gap / short).toBeCloseTo(22 / 180, 2);
+    expect(roll120.rebate).toBeLessThan(roll35.rebate);
     for (const frame of roll120.frames) {
       expect(frame.width / frame.height).toBeCloseTo(1, 2);
       expect(frame.height).toBeCloseTo(roll35.frames[0].height, 0);
     }
+    // The edge print fits the thin rebate: the stock above the frame, its number below it.
+    const frame = mediumFormat.locator(".film-frame").first();
+    const frameBox = (await frame.boundingBox())!;
+    const stockBox = (await frame.getByText("ILFORD HP5+").boundingBox())!;
+    const numberBox = (await frame.locator(".film-edge-number").boundingBox())!;
+    expect(stockBox.y + stockBox.height).toBeLessThanOrEqual(frameBox.y);
+    expect(numberBox.y).toBeGreaterThanOrEqual(frameBox.y + frameBox.height);
   });
 
   test("crops on 35mm that aren't 3:2, square and wider ones among them, sit whole inside a 3:2 cell on black", async ({ page }) => {
@@ -695,20 +716,23 @@ test.describe("/analog/ on a phone", () => {
     expect(clock).toBeLessThan(data);
   });
 
-  test("rolls run vertically, about three fifths of the screen wide to leave room for notes beside them, stacked down the page", async ({ page }) => {
+  test("rolls run vertically, 35mm ones about three fifths of the screen wide to leave room for notes beside them and 120 ones slimmer, stacked down the page", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const rolls = await page.getByRole("group").evaluateAll((groups) =>
       groups.map((roll) => {
         const box = roll.getBoundingClientRect();
         const frames = [...roll.querySelectorAll(".film-frame")].map((frame) => frame.getBoundingClientRect());
-        return { top: box.top, bottom: box.bottom, width: box.width, frames };
+        return { top: box.top, bottom: box.bottom, width: box.width, format: (roll as HTMLElement).dataset.format, frames };
       }),
     );
 
+    // How much of the screen's width a roll takes: a 35mm one about three fifths, a 120 one, with its thinner rebate, less.
+    const phoneRollWidth = { "35mm": [0.55, 0.65], "120": [0.35, 0.45] };
     expect(rolls).toHaveLength(analogRolls.length);
     for (const [index, roll] of rolls.entries()) {
-      expect(roll.width).toBeGreaterThan(390 * 0.55);
-      expect(roll.width).toBeLessThan(390 * 0.65);
+      const [least, most] = phoneRollWidth[roll.format as keyof typeof phoneRollWidth];
+      expect(roll.width).toBeGreaterThan(390 * least);
+      expect(roll.width).toBeLessThan(390 * most);
       expect(roll.frames[1].top).toBeGreaterThan(roll.frames[0].bottom);
       expect(roll.frames[1].left).toBeCloseTo(roll.frames[0].left);
       if (index > 0) expect(roll.top).toBeGreaterThanOrEqual(rolls[index - 1].bottom);
@@ -952,7 +976,7 @@ test.describe("/analog/ on a phone", () => {
     await expect.poll(() => requestedImages).toContain(lastFrame);
   });
 
-  test("the 120 roll also runs vertically with square frames, a wider rebate, no sprocket holes and upright photos", async ({
+  test("the 120 roll also runs vertically with square frames as wide as 35mm ones, so a slimmer strip, a true-scale rebate, a wider gap between frames, no sprocket holes and upright photos", async ({
     page,
   }) => {
     await page.goto("/analog/", { waitUntil: "load" });
@@ -962,16 +986,21 @@ test.describe("/analog/ on a phone", () => {
     const rollWidth = (await mediumFormat.boundingBox())!.width;
 
     expect(roll120.vertical).toBe(true);
-    expect(await sprocketRow(page, mediumFormat)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
+    expect(await sprocketRow(page, mediumFormat, thin120RebateSpots)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
     expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
       white,
       white,
       white,
     ]);
-    expect(roll120.sideRebate).toBeGreaterThan(roll35.sideRebate);
-    expect(rollWidth).toBeGreaterThan(390 * 0.55);
-    expect(rollWidth).toBeLessThan(390 * 0.65);
-    for (const frame of roll120.frames) expect(frame.width / frame.height).toBeCloseTo(1, 2);
+    // On phones the film keeps its desktop sizes while the frames grow or shrink with the screen, on 35mm as on 120:
+    // a 9px rebate beside 35mm's 40px, and 22px between frames beside 35mm's 10px.
+    expect(roll120.sideRebate).toBeCloseTo((roll35.sideRebate * 9) / 40, 0);
+    expect(roll120.gap).toBeCloseTo((roll35.gap * 22) / 10, 0);
+    expect(rollWidth).toBeLessThan((await page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }).boundingBox())!.width);
+    for (const frame of roll120.frames) {
+      expect(frame.width / frame.height).toBeCloseTo(1, 2);
+      expect(frame.width).toBeCloseTo(roll35.frames[0].width, 0);
+    }
     for (const link of await mediumFormat.getByRole("link").all()) {
       const fit = await frameFit(link);
       expect(fit.upright).toBe(true);

@@ -14,7 +14,7 @@ const FRAMES = {
  */
 const NEGATIVES = {
   "35mm": { aspect: 3 / 2, rebate: 40, end: 10, filmWidth: 35 },
-  120: { aspect: 1, rebate: 56, end: 10, filmWidth: 61.5 },
+  120: { aspect: 1, rebate: 9, end: 22, filmWidth: 61.5 },
 };
 export const FILM_UNITS_PER_SHORT_SIDE = 180;
 

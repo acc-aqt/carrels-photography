@@ -125,7 +125,7 @@
     --film-edge-print: #d0d0d0;
 }
 
-/* 120 rolls: square frames, wider rebate, no sprocket holes */
+/* 120 rolls: square frames, a thinner rebate, a wider gap between frames (css/film.css) and no sprocket holes */
 
 .film-roll[data-format="120"] {
     --frame-w: var(--frame-h);
@@ -208,10 +208,10 @@
     vertical-align: -0.05em;
 }
 
-/* Phones: each roll turns and runs down the page. --frame-h stays the frame's short side, now across the strip. */
+/* Phones: each roll turns and runs down the page. --frame-h stays the frame's short side, now across the strip: sized so a
+   35mm strip is 56vw wide, and inherited as it is by 120, whose thinner rebate makes its strip slimmer. */
 @media only screen and (max-width: 767px) {
-    .film-sheet,
-    .film-roll[data-format="120"] {
+    .film-sheet {
         --frame-h: calc(56vw - 2 * var(--rebate));
     }
 
