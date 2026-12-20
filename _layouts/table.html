@@ -24,6 +24,19 @@ module_scripts:
 
   <div class="light-table" role="region" aria-label="Prints" hidden></div>
 
+  {%- comment %}
+    Turn a negative's photo and film into a negative, as on the Analog page (css/film-strip.css): inverted, lifted
+    a quarter towards white, then, for colour film, multiplied by its orange mask: each channel is mask × (1 − 0.75 × it).
+  {% endcomment %}
+  <svg class="negative-filters" aria-hidden="true" focusable="false">
+    <filter id="negative-colour" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="-0.659 0 0 0 0.878  0 -0.438 0 0 0.584  0 0 -0.265 0 0.353  0 0 0 1 0" />
+    </filter>
+    <filter id="negative-black-and-white" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="-0.645 0 0 0 0.86  0 -0.645 0 0 0.86  0 0 -0.645 0 0.86  0 0 0 1 0" />
+    </filter>
+  </svg>
+
   <script type="application/json" id="table-galleries">
     [
     {%- assign separator = "" %}
@@ -45,7 +58,8 @@ module_scripts:
           {%- assign earlier_roll = earlier.film | default: "" | append: "|" | append: earlier_format %}
           {%- if earlier_roll == roll %}{% assign frame = frame | plus: 1 %}{% endif %}
         {%- endfor -%}
-        , "format": {{ photo.format | jsonify }}{% if photo.film %}, "film": {{ photo.film | jsonify }}{% endif %}, "frame": {{ frame }}
+        {%- if site.black_and_white_stocks contains photo.film %}{% assign process = "black-and-white" %}{% else %}{% assign process = "colour" %}{% endif -%}
+        , "format": {{ photo.format | jsonify }}{% if photo.film %}, "film": {{ photo.film | jsonify }}{% endif %}, "frame": {{ frame }}, "process": {{ process | jsonify }}
       {%- endif %}
       {%- endcapture %}
       {{ photo_separator }}{"thumb": {{ photo.thumb | default: photo.grid | uri_escape | jsonify }}, "grid": {{ photo.grid | uri_escape | jsonify }}, "width": {{ photo.width }}, "height": {{ photo.height }}, "title": {{ photo.title | jsonify }}, "alt": {{ photo.alt | jsonify }}{{ film_fields }}}

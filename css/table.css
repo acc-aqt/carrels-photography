@@ -251,15 +251,37 @@ body:has(.lift-layer.is-active) header {
   background: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
 }
 
-/* A film-border print is a piece of film lying on the table, without paper: its photo lies whole in its negative's
-   shape, on black where it is cropped, as on the Analog page. */
-.print-film-border {
+/* A negative is a single frame of film lying on the table, without paper: its photo lies whole in its frame's
+   shape, on black where it is cropped, as on the Analog page, and it and the film are turned negative by the filter
+   of its film's process (_layouts/table.html). */
+.print-negative,
+.lifted-negative {
+  --negative-filter: url("#negative-colour");
+}
+
+.print-negative[data-process="black-and-white"],
+.lifted-negative[data-process="black-and-white"] {
+  --negative-filter: url("#negative-black-and-white");
+}
+
+.print-negative {
   background: none;
 }
 
-.print-film-border .print-photo {
+.print-negative .print-photo {
   object-fit: contain;
   background: #000 content-box;
+}
+
+.print-negative :is(.print-photo, .print-film),
+.lifted-negative > * {
+  filter: var(--negative-filter);
+}
+
+.negative-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
 /* Its film, drawn as on the Analog page (css/film.css) and sized by js/table/film.js: the film base is a border around
@@ -575,9 +597,24 @@ body:has(.lift-layer.is-active) header {
   background: var(--instant-white);
 }
 
-.lifted-print-film-border .lifted-photo {
+.lifted-print-negative .lifted-photo,
+.lifted-negative-photo {
   object-fit: contain;
   background: #000 content-box;
+}
+
+/* A lifted negative's photo and film again, as a negative, over the positive: it fades out as the negative is lifted,
+   and back in as it is put back (js/table/lift.js), so it is held up to the lamp and seen as a positive. */
+.lifted-negative {
+  grid-area: 1 / 1;
+  position: relative;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lifted-negative-photo {
+  display: block;
+  max-width: none;
 }
 
 .lifted-print figcaption {

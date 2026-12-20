@@ -41,20 +41,20 @@ One photo on the table, with the border of its print format, tilt and height abo
 _Avoid_: Card, tile, thumbnail
 
 **Print format**:
-The kind of print a photo is on the table: a paper print, an instant print or a film-border print. A print keeps its format when lifted.
+The kind of print a photo is on the table: a paper print, an instant print or a negative. A print keeps its format when lifted, though a lifted negative is seen as a positive.
 _Avoid_: Style, type, frame
 
 **Paper print**:
-The usual print format: the whole photo inside an even off-white paper border, warmer on some prints than others.
+The usual print format: the whole photo inside an even off-white paper border, warmer on some prints than others. Every analog photo that is not a negative is a paper print.
 _Avoid_: Normal print, standard print, default print
 
 **Instant print**:
 A print format like instant film: the whole photo, uncropped, in a brighter, cooler white frame, narrow at the sides and top and thick at the bottom. About one print in six is instant, never an analog photo.
 _Avoid_: Polaroid, Instax
 
-**Film-border print**:
-The print format of every analog photo and no other: a piece of film without paper, the photo in the shape of its 35mm or 120 negative with the film's black rebate and edge print around it, and the table showing through its sprocket holes.
-_Avoid_: Negative print, film print, filed-carrier print, contact print
+**Negative**:
+The print format of about one analog photo in three, and no other: a single cut frame of film without paper, true to scale beside the prints, so much smaller than them, inverted with the base of its film's process (orange on colour film, clear grey on black and white), with the film's rebate and edge print around it and the table showing through its sprocket holes. Never a hero print, and never taped, pinned or worn. Lifted, it fades to a positive inside its film, as if held up to the lamp.
+_Avoid_: Film-border print, negative print, film print, contact print
 
 **Tape**:
 A strip of masking tape stuck across the top edge or a corner of some prints.
@@ -87,7 +87,7 @@ _Avoid_: Spotlight, overlay, vignette
 ## Film
 
 **Rebate**:
-The band of film around a negative's frames, holding its sprocket holes (35mm only) and edge print; wider on 120 than on 35mm.
+The band of film around the frames on a film, holding its sprocket holes (35mm only) and edge print; wider on 120 than on 35mm.
 _Avoid_: Border, margin, film edge
 
 **Edge print**:

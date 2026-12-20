@@ -1,4 +1,4 @@
-// A film-border print's film around its photo, drawn as a frame on the Analog page is (css/film.css):
+// A negative's film around its photo, drawn as a frame on the Analog page is (css/film.css):
 // the film base, sprocket holes on 35mm and the edge print with the photo's stock and frame number.
 
 import { FILM_UNITS_PER_SHORT_SIDE } from "./print.js";
@@ -22,7 +22,7 @@ function createNumberEdge({ format, frame }) {
   return edge;
 }
 
-/** The film of a film-border print of `photo`, hidden from assistive technology; size it with `sizeFilm`. */
+/** The film of a negative of `photo`, hidden from assistive technology; size it with `sizeFilm`. */
 export function createFilm({ photo }) {
   const film = document.createElement("div");
   film.className = "print-film";
@@ -34,8 +34,8 @@ export function createFilm({ photo }) {
 }
 
 /**
- * Sizes `film` around a `width` × `height` negative. It is drawn wide, as on the Analog page, and turned a quarter
- * for a tall negative, so the rebate runs down its long sides.
+ * Sizes `film` around a `width` × `height` frame. It is drawn wide, as on the Analog page, and turned a quarter
+ * for a tall frame, so the rebate runs down its long sides.
  */
 export function sizeFilm(film, width, height) {
   const short = Math.min(width, height);
