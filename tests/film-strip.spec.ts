@@ -228,7 +228,7 @@ test.describe("/analog/ on a desktop", () => {
           const frames = rollElement.querySelectorAll(".film-frame");
           return {
             lastFrameRight: frames[frames.length - 1].getBoundingClientRect().right,
-            zoneLine: rollBox.left + rollElement.clientWidth * 0.6,
+            zoneLine: rollBox.left + rollElement.clientWidth * 0.7,
           };
         });
         expect(lastFrameRight).toBeLessThanOrEqual(zoneLine);
@@ -257,7 +257,7 @@ test.describe("/analog/ on a desktop", () => {
     });
   }
 
-  test("each roll's negative zone covers the right 40% of the strip in view and stays put as the roll scrolls", async ({
+  test("each roll's negative zone covers the right 30% of the strip in view and stays put as the roll scrolls", async ({
     page,
   }) => {
     await page.goto("/analog/", { waitUntil: "load" });
@@ -287,12 +287,12 @@ test.describe("/analog/ on a desktop", () => {
 
       const atStart = await zoneAt(0);
       const scrolled = await zoneAt(400);
-      expect(scrolled.scrolled).toBeGreaterThan(300);
+      expect(scrolled.scrolled).toBeGreaterThan(200);
       expect(atStart.layers.length).toBeGreaterThanOrEqual(2);
       for (const layer of atStart.layers) {
         expect(layer.hidden).toBe("true");
         expect(layer.pointerEvents).toBe("none");
-        expect(layer.left).toBeCloseTo(0.6, 2);
+        expect(layer.left).toBeCloseTo(0.7, 2);
         expect(layer.right).toBeCloseTo(1, 2);
         expect(layer.top).toBeCloseTo(0, 0);
         expect(layer.bottom).toBeCloseTo(0, 0);
@@ -323,7 +323,7 @@ test.describe("/analog/ on a desktop", () => {
       const view = rollElement.getBoundingClientRect();
       const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
       const holeCentre = (k: number) => strip.left + 36 * k + 30;
-      const zoneStart = view.left + rollElement.clientWidth * 0.6 + 40;
+      const zoneStart = view.left + rollElement.clientWidth * 0.7 + 40;
       const inZone = Math.ceil((zoneStart - strip.left - 30) / 36);
       return {
         top: strip.top + 24,
@@ -734,7 +734,7 @@ test.describe("/analog/ on a phone", () => {
     });
   }
 
-  test("while a roll fills the lower part of the screen, its negative zone covers the lower 30% of the screen across the roll", async ({
+  test("while a roll fills the lower part of the screen, its negative zone covers the lower 22.5% of the screen across the roll", async ({
     page,
   }) => {
     await page.goto("/analog/", { waitUntil: "load" });
@@ -763,7 +763,7 @@ test.describe("/analog/ on a phone", () => {
       for (const layer of zone) {
         expect(layer.hidden).toBe("true");
         expect(layer.pointerEvents).toBe("none");
-        expect(layer.top).toBeCloseTo(0.7, 2);
+        expect(layer.top).toBeCloseTo(0.775, 2);
         expect(layer.bottom).toBeGreaterThanOrEqual(1);
         expect(layer.left).toBeCloseTo(0, 0);
         expect(layer.right).toBeCloseTo(0, 0);
@@ -778,7 +778,7 @@ test.describe("/analog/ on a phone", () => {
       window.scrollTo(0, window.scrollY + rollElement.getBoundingClientRect().top);
       const strip = rollElement.querySelector(".film-strip")!.getBoundingClientRect();
       const holeCentre = (k: number) => strip.top + 36 * k + 30;
-      const zoneStart = innerHeight * 0.7 + 40;
+      const zoneStart = innerHeight * 0.775 + 40;
       const inZone = Math.ceil((zoneStart - strip.top - 30) / 36);
       const clearOfHeader = Math.ceil((innerHeight * 0.3 - strip.top - 30) / 36);
       return {
@@ -924,7 +924,7 @@ test.describe("/analog/ on a phone", () => {
   });
 
   for (const path of ["/analog/", "/film-strip-fixture/"]) {
-    test(`scrolled to the bottom of ${path}, the last frame of the last roll lies fully above the negative zone (lower 30%)`, async ({
+    test(`scrolled to the bottom of ${path}, the last frame of the last roll lies fully above the negative zone (lower 22.5%)`, async ({
       page,
     }) => {
       await page.goto(path, { waitUntil: "load" });
@@ -933,7 +933,7 @@ test.describe("/analog/ on a phone", () => {
         const frames = document.querySelectorAll(".film-frame");
         return frames[frames.length - 1].getBoundingClientRect().bottom;
       });
-      expect(lastFrameBottom).toBeLessThanOrEqual(page.viewportSize()!.height * 0.7);
+      expect(lastFrameBottom).toBeLessThanOrEqual(page.viewportSize()!.height * 0.775);
     });
   }
 
@@ -1172,7 +1172,7 @@ test.describe("/analog/ with the keyboard", () => {
     };
     const clearOfZone = async (index: number) => {
       const { left, right, width } = await box(index);
-      return left >= 0 && right <= width * 0.6 + 1;
+      return left >= 0 && right <= width * 0.7 + 1;
     };
     expect((await box(6)).right).toBeGreaterThan((await box(6)).width);
 
@@ -1255,7 +1255,7 @@ test.describe("/analog/ with the keyboard", () => {
       const links = frameLinks(page, analogRolls[0]);
       const clearOfZone = async (index: number) => {
         const box = (await links.nth(index).boundingBox())!;
-        return box.y >= 0 && box.y + box.height <= 844 * 0.7 + 1;
+        return box.y >= 0 && box.y + box.height <= 844 * 0.775 + 1;
       };
 
       await links.first().focus();

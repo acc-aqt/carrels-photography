@@ -3,7 +3,7 @@
 .film-sheet {
     --frame-h: 180px;
     --frame-w: calc(var(--frame-h) * 1.5);
-    --negative-zone: 0.4;
+    --negative-zone: 0.3;
     --negative-edge: 20px;
     --negative-lift: 0.25;
     --negative-mask: #e0955a;
@@ -216,7 +216,7 @@
     }
 
     .film-sheet {
-        --negative-zone: 0.3;
+        --negative-zone: 0.225;
         /* How far the zone runs past the bottom of the viewport: iOS Safari draws the page under its floating toolbar, below 100lvh */
         --negative-overshoot: 120px;
     }
