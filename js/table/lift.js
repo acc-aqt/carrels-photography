@@ -3,7 +3,7 @@
 import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
 import { createFilm, sizeFilm } from "./film.js";
-import { fitPrint, sizePrint } from "./print.js";
+import { createDecoration, fitPrint, sizePrint } from "./print.js";
 import { addWear, tearAway } from "./wear.js";
 import { viewBelowHeader } from "./view.js";
 const CAPTION_HEIGHT = 48;
@@ -42,6 +42,18 @@ function createWear(placement) {
   return layer;
 }
 
+/** A lifted negative's photo and film again, turned negative, laid over its positive to fade from and back to (css/table.css). */
+function createNegative(placement, src) {
+  const layer = document.createElement("div");
+  layer.className = "lifted-negative";
+  layer.dataset.process = placement.photo.process;
+  layer.setAttribute("aria-hidden", "true");
+  const image = createDecoration("lifted-negative-photo", src);
+  const film = createFilm(placement);
+  layer.append(image, film);
+  return { layer, image, film };
+}
+
 function createLiftedPrint(source) {
   const placement = placementOf(source);
   const sourcePhoto = photoOf(source);
@@ -53,18 +65,28 @@ function createLiftedPrint(source) {
   image.alt = sourcePhoto.alt;
   image.src = sourcePhoto.src;
   if (placement.tear) tearAway(image, placement);
+  const isNegative = placement.format === "negative";
+  // Lifted, a negative shows its photo positive inside its film, which lies in the wear's layer, so it moves with the photo.
+  const film = isNegative ? createFilm(placement) : null;
+  const negative = isNegative ? createNegative(placement, sourcePhoto.src) : null;
   const grid = new Image();
-  grid.addEventListener("load", () => (image.src = grid.src), { once: true });
+  grid.addEventListener(
+    "load",
+    () => {
+      image.src = grid.src;
+      if (negative) negative.image.src = grid.src;
+    },
+    { once: true },
+  );
   grid.src = placement.photo.grid;
   const paper = document.createElement("div");
   paper.className = "lifted-paper";
   const wear = createWear(placement);
-  // A film-border print's film lies beneath its wear, in the wear's layer, so it moves and tears with the print.
-  const film = placement.format === "film-border" ? createFilm(placement) : null;
   if (film) wear.prepend(film);
   paper.append(image, wear);
+  if (negative) paper.append(negative.layer);
   figure.append(paper, createCaption(placement.photo));
-  return { figure, image, wear, film, placement };
+  return { figure, image, wear, film, negative, placement };
 }
 
 export function createLift(table) {
@@ -84,6 +106,10 @@ export function createLift(table) {
     );
     sizePrint(lifted.image, width, height, placement);
     if (lifted.film) sizeFilm(lifted.film, width, height);
+    if (lifted.negative) {
+      sizePrint(lifted.negative.image, width, height, placement);
+      sizeFilm(lifted.negative.film, width, height);
+    }
   }
 
   /** Moves `image` between where the source print lies on the table and where it is now. */
@@ -107,6 +133,12 @@ export function createLift(table) {
       fill: "both",
     });
     liftedPrint.wear.animate(keyframes.map(({ transform }) => ({ transform })), movement);
+    // A negative fades to its positive as it is lifted, and back as it is put back.
+    const negativeOpacity = direction === "up" ? [1, 0] : [0, 1];
+    liftedPrint.negative?.layer.animate(
+      keyframes.map(({ transform }, index) => ({ transform, opacity: negativeOpacity[index] })),
+      movement,
+    );
     return liftedPrint.image.animate(keyframes, movement);
   }
 

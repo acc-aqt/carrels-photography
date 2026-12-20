@@ -1,4 +1,4 @@
-import { extraHeight, photoArea } from "./print.js";
+import { extraHeight, negativeArea, photoArea } from "./print.js";
 
 const TILE_SEED = 35;
 const DEPTH_SEED = 64;
@@ -6,8 +6,11 @@ const WEAR_AND_PIN_SEED = 66;
 const NOTE_SEED = 69;
 const NOTE_PAPER_SEED = 79;
 const FORMAT_SEED = 76;
+const NEGATIVE_SEED = 97;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
+/** The pixels to a millimetre that make the average print a 6×4 in one, 152 mm long, for negatives true to scale beside it. */
+const PIXELS_PER_MM = (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE) / 2 / 152;
 const CELL_SIZE = 230;
 const JITTER = 0.3;
 const MAX_TILT = 6;
@@ -48,6 +51,7 @@ const PIN_SHARE = 1 / 6;
 const PIN_COLOURS = ["red", "white", "black", "yellow"];
 const PIN_SPOTS = ["top", "top-left", "top-right"];
 const INSTANT_SHARE = 1 / 6;
+const NEGATIVE_SHARE = 1 / 3;
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
 function createRandom(seed) {
@@ -123,13 +127,15 @@ function pinFor(random, tape) {
 }
 
 /**
- * An analog photo is a film-border print; of the others, about one in six is an instant print and the rest paper prints.
- * Every print takes a number from `random`, so which photos are analog never changes another print's format.
+ * About one analog photo in three is a negative, never a hero print, and the others are paper prints; of the photos
+ * that are not analog, about one in six is an instant print and the rest paper prints. Every print takes a number
+ * from `random` and one from `negativeRandom`, so which photos are analog, or heroes, never changes another print's format.
  */
-function formatFor(random, photo) {
+function formatFor(random, negativeRandom, photo, role) {
   const instant = random() < INSTANT_SHARE;
-  if (photo.format) return "film-border";
-  return instant ? "instant" : "paper";
+  const negative = negativeRandom() < NEGATIVE_SHARE;
+  if (!photo.format) return instant ? "instant" : "paper";
+  return negative && role !== "hero" ? "negative" : "paper";
 }
 
 /** The galleries of `photos`, in order of their first photo, each with its photos and its tier, 2 unless set. */
@@ -475,9 +481,10 @@ function tiltedHeight(width, height, tilt) {
  * Its crease is null or how the print was crumpled, its tear null or where a piece is torn out of it,
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
- * Its format, "paper", "instant" or "film-border", is its print format, from a seeded sequence of its own,
- * so it changes nothing above but how far an instant hero print lies from its note. Its width and height are its photo
- * area's: the photo's, or a film-border print's negative, shrunk so the whole print is as long as a paper print's photo.
+ * Its format, "paper", "instant" or "negative", is its print format, from a seeded sequence of its own,
+ * so it changes nothing above but how far an instant hero print lies from its note, and a negative's size;
+ * a negative has no tape, crease, tear or pin. Its width and height are its photo area's: the photo's,
+ * or a negative's frame, true to scale beside the prints.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
  * from a fourth seeded sequence, and the direction of its area's pile from it, in degrees (0 to the right, 90 down).
  * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has.
@@ -490,6 +497,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const noteRandom = createRandom(NOTE_SEED);
   const notePaperRandom = createRandom(NOTE_PAPER_SEED);
   const formatRandom = createRandom(FORMAT_SEED);
+  const negativeRandom = createRandom(NEGATIVE_SEED);
   const galleries = shuffled(galleriesOf(photos), random).sort((a, b) => a.tier - b.tier);
   const columns = Math.ceil(Math.sqrt(photos.length + NOTE_CELLS * galleries.length));
   const cellSize = CELL_SIZE * scale;
@@ -555,8 +563,13 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     const elevation = depthRandom();
     const tone = depthRandom();
     const tape = tapeFor(depthRandom);
-    const format = formatFor(formatRandom, occupant.photo);
+    const crease = creaseFor(wearAndPinRandom);
+    const tear = tearFor(wearAndPinRandom);
+    const pin = pinFor(wearAndPinRandom, tape);
+    const format = formatFor(formatRandom, negativeRandom, occupant.photo, occupant.role);
     const placed = placeInCell(occupant, column, row, format);
+    // Film is neither taped, pinned, creased nor torn; it still takes its numbers, so the other prints keep theirs.
+    const isNegative = format === "negative";
     placements.push({
       photo: occupant.photo,
       ...placed,
@@ -565,10 +578,10 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       y: modulo(placed.y, size),
       elevation,
       tone,
-      tape,
-      crease: creaseFor(wearAndPinRandom),
-      tear: tearFor(wearAndPinRandom),
-      pin: pinFor(wearAndPinRandom, tape),
+      tape: isNegative ? null : tape,
+      crease: isNegative ? null : crease,
+      tear: isNegative ? null : tear,
+      pin: isNegative ? null : pin,
       format,
     });
   });
@@ -588,17 +601,19 @@ export function layoutTile(photos, { scale = 1 } = {}) {
 
   /** Where and how large a print of `format` lies, and its tilt: a pile's prints close together, a hero print large by its note, clear of it. */
   function placeInCell({ photo, area, role, note, noteSide, pileMiddle }, column, row, format) {
+    // A negative is as large as its film, but takes the same numbers as a print, so the prints after it lie as before.
+    const areaOf = (longEdge) => (format === "negative" ? negativeArea(photo, PIXELS_PER_MM * scale) : photoArea(longEdge, photo));
     if (role === "pile") {
       const spread = cellSize * PILE_SPREAD;
       return {
         x: (pileMiddle.column + 0.5) * cellSize + between(random, -spread, spread),
         y: (pileMiddle.row + 0.5) * cellSize + between(random, -spread, spread),
-        ...photoArea(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale, { format, photo }),
+        ...areaOf(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
         tilt: between(random, -MAX_PILE_TILT, MAX_PILE_TILT),
       };
     }
     if (role === "hero") {
-      const paper = photoArea(((HERO_SCALE * (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE)) / 2) * scale, { format, photo });
+      const paper = areaOf(((HERO_SCALE * (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE)) / 2) * scale);
       const tilt = between(random, -MAX_TILT, MAX_TILT);
       const x = (column + 0.5) * cellSize;
       if (noteSide === 0) return { x, y: (row + 0.5) * cellSize, ...paper, tilt };
@@ -611,7 +626,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     return {
       x: (column + 0.5) * cellSize + gap.x + between(random, ...jitterRange(isNote(column - 1, row), isNote(column + 1, row), jitter)),
       y: (row + 0.5) * cellSize + gap.y + between(random, ...jitterRange(isNote(column, row - 1), isNote(column, row + 1), jitter)),
-      ...photoArea(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale, { format, photo }),
+      ...areaOf(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
       tilt: between(random, -MAX_TILT, MAX_TILT),
     };
   }

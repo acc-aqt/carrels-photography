@@ -64,14 +64,16 @@ function createPrint(placement, chunkLeft, chunkTop) {
   print.style.left = `${placement.x - chunkLeft}px`;
   print.style.top = `${placement.y - chunkTop}px`;
   print.style.setProperty("--tilt", `${placement.tilt}deg`);
-  print.style.setProperty("--elevation", placement.elevation);
+  // A negative stacks by its elevation like any print, but thin film lying flat casts the shadow of the lowest.
+  print.style.setProperty("--elevation", placement.format === "negative" ? 0 : placement.elevation);
   print.style.setProperty("--tone", placement.tone);
   print.style.setProperty("--stack", 1 + Math.round(placement.elevation * STACKING_STEPS));
   const image = createPhoto(placement);
   image.addEventListener("load", () => print.classList.add("is-loaded"), { once: true });
   image.src = placement.photo.thumb;
   print.append(image);
-  if (placement.format === "film-border") {
+  if (placement.format === "negative") {
+    print.dataset.process = placement.photo.process;
     const film = createFilm(placement);
     sizeFilm(film, placement.width, placement.height);
     print.append(film);

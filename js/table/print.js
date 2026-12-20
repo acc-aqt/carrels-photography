@@ -8,23 +8,23 @@ const FRAMES = {
 };
 
 /**
- * The negative a film-border print shows, by the photo's film format: its long side over its short side, and the film
- * around it in film units, 180 to the negative's short side, as on the Analog page (css/film.css): the rebate along
- * its long sides and the black between frames across its ends.
+ * The frame a negative shows, by the photo's film format: its long side over its short side, the film around it in
+ * film units, 180 to the frame's short side, as on the Analog page (css/film.css): the rebate along its long sides and
+ * the black between frames across its ends; and how wide the film is, in millimetres.
  */
 const NEGATIVES = {
-  "35mm": { aspect: 3 / 2, rebate: 40, end: 10 },
-  120: { aspect: 1, rebate: 56, end: 10 },
+  "35mm": { aspect: 3 / 2, rebate: 40, end: 10, filmWidth: 35 },
+  120: { aspect: 1, rebate: 56, end: 10, filmWidth: 61.5 },
 };
 export const FILM_UNITS_PER_SHORT_SIDE = 180;
 
 /**
  * The frame around the photo area of `print`'s print, a placement or the format and photo of one, on each side in pixels,
- * for a `width` × `height` area. A film-border print is its film alone, without paper, whose rebate runs along
- * the negative's long sides: top and bottom on a wide or square one, left and right on a tall one.
+ * for a `width` × `height` area. A negative is its film alone, without paper, whose rebate runs along
+ * its frame's long sides: top and bottom on a wide or square one, left and right on a tall one.
  */
 function frameOf(width, height, { format, photo }) {
-  if (format !== "film-border") {
+  if (format !== "negative") {
     const { top, side, bottom } = FRAMES[format];
     return { top: width * top, side: width * side, bottom: width * bottom };
   }
@@ -34,22 +34,20 @@ function frameOf(width, height, { format, photo }) {
   return { top: across * unit, side: along * unit, bottom: across * unit };
 }
 
+/** The size of the photo area of a paper or instant print of `photo` whose long edge is `longEdge`: the photo itself. */
+export function photoArea(longEdge, photo) {
+  const ratio = photo.width / photo.height;
+  return ratio >= 1 ? { width: longEdge, height: longEdge / ratio } : { width: longEdge * ratio, height: longEdge };
+}
+
 /**
- * The size of the photo area of `print`'s print, a placement or the format and photo of one, whose long edge is `longEdge`.
- * A paper or instant print's area is the photo itself, its frame added around it. A film-border print's is its negative,
- * turned as the photo is, and the whole print, film included, is `longEdge` long, so it is no larger than others.
+ * The size of the photo area of a negative of `photo`, true to scale at `pixelsPerMm`: its frame, turned as the photo
+ * is, so small that its film, rebate included, is as wide as the real film.
  */
-export function photoArea(longEdge, print) {
-  const { photo } = print;
-  if (print.format !== "film-border") {
-    const ratio = photo.width / photo.height;
-    return ratio >= 1 ? { width: longEdge, height: longEdge / ratio } : { width: longEdge * ratio, height: longEdge };
-  }
-  const { aspect } = NEGATIVES[photo.format];
-  const negative = photo.height > photo.width ? { width: 1, height: aspect } : { width: aspect, height: 1 };
-  const paper = paperSize(negative.width, negative.height, print);
-  const scale = longEdge / Math.max(paper.width, paper.height);
-  return { width: negative.width * scale, height: negative.height * scale };
+export function negativeArea(photo, pixelsPerMm) {
+  const { aspect, rebate, filmWidth } = NEGATIVES[photo.format];
+  const short = (filmWidth * pixelsPerMm) / (1 + (2 * rebate) / FILM_UNITS_PER_SHORT_SIDE);
+  return photo.height > photo.width ? { width: short, height: short * aspect } : { width: short * aspect, height: short };
 }
 
 /** Sizes `element` as `print`'s print, a placement or the format and photo of one: a `width` × `height` photo area inside its frame. */

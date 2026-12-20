@@ -1,6 +1,6 @@
-/* css/film.css: the look of film, shared by the Analog page's rolls (css/film-strip.css) and the table's film-border prints
+/* css/film.css: the look of film, shared by the Analog page's rolls (css/film-strip.css) and the table's negatives
    (css/table.css). Every length is in film units, --film-unit each: 1px on the Analog page, where a frame is 180 units high,
-   and on the table whatever makes a print's negative 180 units across its short side. */
+   and on the table whatever makes a negative's frame 180 units across its short side. */
 
 .film-sheet,
 .print-film {
@@ -17,7 +17,7 @@
 }
 
 /* The two rows of sprocket holes along a strip of 35mm film, opaque where the holes are: drawn white on the Analog page's
-   light table, cut out of a film-border print so the table shows through. */
+   light table, cut out of a negative on the table so the table shows through. */
 .film-strip,
 .print-film {
     --sprockets: repeating-linear-gradient(
