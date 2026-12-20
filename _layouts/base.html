@@ -16,7 +16,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="{{ '/logos/favicon-16x16.png' | relative_url }}" />
     <link rel="apple-touch-icon" sizes="180x180" href="{{ '/logos/apple-touch-icon.png' | relative_url }}" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1{% if layout.viewport_fit %}, viewport-fit={{ layout.viewport_fit }}{% endif %}" />
 
     <link href="https://fonts.googleapis.com/css?family=Poppins:400,500,600,700%7CAllura" rel="stylesheet" />
 

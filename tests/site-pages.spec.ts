@@ -132,6 +132,19 @@ test("only /table/ and the client pages tell search engines not to index them, /
   expect(robots).toEqual(Object.fromEntries(publicPages.map((path) => [path, noindexPages[path] ?? null])));
 });
 
+test("only /table/ runs under the status bar and home indicator (viewport-fit=cover)", async ({ request }) => {
+  const viewports: Record<string, string | null> = {};
+  for (const path of publicPages) {
+    const html = await (await request.get(path)).text();
+    viewports[path] = html.match(/<meta name="viewport" content="([^"]*)"/)?.[1] ?? null;
+  }
+
+  const plain = "width=device-width, initial-scale=1";
+  expect(viewports).toEqual(
+    Object.fromEntries(publicPages.map((path) => [path, path === "/table/" ? `${plain}, viewport-fit=cover` : plain])),
+  );
+});
+
 test("no page links to the hidden /table/ page", async ({ page }) => {
   const links: string[] = [];
   for (const path of publicPages.filter((path) => path !== "/table/")) {
