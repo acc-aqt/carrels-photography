@@ -487,6 +487,7 @@ function frameLink(page: Page, alt: string): Locator {
 
 const white = [255, 255, 255];
 const filmBase = [0x17, 0x13, 0x0f];
+const blackAndWhiteFilmBase = [0x14, 0x14, 0x14];
 
 /** The colour on screen at a point in the viewport. */
 async function pixelAt(page: Page, x: number, y: number) {
@@ -626,7 +627,7 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
 
     const roll120 = await rollShape(mediumFormat);
     const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
-    expect(await sprocketRow(page, mediumFormat)).toEqual([filmBase, filmBase, filmBase]);
+    expect(await sprocketRow(page, mediumFormat)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
     expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
       white,
       white,
@@ -959,7 +960,7 @@ test.describe("/analog/ on a phone", () => {
     const rollWidth = (await mediumFormat.boundingBox())!.width;
 
     expect(roll120.vertical).toBe(true);
-    expect(await sprocketRow(page, mediumFormat)).toEqual([filmBase, filmBase, filmBase]);
+    expect(await sprocketRow(page, mediumFormat)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
     expect(await sprocketRow(page, page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toEqual([
       white,
       white,

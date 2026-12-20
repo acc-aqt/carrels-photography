@@ -119,6 +119,12 @@
     display: none;
 }
 
+/* Black-and-white film has no dyes: its base and edge print are neutral grey, so they stay neutral when inverted. */
+.film-roll[data-process="black-and-white"] .film-strip {
+    --film-base: #141414;
+    --film-edge-print: #d0d0d0;
+}
+
 /* 120 rolls: square frames, wider rebate, no sprocket holes */
 
 .film-roll[data-format="120"] {
