@@ -761,7 +761,7 @@ test.describe("/analog/ on a phone", () => {
         expect(layer.hidden).toBe("true");
         expect(layer.pointerEvents).toBe("none");
         expect(layer.top).toBeCloseTo(0.7, 2);
-        expect(layer.bottom).toBeCloseTo(1, 2);
+        expect(layer.bottom).toBeGreaterThanOrEqual(1);
         expect(layer.left).toBeCloseTo(0, 0);
         expect(layer.right).toBeCloseTo(0, 0);
       }

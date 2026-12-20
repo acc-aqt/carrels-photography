@@ -211,10 +211,8 @@
 
     .film-sheet {
         --negative-zone: 0.3;
-    }
-
-    .film-sheet {
-        --negative-zone: 0.3;
+        /* How far the zone runs past the bottom of the viewport: iOS Safari draws the page under its floating toolbar, below 100lvh */
+        --negative-overshoot: 120px;
     }
 
     /* gallery.css makes body a scroll container on phones, which would pin the sticky zone to the top of the page */
@@ -227,8 +225,7 @@
         left: auto;
         justify-self: stretch;
         width: auto;
-        /* Reaches the bottom of the tallest viewport, so no positive shows below it when the browser toolbar collapses */
-        height: calc(100lvh - (1 - var(--negative-zone)) * 100svh);
+        height: calc(100lvh - (1 - var(--negative-zone)) * 100svh + var(--negative-overshoot));
         mask-image: linear-gradient(to bottom, transparent, #000 var(--negative-edge));
     }
 
@@ -264,7 +261,7 @@
 
     .film-tail {
         width: auto;
-        height: calc(var(--negative-zone) * 100vh);
+        height: calc(var(--negative-zone) * 100vh + var(--negative-overshoot));
     }
 
     .film-frame[data-orientation="portrait"] img {
