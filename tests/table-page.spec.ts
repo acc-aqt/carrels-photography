@@ -2508,3 +2508,68 @@ test.describe("table page on a phone", () => {
     expect(printsAcross).toBeLessThan(3.5);
   });
 });
+
+/** An iPhone's safe areas in portrait: the status bar above, the home indicator below (iPhone 16 Pro, in CSS px). */
+const iPhoneInsets = { top: 59, bottom: 34 };
+
+/** Makes Chromium report an iPhone's safe-area insets to `env(safe-area-inset-*)`, as Safari does. */
+async function emulateIPhoneInsets(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: iPhoneInsets });
+}
+
+test.describe("table page on a phone with a status bar and home indicator", () => {
+  test.use({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+
+  test("the table runs on to the screen's bottom edge, under the home indicator, and the status bar's band is white", async ({
+    page,
+  }) => {
+    await emulateIPhoneInsets(page);
+    await openTable(page);
+    const view = page.viewportSize()!;
+
+    const viewport = await page.locator('meta[name="viewport"]').getAttribute("content");
+    expect(viewport).toContain("viewport-fit=cover");
+    expect(await table(page).boundingBox()).toEqual({ x: 0, y: 0, width: view.width, height: view.height + iPhoneInsets.bottom });
+
+    const header = page.locator("header");
+    await expect(header).toHaveCSS("border-top-width", `${iPhoneInsets.top}px`);
+    await expect(header).toHaveCSS("border-top-color", "rgb(255, 255, 255)");
+    expect(await page.evaluate((y) => document.elementFromPoint(200, y)?.closest("header") !== null, iPhoneInsets.top / 2)).toBe(true);
+    const logo = (await header.getByRole("link", { name: "carrels.photography home" }).boundingBox())!;
+    expect(logo.y).toBeGreaterThanOrEqual(iPhoneInsets.top);
+    expect((await header.boundingBox())!.height).toBe(iPhoneInsets.top + 60);
+  });
+
+  test("a tapped print and its caption lie clear of the header, beneath the status bar, centred in the view below it", async ({
+    page,
+  }) => {
+    await emulateIPhoneInsets(page);
+    await openTable(page);
+    await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y));
+  });
+
+  test("the drag hint lies above the home indicator", async ({ page }) => {
+    await emulateIPhoneInsets(page);
+    await openTable(page);
+    const hint = (await page.getByText("Drag to explore").boundingBox())!;
+    expect(hint.y + hint.height).toBeLessThanOrEqual(page.viewportSize()!.height - iPhoneInsets.bottom - 16);
+  });
+
+  test("with a print lifted, the dimming runs on under the home indicator with the table", async ({ page }) => {
+    await emulateIPhoneInsets(page);
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+    await page.touchscreen.tap(point.x, point.y);
+    await liftFinished(page);
+
+    const dimming = await page.locator(".lift-layer").evaluate((layer) => {
+      const box = layer.getBoundingClientRect();
+      const below = getComputedStyle(layer, "::after");
+      return { bottom: box.bottom + parseFloat(below.height), colour: below.backgroundColor, layer: getComputedStyle(layer).backgroundColor };
+    });
+    expect(dimming.bottom).toBe(page.viewportSize()!.height + iPhoneInsets.bottom);
+    expect(dimming.colour).toBe(dimming.layer);
+    expect(dimming.colour).not.toBe("rgba(0, 0, 0, 0)");
+  });
+});

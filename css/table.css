@@ -8,6 +8,9 @@ body {
 
 /* Safari paints the page's own ground under its toolbar and home indicator, where the table may not reach: there it is the table's colour, not white. */
 html {
+  /* With viewport-fit=cover the page runs under the status bar and home indicator; these say how far they reach. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --table-colour: #bfa685; /* scripts/make_table_textures.py makes the grain in it: rerun it after a change */
   background: var(--table-colour);
 }
@@ -18,7 +21,15 @@ body {
   background: var(--table-colour);
 }
 
+/*
+ * Under the status bar the header is solid white, as the status bar is on every other page; its logo and menu lie
+ * below it, and clear of a notch at the side in landscape.
+ */
 header {
+  height: calc(var(--header-h) + var(--safe-top));
+  border-top: var(--safe-top) solid var(--bg);
+  padding-left: max(var(--page-x), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--page-x), env(safe-area-inset-right, 0px));
   background: rgb(255 255 255 / 0.72);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
@@ -59,16 +70,17 @@ body:has(.lift-layer.is-active) header {
 
 .has-table .gallery-index:focus-within {
   position: absolute;
-  top: var(--header-h);
+  top: calc(var(--header-h) + var(--safe-top));
   left: 0;
   z-index: 1;
   background: var(--bg);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
+/* It runs on under the home indicator and Safari's toolbar, to the screen's bottom edge. */
 .light-table {
   position: absolute;
-  inset: 0;
+  inset: 0 0 calc(-1 * var(--safe-bottom));
   overflow: hidden;
   background: var(--table-colour);
   touch-action: none;
@@ -516,7 +528,8 @@ body:has(.lift-layer.is-active) header {
 
 .table-hint {
   position: absolute;
-  bottom: 24px;
+  /* Inside the table, which runs on a home indicator's height past the view: clear of both. */
+  bottom: calc(24px + 2 * var(--safe-bottom));
   left: 50%;
   z-index: 1;
   margin: 0;
@@ -557,13 +570,24 @@ body:has(.lift-layer.is-active) header {
   z-index: 2;
   display: grid;
   place-items: center;
-  padding-top: var(--header-h);
+  padding-top: calc(var(--header-h) + var(--safe-top));
   pointer-events: none;
   transition: background-color 0.3s ease;
 }
 
 .lift-layer.is-active {
   background: rgba(20, 16, 14, 0.6);
+}
+
+/* The dimming runs on under the home indicator with the table; the layer itself, which sizes the lifted print, stops above it. */
+.lift-layer::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--safe-bottom);
+  background: inherit;
 }
 
 .table-page:has(.lift-layer.is-active) .table-hint {
