@@ -17,7 +17,7 @@ The part of the tile where one gallery's prints lie together, sized by how many 
 _Avoid_: Island, region, zone, cluster
 
 **Tier**:
-How near the start of a visit a gallery's area lies on the table, set per gallery in the portfolio as `table_tier`: tier 1 areas fill the middle of the tile, where every visit starts; tier 3 areas lie farthest out, round the tile's corner; tier 2, the default, lies between.
+How near the start of a visit a gallery's area lies on the table, set per gallery in the portfolio as `table_tier`: tier 1 areas fill the middle of the tile, where every visit starts, beside one of their gallery notes; tier 3 areas lie farthest out, round the tile's corner; tier 2, the default, lies between.
 _Avoid_: Priority, ring, rank
 
 **Pile**:
