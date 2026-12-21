@@ -15,7 +15,7 @@ function readPhotos() {
   return galleries.flatMap((gallery) =>
     gallery.photos.map((photo) => ({
       ...photo,
-      gallery: { slug: gallery.slug, name: gallery.name, url: gallery.url, tier: gallery.tier },
+      gallery: { slug: gallery.slug, name: gallery.name, url: gallery.url, doodle: gallery.doodle, tier: gallery.tier },
       thumb: gallery.images + photo.thumb,
       grid: gallery.images + photo.grid,
     })),

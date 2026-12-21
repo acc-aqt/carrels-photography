@@ -87,31 +87,37 @@ function createPrint(placement, chunkLeft, chunkTop) {
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** A torn scrap of lined or checkered paper, beneath the note's writing, with its own shadow on the table. */
-function createScrap({ ruling, shape }) {
+/**
+ * A scrap of lined or blank paper, beneath the note's writing, with its own shadow on the table: the strip torn off each
+ * of its torn edges is masked out of it, and the white, fibrous paper along that edge lies on it.
+ */
+function createScrap({ ruling, tear, torn }) {
   const scrap = document.createElement("span");
   scrap.className = "note-scrap";
   const paper = document.createElement("span");
-  paper.className = `note-paper note-paper-${ruling} note-scrap-${shape}`;
+  paper.className = `note-paper note-paper-${ruling}`;
+  for (const [index, edge] of torn.entries()) {
+    paper.style.setProperty(`--note-tear-${index + 1}`, `url("/textures/note-tear-${tear}-${edge}-gap.webp") var(--note-tear-at-${edge})`);
+    paper.append(createDecoration(`note-tear note-tear-${edge}`, `/textures/note-tear-${tear}-${edge}.webp`));
+  }
   scrap.append(paper);
   return scrap;
 }
 
-/** A short pencilled arrow beside the name, on the side of the pile, pointing at it. */
-function createArrow(angle) {
-  const arrow = document.createElementNS(SVG, "svg");
-  arrow.setAttribute("class", "note-arrow");
-  arrow.setAttribute("viewBox", "0 0 24 24");
-  arrow.setAttribute("aria-hidden", "true");
-  arrow.style.setProperty("--arrow-angle", `${angle}deg`);
-  if (Math.cos((angle * Math.PI) / 180) < 0) arrow.classList.add("is-before");
-  const stroke = document.createElementNS(SVG, "path");
-  stroke.setAttribute("d", "M3 12.6C8 11.4 13.5 13 20.5 11.9M14.2 6.8 20.7 11.9 14.4 17.6");
-  arrow.append(stroke);
-  return arrow;
+/** The pencilled doodle of a gallery's topic beside its name, drawn by `_includes/note-doodles.html` in a wobbly hand. */
+function createDoodle(doodle, side, hand) {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", `note-doodle note-doodle-${side}`);
+  svg.setAttribute("viewBox", "0 0 32 32");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG, "use");
+  use.setAttribute("href", `#doodle-${doodle}`);
+  use.setAttribute("filter", `url(#pencil-hand-${hand})`);
+  svg.append(use);
+  return svg;
 }
 
-/** A gallery's name pencilled and underlined on a scrap of paper lying on the table, linking to the gallery. */
+/** A gallery's name pencilled, and on some notes underlined, on a scrap of paper lying on the table, linking to the gallery. */
 function createNote(note, chunkLeft, chunkTop) {
   const link = document.createElement("a");
   link.className = "gallery-note";
@@ -120,11 +126,16 @@ function createNote(note, chunkLeft, chunkTop) {
   link.style.left = `${note.x - chunkLeft}px`;
   link.style.top = `${note.y - chunkTop}px`;
   link.style.setProperty("--tilt", `${note.tilt}deg`);
+  const { underline, hand } = note.pencil;
   const name = document.createElement("span");
   name.className = "note-name";
-  name.textContent = note.gallery.name;
-  // The scrap turns with the note, so the arrow turns back by the note's tilt to point at the pile on the table.
-  link.append(createScrap(note.paper), name, createArrow(note.pileAngle - note.tilt));
+  // Inline, so a name broken over two lines is underlined along each.
+  const text = document.createElement("span");
+  text.className = underline ? `note-name-text note-underline-${underline}` : "note-name-text";
+  text.textContent = note.gallery.name;
+  name.append(text);
+  link.append(createScrap(note.paper), name);
+  if (note.gallery.doodle) link.append(createDoodle(note.gallery.doodle, note.doodleSide, hand));
   return link;
 }
 

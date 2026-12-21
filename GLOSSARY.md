@@ -29,7 +29,7 @@ The one print of each area, chosen by seed, lying larger than the others (about 
 _Avoid_: Feature, highlight, cover
 
 **Gallery note**:
-A gallery's name, handwritten in pencil and underlined on a torn scrap of lined or checkered paper lying in the middle of its area, beneath the prints, with a pencilled arrow pointing to the area's pile; it links to the gallery.
+A gallery's name, handwritten in pencil, on most notes underlined by hand, on a scrap of lined or blank paper, torn by hand along one edge or two adjacent ones and cut straight along the rest, lying in the middle of its area, beneath the prints, with a small pencil doodle of the gallery's topic beside it (a Colosseum for Rome); it links to the gallery.
 _Avoid_: Label, title, heading, caption
 
 **Chunk**:

@@ -1,0 +1,163 @@
+{%- comment %}
+  The pencil doodles beside the gallery names on the table's notes, one per `doodle` in _data/portfolio.json
+  (js/table/chunks.js shows `#doodle-<doodle>`). Each is drawn in a 32 × 32 box; css/table.css gives them the pencil.
+  Each note's doodle goes through one of the `pencil-hand-<n>` filters, which wobble its straight strokes as a hand would,
+  each a little differently.
+{% endcomment %}
+<svg class="note-doodles" aria-hidden="true" focusable="false">
+  <filter id="pencil-hand-1" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="3" />
+    <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+  <filter id="pencil-hand-2" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="11" />
+    <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+  <filter id="pencil-hand-3" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="27" />
+    <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+
+  <symbol id="doodle-colosseum" viewBox="0 0 32 32">
+    <path d="M2.5 27.2C11 26.8 21 26.9 29.6 27.3" />
+    <path d="M4 27V9.3C10 7.8 17 7.7 22.2 8.6V12.4L25.8 12.9V16.3L29 16.8V27" />
+    <path d="M4 14.2C11 13 19 12.9 25.8 13.9M4 20.4C12 19.3 21 19.4 29 20.6" />
+    <path d="M6 27V24.2C6 22.4 8.6 22.4 8.6 24.2V27M10.6 27V24C10.6 22.3 13.2 22.3 13.2 24V27M15.2 27V24C15.2 22.3 17.8 22.3 17.8 24V27M19.8 27V24.1C19.8 22.4 22.4 22.4 22.4 24.1V27M24.4 27V24.3C24.4 22.6 27 22.6 27 24.3V27" />
+    <path d="M6.2 19.7V17.4C6.2 16 8.4 16 8.4 17.4V19.6M10.6 19.4V17.2C10.6 15.8 12.8 15.8 12.8 17.2V19.3M15 19.3V17C15 15.7 17.2 15.7 17.2 17V19.3M19.4 19.4V17.2C19.4 15.8 21.6 15.8 21.6 17.2V19.5M23.8 19.6V17.6C23.8 16.3 26 16.3 26 17.6V19.9" />
+    <path d="M6.5 12.6V10.8M9.6 12.3V10.4M12.7 12.1V10.2M15.8 12V10.1M18.9 12.1V10.3" />
+  </symbol>
+
+  <symbol id="doodle-frauenkirche" viewBox="0 0 32 32">
+    <path d="M3 28.2C12 27.8 21 27.9 29.5 28.3" />
+    <path d="M7.5 28V12.6H13.2V28M18.8 28V12.6H24.5V28" />
+    <path d="M7.3 12.6C7 8.4 8.7 6.4 10.35 6.2C12 6.4 13.7 8.4 13.4 12.6M18.6 12.6C18.3 8.4 20 6.4 21.65 6.2C23.3 6.4 25 8.4 24.7 12.6" />
+    <path d="M10.35 6.2V3.6M21.65 6.2V3.6" />
+    <path d="M13.2 17.4L16 15.6L18.8 17.4M3.5 28V20.4L7.5 18.6M28.5 28V20.4L24.5 18.6" />
+    <path d="M9.6 17.5V20.5M11.1 17.5V20.5M20.9 17.5V20.5M22.4 17.5V20.5M14.6 28V23.4C14.6 21.6 17.4 21.6 17.4 23.4V28" />
+  </symbol>
+
+  <symbol id="doodle-pretzel" viewBox="0 0 32 32">
+    <path d="M8.8 25.6C11.6 20.6 13.8 18 16 15.6C19 12.4 21 8.2 24.4 7.6C28.4 7 29.6 13 28.2 17.4C26.6 22.4 21.6 26 16 26S5.4 22.4 3.8 17.4C2.4 13 3.6 7 7.6 7.6C11 8.2 13 12.4 16 15.6C18.2 18 20.4 20.6 23.2 25.6" />
+    <path d="M7.2 11.6H8M23.4 11H24.2M6.4 18.8H7.2M24.6 19.4H25.4M15.6 22.8H16.4M19.6 9.8H20.4M11.4 9.6H12.2" />
+  </symbol>
+
+  <symbol id="doodle-triglav" viewBox="0 0 32 32">
+    <path d="M1.8 27.4L8.6 16.6L11.6 19.6L16 6.8L20.2 15L23 11.6L30.2 27.4" />
+    <path d="M13.9 12.9L15.3 14.3L16.6 12.6L18.2 13.9" />
+    <path d="M3.8 27.6C11 27 21 27 28.6 27.6" />
+  </symbol>
+
+  <symbol id="doodle-ski" viewBox="0 0 32 32">
+    <path d="M3.8 25.8L22.6 7.2C24.4 5.4 27.8 4.6 27.6 6.8C27.4 8 26.6 8.6 25.6 9.4L6.2 28.2L3.8 25.8Z" />
+    <path d="M12.2 15.2L16.8 19.8M14.4 13.4L18.8 17.8" />
+    <path d="M7.4 6.6L24.6 25.2M22.2 23.6C23.4 22.6 25.2 24.2 24.2 25.4C23.2 26.4 21.4 25 22.2 23.6Z" />
+  </symbol>
+
+  <symbol id="doodle-film-roll" viewBox="0 0 32 32">
+    <path d="M6.6 5H11.6V7.6H6.6Z" />
+    <path d="M4 9C4 7.8 14.2 7.8 14.2 9V24C14.2 25.4 4 25.4 4 24Z" />
+    <path d="M4 11.4C7.4 12 10.8 12 14.2 11.4M4 21.6C7.4 22.2 10.8 22.2 14.2 21.6" />
+    <path d="M14.2 10.4C21 10.2 26.6 12.6 28 18.4L23.4 20.6C22.6 17.4 19.4 15.8 14.2 16" />
+    <path d="M16.6 11.6H17.6M19.6 11.8H20.6M22.4 12.6H23.4M25 14H25.9M16.6 14.8H17.6M19.4 15.1H20.2M21.6 16H22.4" />
+  </symbol>
+
+  <symbol id="doodle-llama" viewBox="0 0 32 32">
+    <path d="M8.8 3.6L9.4 6.2M11.6 3.6L11.4 6.2" />
+    <path d="M8.6 9.6C7.2 9.6 5.8 8.8 6.6 7.6C7.4 6.6 8.6 6.2 9.6 6.1C10.8 6 12 6.6 12.2 8.6" />
+    <path d="M8.6 9.6V16.2M12.2 8.6V14.8" />
+    <path d="M12.2 14.8C16 13.8 22 13.6 25 14.8C27.4 15.8 27.4 19.4 25.2 20.2" />
+    <path d="M8.6 16.2C8.4 18.2 9.2 19.4 10.4 19.8C14 20.6 19 20.6 25.2 20.2" />
+    <path d="M10.6 19.9V27.4M13.4 20.3V27.4M21.2 20.4V27.4M24 20.3V27.4" />
+    <path d="M25.8 15.4C27.6 14.8 28.4 16.4 27 17.4" />
+    <path d="M14.6 16.6L15.4 17.4M18 16.2L18.8 17M21.4 16.6L22.2 17.4" />
+  </symbol>
+
+  <symbol id="doodle-sailboat" viewBox="0 0 32 32">
+    <path d="M4.6 21.6H27.4L24.4 25.8H8Z" />
+    <path d="M16 21.6V3.6" />
+    <path d="M16.8 4.6C20.6 9.4 23.6 14.6 25.4 19.8H16.8M15.2 6.8L7.4 19.8H15.2" />
+    <path d="M16 3.6L19.2 4.6L16 5.6" />
+    <path d="M2.4 28.4C4 27.2 5.6 27.2 7.2 28.4S10.4 29.6 12 28.4S15.2 27.2 16.8 28.4S20 29.6 21.6 28.4S24.8 27.2 26.4 28.4S28.8 29.2 29.8 28.6" />
+  </symbol>
+
+  <symbol id="doodle-tram" viewBox="0 0 32 32">
+    <path d="M4.2 10.4C5 8 27 8 27.8 10.4V24.2H4.2Z" />
+    <path d="M17.8 8.6L25.6 3.4" />
+    <path d="M10.4 21.2H12.2V22.2L10.4 23.4H12.4M13.6 21.2H15.2V23.4H13.6ZM13.6 22.3H15.2" />
+    <path d="M6.6 12.2H10.6V16.8H6.6ZM12.4 12.2H16.4V16.8H12.4ZM18.2 12.2H22.2V16.8H18.2Z" />
+    <path d="M23.8 12.2H26.4V24.2M23.8 12.2V24.2" />
+    <path d="M4.2 19H23.8" />
+    <path d="M10.8 25.2C10.8 27.6 7.4 27.6 7.4 25.2M24.6 25.2C24.6 27.6 21.2 27.6 21.2 25.2" />
+    <path d="M1.8 27.8C11 27.4 21 27.4 30.2 27.8" />
+  </symbol>
+
+  <symbol id="doodle-stupa" viewBox="0 0 32 32">
+    <path d="M2.8 27.4C12 27 20 27 29.2 27.4" />
+    <path d="M5 27.2C4.8 22.4 9.4 19.6 16 19.6S27.2 22.4 27 27.2" />
+    <path d="M12.6 19.6V14.6H19.4V19.6" />
+    <path d="M13.6 16.8C14.2 16 15 16 15.6 16.8M16.4 16.8C17 16 17.8 16 18.4 16.8M16 17.6C15.4 18.4 16.2 18.8 16.4 18.4" />
+    <path d="M13.4 14.6L14.8 5.4M18.6 14.6L17.2 5.4M13.8 12.4H18.2M14.2 10H17.8M14.6 7.6H17.4" />
+    <path d="M13.8 5.4C14.6 3.8 17.4 3.8 18.2 5.4ZM16 4.2V2" />
+    <path d="M2 12.2C5.6 13.8 9.2 14.8 12.6 15.2M19.4 15.2C22.8 14.8 26.4 13.8 30 12.2M4.6 13.2L5 15L6.2 13.8M8.4 14.4L8.6 16.2L10 15.2M22 15.2L23.4 16.2L23.6 14.4M25.8 13.8L27 15L27.4 13.2" />
+  </symbol>
+
+  <symbol id="doodle-brooklyn-bridge" viewBox="0 0 32 32">
+    <path d="M7 27V8.6H11.2V27M20.8 27V8.6H25V27" />
+    <path d="M8.1 19.4V14.4L9.1 12.6L10.1 14.4V19.4M21.9 19.4V14.4L22.9 12.6L23.9 14.4V19.4" />
+    <path d="M1 20.2H31" />
+    <path d="M1 14.2C3.6 14.4 5.8 12.4 7 8.6M11.2 8.6C13.4 16.4 18.6 16.4 20.8 8.6M25 8.6C26.2 12.4 28.4 14.4 31 14.2" />
+    <path d="M13.2 13.4V20.2M16 15.2V20.2M18.8 13.4V20.2M3.4 13.4V20.2M5.6 11.6V20.2M26.4 11.6V20.2M28.6 13.4V20.2" />
+    <path d="M1.4 28C3.2 27 5 27 6.8 28M25.2 28C27 27 28.8 27 30.6 28M12.8 28.4C14.6 27.4 17.4 27.4 19.2 28.4" />
+  </symbol>
+
+  <symbol id="doodle-ski-track" viewBox="0 0 32 32">
+    <path d="M1.8 27.4L13.8 6.4L18.8 14.4L22 10.2L30.2 27.4" />
+    <path d="M11.2 11L12.6 12.6L14 10.8L15.6 12.6L16.6 11.8" />
+    <path d="M9.4 26.4L15.2 23.2L10.8 20.4L16 17.4L12.6 15L15.6 12.8" stroke-dasharray="1.4 1.2" />
+  </symbol>
+
+  <symbol id="doodle-houseboat" viewBox="0 0 32 32">
+    <path d="M3.4 9.4H29.2V11.4H3.4Z" />
+    <path d="M11.4 11.4V22.8H28.4V11.4" />
+    <path d="M4.6 11.4V22.8M10.2 11.4V22.8" />
+    <path d="M4.6 17.6H11.4M4.6 20.2H11.4" />
+    <path d="M14 14H18V17.8H14ZM20.6 14H24.6V17.8H20.6Z" />
+    <path d="M27 18.4C25.4 18.4 25.4 21 27 21S28.6 18.4 27 18.4Z" />
+    <path d="M2.8 22.8H29.4L28 25.8H4.2Z" />
+    <path d="M9.2 24.4C9.2 25.6 10.8 25.6 10.8 24.4M17.2 24.4C17.2 25.6 18.8 25.6 18.8 24.4M24.2 24.4C24.2 25.6 25.8 25.6 25.8 24.4" />
+    <path d="M6 25.8V28.6M7.6 25.8V28.6M6 27.4H7.6" />
+    <path d="M1.6 29C3.2 28 4.4 28 5.4 28.8M9.4 29C11.6 28 14 28 16.2 29S20.8 30 23 29S27.6 28 30.4 29" />
+  </symbol>
+
+  <symbol id="doodle-lighthouse" viewBox="0 0 32 32">
+    <path d="M5.4 27C10 25.8 22 25.8 26.6 27" />
+    <path d="M12.2 26.2L14 10.6H18L19.8 26.2" />
+    <path d="M12.8 21.4H19.2M13.4 16H18.6M13.1 18.6H18.9" />
+    <path d="M13 10.6H19M14.4 10.6V7H17.6V10.6M14 7L16 4.2L18 7" />
+    <path d="M15.2 26.2V23.6C15.2 22.6 16.8 22.6 16.8 23.6V26.2" />
+    <path d="M19.4 7.6L26.6 5.4M19.4 9.4L26.6 11.4M12.6 7.6L5.4 5.4M12.6 9.4L5.4 11.4" />
+  </symbol>
+
+  <symbol id="doodle-treasury" viewBox="0 0 32 32">
+    <path d="M2.4 27.2H29.6" />
+    <path d="M5.4 27V17.6M9.4 27V17.6M22.6 27V17.6M26.6 27V17.6" />
+    <path d="M14 27V20.4H18V27" />
+    <path d="M4 17.6H28M5 17.6L16 13.6L27 17.6" />
+    <path d="M4 13H28M5.6 13V8.2M9.6 13V8.2M22.4 13V8.2M26.4 13V8.2M4.6 8.2L10.6 6.2M27.4 8.2L21.4 6.2" />
+    <path d="M13.6 13V6.8M18.4 13V6.8M13.2 6.8C13.2 4.2 18.8 4.2 18.8 6.8ZM16 4.8V2.8" />
+    <path d="M1.4 27L2.2 2.8M30.6 27L29.8 2.8" />
+  </symbol>
+
+  <symbol id="doodle-tagine" viewBox="0 0 32 32">
+    <path d="M3.6 23C4.6 27.2 27.4 27.2 28.4 23Z" />
+    <path d="M7 23C10.4 20.6 13.4 14.4 14.8 9M25 23C21.6 20.6 18.6 14.4 17.2 9" />
+    <path d="M16 9C14.4 9 14.4 6.2 16 6.2S17.6 9 16 9Z" />
+    <path d="M9.8 20C13.8 19 18.2 19 22.2 20M12.4 16.4C14.8 15.8 17.2 15.8 19.6 16.4" />
+    <path d="M13 18.2H13.8M15.6 17.8H16.4M18.2 18.2H19" />
+    <path d="M23.4 10.2C24.6 9 22.6 8 23.8 6.8S23.2 4.4 24.2 3.6" />
+  </symbol>
+
+  <symbol id="doodle-paperclip" viewBox="0 0 32 32">
+    <path d="M14.2 10.4V21.4C14.2 24.2 17.8 24.2 17.8 21.4V7.6C17.8 3.6 11.2 3.6 11.2 7.6V24C11.2 29 20.8 29 20.8 24V10.6" transform="rotate(20 16 16)" />
+  </symbol>
+</svg>

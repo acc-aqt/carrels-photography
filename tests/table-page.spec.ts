@@ -493,8 +493,28 @@ type Placed = { x: number; y: number };
 type Bounded = Placed & { bounds: { width: number; height: number } };
 /** A print's centre, its gallery, its paper's size, untilted, and its photo's long edge, without its frame, as well as its outline on screen. */
 type PlacedPrint = Bounded & { src: string; gallery: string; width: number; height: number; photoLongEdge: number; negative: boolean };
-/** A gallery note, with the direction its pencilled arrow points on the table in degrees (0 to the right, 90 down) and its paper's printed pattern. */
-type PlacedNote = Bounded & { path: string; text: string; font: string; tilt: number; arrow: number; paperPattern: string; torn: boolean };
+/**
+ * A gallery note, with its paper's printed pattern, its torn edges (the edge and
+ * the image of the fibrous paper along it), the images masked out of its paper, whether it has a pencilled arrow, its name's
+ * underline (the image under it, or "none") and its doodle: the drawing it shows (null if none or not in the page), whether it is
+ * hidden from assistive technology, its height, which side of the name it lies and the filter its strokes go through (null if
+ * none or not in the page).
+ */
+type PlacedNote = Bounded & {
+  path: string;
+  text: string;
+  font: string;
+  tilt: number;
+  paperPattern: string;
+  tears: { edge: string; src: string }[];
+  masks: string[];
+  arrow: boolean;
+  underline: string;
+  /** Whether each line of the name gets its own underline, as it does when the name runs onto a second line. */
+  underlinedPerLine: boolean;
+  nameLines: number;
+  doodle: { drawing: string | null; hidden: boolean; height: number; side: "left" | "right"; hand: string | null } | null;
+};
 /** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
 type TileMap = { size: number; prints: PlacedPrint[]; notes: PlacedNote[] };
 
@@ -525,6 +545,23 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
       const { a, b } = new DOMMatrix(getComputedStyle(element).transform);
       return (Math.atan2(b, a) * 180) / Math.PI;
     };
+    const doodleOf = (note: Element) => {
+      const doodle = note.querySelector("svg");
+      const name = note.querySelector(".note-name");
+      if (!doodle || !name) return null;
+      const id = doodle.querySelector("use")?.getAttribute("href")?.replace(/^#/, "");
+      const drawn = id ? document.getElementById(id)?.querySelector("path, circle, ellipse, rect, line, polyline") : null;
+      const middle = (box: DOMRect) => box.x + box.width / 2;
+      const box = doodle.getBoundingClientRect();
+      const hand = doodle.querySelector("use")?.getAttribute("filter")?.match(/^url\(#(.+)\)$/)?.[1];
+      return {
+        drawing: drawn ? id! : null,
+        hidden: doodle.getAttribute("aria-hidden") === "true",
+        height: box.height,
+        side: middle(box) < middle(name.getBoundingClientRect()) ? ("left" as const) : ("right" as const),
+        hand: hand && document.getElementById(hand) instanceof SVGFilterElement ? hand : null,
+      };
+    };
     const notes = [...table.querySelectorAll("a")].map((note) => {
       const paper = note.querySelector(".note-paper");
       return {
@@ -533,9 +570,17 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
         text: note.textContent!,
         font: getComputedStyle(note).fontFamily,
         tilt: rotation(note),
-        arrow: rotation(note) + rotation(note.querySelector(".note-arrow")),
         paperPattern: paper ? getComputedStyle(paper).backgroundImage : "none",
-        torn: paper !== null && getComputedStyle(paper).clipPath !== "none",
+        tears: [...note.querySelectorAll(".note-tear")].map((tear) => ({
+          edge: [...tear.classList].find((name) => name.startsWith("note-tear-"))!.slice("note-tear-".length),
+          src: decodeURI(new URL((tear as HTMLImageElement).src).pathname),
+        })),
+        masks: paper ? [...getComputedStyle(paper).maskImage.matchAll(/url\("([^"]+)"\)/g)].map((match) => new URL(match[1]).pathname) : [],
+        arrow: note.querySelector(".note-arrow") !== null,
+        underline: getComputedStyle(note.querySelector(".note-name-text")!).backgroundImage,
+        underlinedPerLine: getComputedStyle(note.querySelector(".note-name-text")!).boxDecorationBreak === "clone",
+        nameLines: new Set([...note.querySelector(".note-name-text")!.getClientRects()].map((line) => Math.round(line.top))).size,
+        doodle: doodleOf(note),
       };
     });
     return { prints, notes };
@@ -901,6 +946,18 @@ test.describe("table page as served (JavaScript disabled)", () => {
     await expect(page.getByRole("region", { name: "Prints" })).toBeHidden();
   });
 
+  test("every gallery with photos names a doodle for its note that the page draws", async ({ page }) => {
+    await page.goto("/table/");
+    const drawn = await page.locator(".note-doodles symbol").evaluateAll((symbols) =>
+      symbols.filter((symbol) => symbol.querySelector("path")).map((symbol) => symbol.id),
+    );
+
+    for (const gallery of portfolio.galleries.filter((candidate) => photoLists[candidate.slug])) {
+      expect(gallery.doodle, gallery.slug).toBeTruthy();
+      expect(drawn, gallery.slug).toContain(`doodle-${gallery.doodle}`);
+    }
+  });
+
   test('the table holds every photo of every gallery except those marked "table": false', async ({ page }) => {
     await page.goto("/table/");
     const galleries: { slug: string; photos: { thumb: string }[] }[] = JSON.parse(
@@ -1142,24 +1199,78 @@ test.describe("table page on a desktop", () => {
     }
   });
 
-  test("each gallery note lies on a torn scrap of lined or checkered paper, with a pencilled arrow towards its gallery's pile", async ({
+  test("each gallery note lies on a scrap of lined or blank paper, never checkered, with no arrow", async ({ page }) => {
+    await openTable(page);
+    const { notes } = await mapTheTile(page);
+
+    // Lined paper has one ruling of lines across it (and a margin line down it); checkered paper had a second ruling.
+    const rulings = (note: PlacedNote) => note.paperPattern.split("repeating-linear-gradient(").length - 1;
+    expect(new Set(notes.map(rulings)), "both lined and blank paper").toEqual(new Set([0, 1]));
+    for (const note of notes) expect(note.arrow, note.path).toBe(false);
+  });
+
+  test("each gallery note's scrap is torn by hand along one edge or two adjacent ones, in different tears, and cut straight along the rest", async ({
     page,
   }) => {
     await openTable(page);
-    const { size, prints, notes } = await mapTheTile(page);
+    const { notes } = await mapTheTile(page);
 
-    expect(new Set(notes.map((note) => note.paperPattern)).size, "both rulings").toBe(2);
-    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
-      const note = notes.find((candidate) => candidate.path === `/${gallery}/`)!;
-      expect(note.paperPattern, gallery).toMatch(/repeating-linear-gradient/);
-      expect(note.torn, gallery).toBe(true);
-
-      const pile = overlappingGroupsOf(galleryPrints, size).find((group) => group.length > 2)!;
-      const toPile = offsetOnTile(note, middleOnTile(pile, size), size);
-      const towardsPile = (Math.atan2(toPile.y, toPile.x) * 180) / Math.PI;
-      const off = Math.abs(modulo(note.arrow - towardsPile + 180, 360) - 180);
-      expect(off, gallery).toBeLessThan(20);
+    const corners = new Set(["bottom left", "bottom right", "left top", "right top"]);
+    for (const note of notes) {
+      const edges = note.tears.map((tear) => tear.edge).sort();
+      expect(edges.length === 1 || corners.has(edges.join(" ")), `${note.path}: ${edges}`).toBe(true);
+      // The piece torn off each torn edge is masked out of the paper.
+      for (const tear of note.tears) expect(tear.src, note.path).toMatch(new RegExp(`^/textures/note-tear-\\d-${tear.edge}\\.webp$`));
+      expect([...note.masks].sort(), note.path).toEqual(note.tears.map((tear) => tear.src.replace(".webp", "-gap.webp")).sort());
     }
+    const oneEdge = notes.filter((note) => note.tears.length === 1).length / notes.length;
+    expect(oneEdge, "about half torn along one edge").toBeGreaterThan(0.25);
+    expect(oneEdge, "about half torn along two edges").toBeLessThan(0.75);
+    const tears = notes.flatMap((note) => note.tears);
+    expect(new Set(tears.map((tear) => tear.edge))).toEqual(new Set(["top", "bottom", "left", "right"]));
+    expect(new Set(tears.map((tear) => tear.src.match(/note-tear-(\d)/)![1])).size).toBeGreaterThanOrEqual(2);
+
+    const gaps = [...new Set(notes.flatMap((note) => note.masks))];
+    const gapLoads = await page.evaluate(
+      (urls) => Promise.all(urls.map((url) => Object.assign(new Image(), { src: url }).decode().then(() => true, () => false))),
+      gaps,
+    );
+    expect(gapLoads.filter((loaded) => !loaded)).toEqual([]);
+    const loads = await allLoad(page, ".note-tear");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
+  });
+
+  test("each gallery note has a pencilled doodle of its gallery's topic beside its name, left or right, in a wobbly hand, hidden from assistive technology", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const { notes } = await mapTheTile(page);
+
+    expect(new Set(notes.map((note) => note.doodle?.side)), "doodles on both sides").toEqual(new Set(["left", "right"]));
+    for (const note of notes) {
+      const gallery = portfolio.galleries.find((candidate) => `/${candidate.slug}/` === note.path)!;
+      expect(note.doodle?.drawing, note.path).toBe(`doodle-${gallery.doodle}`);
+      expect(note.doodle?.hidden, note.path).toBe(true);
+      // A little taller than the writing (3.2rem on a desktop), so it reads as a drawing, not a letter.
+      expect(note.doodle?.height, note.path).toBeGreaterThan(55);
+      expect(note.doodle?.height, note.path).toBeLessThan(85);
+      expect(note.doodle?.hand, note.path).toMatch(/^pencil-hand-\d$/);
+    }
+    expect(new Set(notes.map((note) => note.doodle?.hand)).size, "doodles wobble differently").toBeGreaterThanOrEqual(2);
+  });
+
+  test("some gallery notes have their name underlined by hand, in different strokes, along every line, and others not", async ({ page }) => {
+    await openTable(page);
+    const { notes } = await mapTheTile(page);
+
+    const underlined = notes.filter((note) => note.underline !== "none");
+    for (const note of underlined) expect(note.underline, note.path).toMatch(/^url\("data:image\/svg\+xml/);
+    expect(underlined.length / notes.length, "most underlined").toBeGreaterThan(0.4);
+    expect(underlined.length / notes.length, "some not underlined").toBeLessThan(0.8);
+    expect(new Set(underlined.map((note) => note.underline)).size, "different strokes").toBeGreaterThanOrEqual(3);
+    for (const note of underlined) expect(note.underlinedPerLine, note.path).toBe(true);
+    expect(notes.some((note) => note.nameLines > 1), "a name broken over two lines").toBe(true);
   });
 
   test("areas lie apart: neighbouring prints of two galleries lie further apart than those of one gallery", async ({ page }) => {
@@ -1807,22 +1918,19 @@ test.describe("table page on a desktop", () => {
     await expect(liftedPrint(page).locator("figcaption")).toHaveText(`${photo.galleryName} →`);
   });
 
-  test("gallery notes are pencilled large and dark, and underlined", async ({ page }) => {
+  test("gallery notes are pencilled large and dark", async ({ page }) => {
     await openTable(page);
     await noteInView(page);
     const note = await table(page).evaluate((table) => {
       const note = table.querySelector("a")!;
-      const name = note.querySelector(".note-name");
       return {
         fontSize: parseFloat(getComputedStyle(note).fontSize),
         colour: getComputedStyle(note).color.match(/[\d.]+/g)!.slice(0, 3).map(Number),
-        underline: name ? getComputedStyle(name).backgroundImage : "none",
       };
     });
 
     expect(note.fontSize).toBeGreaterThanOrEqual(50);
     expect(Math.max(...note.colour)).toBeLessThan(0x40);
-    expect(note.underline).toMatch(/^url\(/);
   });
 
   test("clicking a gallery note opens its gallery, and so does a movement of a few pixels", async ({ page }) => {

@@ -11,7 +11,10 @@ print crumpled and flattened out again) and textures/pin-<colour>.webp
 (round-head pushpins with their cast shadows). For tears it writes
 textures/tear-<n>-<edge>-gap.webp, the piece torn out of one edge of a
 print (top, bottom, left or right), used as a mask, and textures/tear-<n>-<edge>.webp, the white
-fibrous paper along that torn edge. Noise is seeded, but the committed
+fibrous paper along that torn edge. For the scraps the gallery notes lie on it
+writes textures/note-tear-<n>-<edge>-gap.webp, the strip torn off a whole edge
+of a scrap, used as a mask, and textures/note-tear-<n>-<edge>.webp, the
+fibrous paper along it. Noise is seeded, but the committed
 files are the source of truth: another ImageMagick version may give slightly
 different pixels.
 Needs ImageMagick 7 (the magick command). It never commits: review the images
@@ -50,6 +53,9 @@ TEAR_WIDTH = 256  # a quarter as tall as wide, as css/table.css (.is-torn) expec
 TEAR_HEIGHT = 64
 TEAR_SEEDS = (41, 53, 67)
 TEAR_TURNS = {"bottom": ["-flip"], "left": ["-rotate", "-90"], "right": ["-rotate", "90"]}  # from the top edge to each other edge
+NOTE_TEAR_WIDTH = 512  # 50 times as long as deep on the table, as css/table.css (.note-paper) lays it, longer than any scrap
+NOTE_TEAR_HEIGHT = 32
+NOTE_TEAR_SEEDS = (83, 97, 109)
 TEAR_QUALITY = ["-quality", "90", "-define", "webp:alpha-quality=90"]
 MAGICK_HINT = "Install ImageMagick 7 with Homebrew: brew install imagemagick"
 
@@ -296,6 +302,23 @@ def tear_line(rng: random.Random) -> list[tuple[float, float]]:
     return points
 
 
+def note_tear_line(rng: random.Random) -> list[tuple[float, float]]:
+    """A gently wandering torn line right across the strip, a third to two thirds of the way down, with fine ragged fibres."""
+    middle = NOTE_TEAR_HEIGHT / 2
+    reach = NOTE_TEAR_HEIGHT / 6
+    points = []
+    swell = 0.0
+    wander = 0.0
+    x = 0.0
+    while x < NOTE_TEAR_WIDTH:
+        swell = max(-reach, min(reach, swell + rng.uniform(-0.9, 0.9)))
+        wander = max(-1.5, min(1.5, wander + rng.uniform(-0.8, 0.8)))
+        points.append((x, middle + swell + wander + rng.uniform(-0.6, 0.6)))
+        x += rng.uniform(1.5, 4)
+    points.append((float(NOTE_TEAR_WIDTH), middle + swell))
+    return points
+
+
 def fibrous(width: int, height: int, seed: int) -> list[str]:
     """Roughens the soft edge of the shape drawn so far into short paper fibres."""
     return [
@@ -304,9 +327,17 @@ def fibrous(width: int, height: int, seed: int) -> list[str]:
     ]
 
 
-def tear_path(directory: Path, number: int, edge: str, suffix: str) -> Path:
-    """Where a tear's image goes: suffix "-gap" for the torn-out piece, "" for the torn paper edge."""
-    return directory / f"tear-{number}-{edge}{suffix}.webp"
+def tear_path(directory: Path, number: int, edge: str, suffix: str, kind: str = "tear") -> Path:
+    """Where a tear's image goes: kind "tear" for a print's, "note-tear" for a note's scrap's; suffix "-gap" for the torn-out piece, "" for the torn paper edge."""
+    return directory / f"{kind}-{number}-{edge}{suffix}.webp"
+
+
+def turn_tear(directory: Path, number: int, kind: str) -> None:
+    """Turns a tear's images on the top edge for the other edges."""
+    for suffix in ("-gap", ""):
+        top = tear_path(directory, number, "top", suffix, kind)
+        for edge, turn in TEAR_TURNS.items():
+            magick(str(top), *turn, *TEAR_QUALITY, str(tear_path(directory, number, edge, suffix, kind)))
 
 
 def make_tear(directory: Path, number: int, seed: int) -> None:
@@ -330,10 +361,32 @@ def make_tear(directory: Path, number: int, seed: int) -> None:
         "-alpha", "off", "-compose", "copy_opacity", "-composite",
         *TEAR_QUALITY, str(edge),
     )
-    for suffix in ("-gap", ""):
-        top = tear_path(directory, number, "top", suffix)
-        for edge, turn in TEAR_TURNS.items():
-            magick(str(top), *turn, *TEAR_QUALITY, str(tear_path(directory, number, edge, suffix)))
+    turn_tear(directory, number, "tear")
+
+
+def make_note_tear(directory: Path, number: int, seed: int) -> None:
+    """The strip torn off the top edge of a note's scrap and the white fibrous paper along it, then both turned for the other edges."""
+    rng = random.Random(seed)
+    width, height = NOTE_TEAR_WIDTH, NOTE_TEAR_HEIGHT
+    line = note_tear_line(rng)
+    canvas = ["-size", f"{width}x{height}", "xc:black"]
+    gap = tear_path(directory, number, "top", "-gap", "note-tear")
+    edge = tear_path(directory, number, "top", "", "note-tear")
+    torn_off = [(-2.0, -2.0), *line, (width + 2.0, -2.0)]
+    magick(
+        "-size", f"{width}x{height}", "xc:white",
+        "(", *canvas, "-fill", "white", "-draw", polygon(torn_off), "-blur", "0x0.8", *fibrous(width, height, seed), ")",
+        "-alpha", "off", "-compose", "copy_opacity", "-composite",
+        *TEAR_QUALITY, str(gap),
+    )
+    magick(
+        "-size", f"{width}x{height}", "xc:white",
+        "(", *canvas, "-fill", "none", "-stroke", "white", "-strokewidth", "7", "-draw", polyline(line),
+        "-blur", "0x0.8", *fibrous(width, height, seed + 1), "-evaluate", "multiply", "0.95", ")",
+        "-alpha", "off", "-compose", "copy_opacity", "-composite",
+        *TEAR_QUALITY, str(edge),
+    )
+    turn_tear(directory, number, "note-tear")
 
 
 def main() -> int:
@@ -346,6 +399,8 @@ def main() -> int:
             make_crease(OUTPUT / f"crease-{number}.webp", seed)
         for number, seed in enumerate(TEAR_SEEDS, start=1):
             make_tear(OUTPUT, number, seed)
+        for number, seed in enumerate(NOTE_TEAR_SEEDS, start=1):
+            make_note_tear(OUTPUT, number, seed)
         for name, colour in PIN_COLOURS.items():
             make_pin(OUTPUT / f"pin-{name}.webp", colour)
     except TextureError as error:
