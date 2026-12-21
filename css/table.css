@@ -129,9 +129,10 @@ body:has(.lift-layer.is-active) header {
   left: 0;
 }
 
-/* Keeps every print's z-index, focused ones' too, beneath the lamp. */
+/* Keeps every print's z-index, focused ones' too, beneath the lamp. Zooms from its top left (js/table/table.js). */
 .table-surface {
   z-index: 0;
+  transform-origin: 0 0;
 }
 
 /*

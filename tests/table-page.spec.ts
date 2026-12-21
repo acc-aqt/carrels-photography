@@ -2681,3 +2681,336 @@ test.describe("table page on a phone with a status bar and home indicator", () =
     expect(dimming.colour).not.toBe("rgba(0, 0, 0, 0)");
   });
 });
+
+type Centres = Map<string, { x: number; y: number }>;
+
+/** The centre on screen of every print rendered, by its image path; a print's tilt turns it about its centre. */
+async function printCentres(page: Page): Promise<Centres> {
+  const centres = await table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const box = image.getBoundingClientRect();
+        return [decodeURI(new URL((image as HTMLImageElement).src).pathname), { x: box.x + box.width / 2, y: box.y + box.height / 2 }] as const;
+      }),
+    );
+  return new Map(centres);
+}
+
+/** How large the table shows in `after` compared with `before`: how far apart two prints rendered in both lie, in each. */
+function zoomBetween(before: Centres, after: Centres) {
+  const shared = [...before.keys()].filter((src) => after.has(src));
+  const first = shared[0];
+  const distance = (centres: Centres, a: string, b: string) =>
+    Math.hypot(centres.get(a)!.x - centres.get(b)!.x, centres.get(a)!.y - centres.get(b)!.y);
+  const farthest = shared.reduce((best, src) => (distance(before, first, src) > distance(before, first, best) ? src : best));
+  return distance(after, first, farthest) / distance(before, first, farthest);
+}
+
+/** Waits for the table to show at `expected` times its usual size, from `before` at its usual size, and returns the prints' centres. */
+async function expectZoom(page: Page, before: Centres, expected: number) {
+  let after: Centres = new Map();
+  await expect
+    .poll(async () => {
+      after = await printCentres(page);
+      return zoomBetween(before, after);
+    })
+    .toBeCloseTo(expected, 2);
+  return after;
+}
+
+/** Every print rendered both times lies where zooming by `zoom` around `at` takes it. */
+function expectZoomedAround(before: Centres, after: Centres, at: { x: number; y: number }, zoom: number) {
+  for (const [src, centre] of before) {
+    const moved = after.get(src);
+    if (!moved) continue;
+    expect(Math.abs(moved.x - (at.x + (centre.x - at.x) * zoom))).toBeLessThan(1.5);
+    expect(Math.abs(moved.y - (at.y + (centre.y - at.y) * zoom))).toBeLessThan(1.5);
+  }
+}
+
+async function ctrlWheel(page: Page, at: { x: number; y: number }, deltaY: number, times = 1) {
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  for (let time = 0; time < times; time++) await page.mouse.wheel(0, deltaY);
+  await page.keyboard.up("Control");
+}
+
+/** The centre of the view below the header, which the keys zoom around. */
+async function viewCentre(page: Page) {
+  const header = (await page.locator("header").boundingBox())!;
+  const view = page.viewportSize()!;
+  const top = header.y + header.height;
+  return { x: view.width / 2, y: top + (view.height - top) / 2 };
+}
+
+const pageZoom = (page: Page) => page.evaluate(() => visualViewport!.scale);
+
+test.describe("zooming the table on a desktop", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("Ctrl and the wheel, as a trackpad pinch sends, zoom the table out and back in around the pointer, not the page", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+    const at = { x: 500, y: 450 };
+
+    await ctrlWheel(page, at, 100);
+    let after = await printCentres(page);
+    await expect.poll(async () => zoomBetween(before, (after = await printCentres(page)))).toBeLessThan(0.9);
+    const zoom = zoomBetween(before, after);
+    expect(zoom).toBeGreaterThan(0.6);
+    expectZoomedAround(before, after, at, zoom);
+    expect(await pageZoom(page)).toBe(1);
+
+    await ctrlWheel(page, at, -100);
+    expectZoomedAround(before, await expectZoom(page, before, 1), at, 1);
+  });
+
+  test("Cmd and the wheel zoom around the pointer too, without panning the table", async ({ page }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+    const at = { x: 500, y: 450 };
+
+    await page.mouse.move(at.x, at.y);
+    await page.keyboard.down("Meta");
+    await page.mouse.wheel(0, 100);
+    await page.keyboard.up("Meta");
+
+    let after = await printCentres(page);
+    await expect.poll(async () => zoomBetween(before, (after = await printCentres(page)))).toBeLessThan(0.9);
+    expectZoomedAround(before, after, at, zoomBetween(before, after));
+  });
+
+  test("the table zooms out to 40% of its usual size and no further, and never in past its usual size", async ({ page }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+
+    await ctrlWheel(page, { x: 640, y: 400 }, -100, 3);
+    await page.waitForTimeout(200);
+    expect(zoomBetween(before, await printCentres(page))).toBeCloseTo(1, 2);
+
+    await ctrlWheel(page, { x: 640, y: 400 }, 100, 12);
+    await expectZoom(page, before, 0.4);
+  });
+
+  test("- zooms out and + back in around the middle of the view below the header, and 0 returns to the usual size", async ({ page }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+    const centre = await viewCentre(page);
+
+    await page.keyboard.press("-");
+    const after = await printCentres(page);
+    const zoom = zoomBetween(before, after);
+    expect(zoom).toBeLessThan(0.9);
+    expect(zoom).toBeGreaterThan(0.6);
+    expectZoomedAround(before, after, centre, zoom);
+
+    await page.keyboard.press("+");
+    await expectZoom(page, before, 1);
+
+    await page.keyboard.press("-");
+    await page.keyboard.press("-");
+    await page.keyboard.press("0");
+    expectZoomedAround(before, await expectZoom(page, before, 1), centre, 1);
+  });
+
+  test("the zoom keys leave the table alone while focus is outside it, and Ctrl or Cmd with them leaves zooming to the browser", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const before = await printsInView(page);
+
+    await page.locator("header").getByRole("link").first().focus();
+    await page.keyboard.press("-");
+    await page.locator("body").evaluate((body) => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press("Control+-");
+    await page.keyboard.press("Meta+-");
+
+    expect(await settledPrintsInView(page)).toEqual(before);
+  });
+
+  test("zoomed all the way out, many more prints show, out to every corner of the view", async ({ page }) => {
+    await openTable(page);
+    const atUsualSize = (await printsInView(page)).length;
+
+    await ctrlWheel(page, { x: 640, y: 400 }, 100, 12);
+    await expect.poll(async () => (await printsInView(page)).length).toBeGreaterThan(4 * atUsualSize);
+
+    const centres = [...(await printCentres(page)).values()];
+    const view = page.viewportSize()!;
+    // Any stretch of the table three prints across holds prints (see the bare-patch test), 276 px at 40%.
+    for (const corner of [
+      { x: 0, y: 0 },
+      { x: view.width - 320, y: 0 },
+      { x: 0, y: view.height - 320 },
+      { x: view.width - 320, y: view.height - 320 },
+    ]) {
+      expect(centres.some(({ x, y }) => x > corner.x && x < corner.x + 320 && y > corner.y && y < corner.y + 320)).toBe(true);
+    }
+  });
+
+  test("zoomed out, dragging and the wheel still move the prints just as far as the pointer or wheel", async ({ page }) => {
+    await openTable(page);
+    await ctrlWheel(page, { x: 640, y: 400 }, 100, 12);
+    await page.waitForTimeout(200);
+    const before = await printCentres(page);
+
+    await drag(page, { x: 640, y: 400 }, { x: -137, y: -83 });
+    const dragged = await printCentres(page);
+    for (const [src, centre] of before) {
+      if (!dragged.has(src)) continue;
+      expect(Math.abs(dragged.get(src)!.x - (centre.x - 137))).toBeLessThan(1.5);
+      expect(Math.abs(dragged.get(src)!.y - (centre.y - 83))).toBeLessThan(1.5);
+    }
+
+    await page.mouse.wheel(200, 150);
+    await expect
+      .poll(async () => {
+        const wheeled = await printCentres(page);
+        const [src, centre] = [...dragged].find(([src]) => wheeled.has(src))!;
+        return [Math.round(wheeled.get(src)!.x - centre.x), Math.round(wheeled.get(src)!.y - centre.y)];
+      })
+      .toEqual([-200, -150]);
+  });
+
+  test("zoomed out, the grain shrinks with the prints while the lamp stays as it is", async ({ page }) => {
+    await openTable(page);
+    const lamp = lampOf(page);
+    const lampBefore = { box: await lamp.boundingBox(), light: await lamp.evaluate((lamp) => getComputedStyle(lamp).backgroundImage) };
+    const grainBefore = (await tableTexture(page)).texture.size;
+
+    await ctrlWheel(page, { x: 640, y: 400 }, 100, 12);
+    await expect.poll(async () => (await tableTexture(page)).texture.size).toBeCloseTo(grainBefore * 0.4, 1);
+
+    expect(await lamp.boundingBox()).toEqual(lampBefore.box);
+    expect(await lamp.evaluate((lamp) => getComputedStyle(lamp).backgroundImage)).toBe(lampBefore.light);
+  });
+
+  test("zoomed out, a print lifts to the same size as at the usual size, its shadow starting out just like its shadow on the table", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+    const { point, photo } = await printPoint(page, () => true);
+    const src = `/${photo.slug}/images/${photo.thumb}`;
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+    const usualSize = await liftedPrint(page).getByRole("img").boundingBox();
+    await page.keyboard.press("Escape");
+    await expect(liftedPrint(page)).toBeHidden();
+
+    await page.keyboard.press("-");
+    await page.keyboard.press("-");
+    const zoom = zoomBetween(before, await printCentres(page));
+    expect(zoom).toBeLessThan(0.8);
+    const onTable = (await printCentres(page)).get(src)!;
+    await page.mouse.click(onTable.x, onTable.y);
+    const start = await liftedPrint(page).evaluate((figure) => {
+      const keyframes = figure
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
+        .find((candidate) => candidate.some((keyframe) => "boxShadow" in keyframe))!;
+      const source = document.querySelector(".light-table .is-lifted") as HTMLElement;
+      return {
+        boxShadow: String(keyframes[0].boxShadow),
+        scale: Number(String(keyframes[0].transform).match(/scale\(([\d.]+)\)/)![1]),
+        source: getComputedStyle(source).boxShadow,
+        sourceWidth: source.offsetWidth,
+        liftedWidth: (figure.querySelector(".lifted-photo") as HTMLElement).offsetWidth,
+      };
+    });
+    await liftFinished(page);
+
+    expect(await liftedPrint(page).getByRole("img").boundingBox()).toEqual(usualSize);
+    expect(start.scale * start.liftedWidth).toBeCloseTo(start.sourceWidth * zoom, 0);
+    const onScreen = parseShadow(start.boxShadow);
+    const source = parseShadow(start.source);
+    expect(onScreen.blur * start.scale).toBeCloseTo(source.blur * zoom, 0);
+    expect(onScreen.offset * start.scale).toBeCloseTo(source.offset * zoom, 0);
+  });
+
+  test("zooming puts back a lifted print", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    await ctrlWheel(page, { x: 640, y: 400 }, 100);
+
+    await expect(liftedPrint(page)).toBeHidden();
+    await expect(table(page).locator(".is-lifted")).toHaveCount(0);
+  });
+
+  test("zoomed out, the table stays zoomed out when the window is resized, and a new visit starts at the usual size", async ({ page }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+    const startView = await printsInView(page);
+
+    await page.keyboard.press("-");
+    const zoomed = zoomBetween(before, await printCentres(page));
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await page.waitForTimeout(200);
+    expect(zoomBetween(before, await printCentres(page))).toBeCloseTo(zoomed, 2);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.reload();
+    await expect(table(page).getByRole("img").first()).toBeVisible();
+    expect(await printsInView(page)).toEqual(startView);
+  });
+});
+
+test.describe("zooming the table on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  /** Touches two fingers down at `from`, moves them in steps to `to` and lifts them, as a pinch. */
+  async function pinch(page: Page, from: [Point, Point], to: [Point, Point]) {
+    const touch = await page.context().newCDPSession(page);
+    const at = (progress: number) =>
+      from.map((start, finger) => ({
+        x: start.x + (to[finger].x - start.x) * progress,
+        y: start.y + (to[finger].y - start.y) * progress,
+      }));
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    for (let step = 1; step <= 8; step++) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(step / 8) });
+    await page.waitForTimeout(150);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+
+  test("pinching two fingers together zooms the table out around them, not the page, and apart zooms back in", async ({ page }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+
+    await pinch(page, [{ x: 135, y: 450 }, { x: 255, y: 450 }], [{ x: 165, y: 450 }, { x: 225, y: 450 }]);
+    const after = await expectZoom(page, before, 0.5);
+    expectZoomedAround(before, after, { x: 195, y: 450 }, 0.5);
+    expect(await pageZoom(page)).toBe(1);
+
+    await pinch(page, [{ x: 165, y: 450 }, { x: 225, y: 450 }], [{ x: 135, y: 450 }, { x: 255, y: 450 }]);
+    await expectZoom(page, before, 1);
+  });
+
+  test("a pinch zooms out to 40% of the table's usual size on a phone and no further", async ({ page }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+
+    await pinch(page, [{ x: 95, y: 450 }, { x: 295, y: 450 }], [{ x: 185, y: 450 }, { x: 205, y: 450 }]);
+
+    await expectZoom(page, before, 0.4);
+  });
+
+  test("moving two fingers together pans the table with them", async ({ page }) => {
+    await openTable(page);
+    const before = await printCentres(page);
+
+    await pinch(page, [{ x: 135, y: 500 }, { x: 255, y: 500 }], [{ x: 85, y: 400 }, { x: 205, y: 400 }]);
+
+    const after = await printCentres(page);
+    for (const [src, centre] of before) {
+      if (!after.has(src)) continue;
+      expect(Math.abs(after.get(src)!.x - (centre.x - 50))).toBeLessThan(1.5);
+      expect(Math.abs(after.get(src)!.y - (centre.y - 100))).toBeLessThan(1.5);
+    }
+  });
+});

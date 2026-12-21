@@ -80,6 +80,10 @@ _Avoid_: Cut, hole, rip
 Bringing one print forward, straight and enlarged, for a closer look; **put back** returns it to the table.
 _Avoid_: Open, zoom, expand, select
 
+**Zoom**:
+How large the table shows: its usual size at most, and down to 40% of it, to see more of the table at once. Zooming shrinks the prints, notes and grain alike, but not the lamp or a lifted print.
+_Avoid_: Scale, magnify
+
 **Lamp**:
 The warm pool of light, a little up and left of the view's centre, and the darkening towards the view's edges, falling on the table and its prints alike; it stays fixed in the view while the table pans beneath it, and a lifted print is held out of it.
 _Avoid_: Spotlight, overlay, vignette

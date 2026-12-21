@@ -10,21 +10,24 @@ const ARROW_DIRECTIONS = {
   ArrowDown: { x: 0, y: 1 },
 };
 
-function wheelDistance(event) {
+/**
+ * Keys pan or zoom the table only when nothing else has focus or focus is on the table, so other controls keep their keys,
+ * and never with Alt, Ctrl or Cmd, so the browser's shortcuts, such as its own zoom, keep theirs.
+ */
+export function isForTable(event, element) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return false;
+  return event.target === document.body || element.contains(event.target);
+}
+
+export function wheelDistance(event) {
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return { x: event.deltaX * LINE_HEIGHT, y: event.deltaY * LINE_HEIGHT };
   if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return { x: event.deltaX * innerWidth, y: event.deltaY * innerHeight };
   return { x: event.deltaX, y: event.deltaY };
 }
 
-/** Arrow keys pan only when nothing else has focus or focus is on the table, so other controls keep their keys. */
-function isForTable(event, element) {
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
-  return event.target === document.body || element.contains(event.target);
-}
-
 /**
  * Adds the wheel, the arrow keys and the hint to `element`, calling `beforePan` before each of their pans.
- * Returns drag handlers for momentum and the hint, for the table's one `listenForDrags`.
+ * Returns drag handlers for momentum and the hint, for the table's one `listenForDrags`, and a way to stop the momentum.
  */
 export function addPanningFeel(element, pan, { beforePan = () => {} } = {}) {
   const momentum = createMomentum(pan);
@@ -34,7 +37,7 @@ export function addPanningFeel(element, pan, { beforePan = () => {} } = {}) {
   element.addEventListener(
     "wheel",
     (event) => {
-      if (event.ctrlKey) return; // Pinch or Ctrl+wheel: leave zooming to the browser.
+      if (event.ctrlKey || event.metaKey) return; // A trackpad pinch, or Ctrl or Cmd with the wheel, zooms (zooming.js).
       event.preventDefault();
       momentum.stop();
       dismissHint();
@@ -47,7 +50,7 @@ export function addPanningFeel(element, pan, { beforePan = () => {} } = {}) {
 
   document.addEventListener("keydown", (event) => {
     const direction = ARROW_DIRECTIONS[event.key];
-    if (!direction || !isForTable(event, element)) return;
+    if (!direction || event.shiftKey || !isForTable(event, element)) return;
     event.preventDefault();
     momentum.stop();
     dismissHint();
@@ -56,6 +59,7 @@ export function addPanningFeel(element, pan, { beforePan = () => {} } = {}) {
   });
 
   return {
+    stopMomentum: () => momentum.stop(),
     onDragStart: dismissHint,
     onDragMove: (dx, dy) => momentum.track(dx, dy),
     onDragEnd: () => momentum.release(),

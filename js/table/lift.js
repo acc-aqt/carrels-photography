@@ -89,7 +89,8 @@ function createLiftedPrint(source) {
   return { figure, image, wear, film, negative, placement };
 }
 
-export function createLift(table) {
+/** Lifts prints off `table`, which shows at `zoom()` times its usual size. */
+export function createLift(table, { zoom }) {
   const layer = document.createElement("div");
   layer.className = "lift-layer";
   table.after(layer);
@@ -117,12 +118,13 @@ export function createLift(table) {
     if (reducedMotion.matches || !liftedPrint.source.isConnected) return null;
     const from = liftedPrint.source.getBoundingClientRect();
     const to = liftedPrint.image.getBoundingClientRect();
-    const scale = liftedPrint.source.offsetWidth / liftedPrint.image.offsetWidth;
+    const scale = (liftedPrint.source.offsetWidth * zoom()) / liftedPrint.image.offsetWidth;
     const dx = from.x + from.width / 2 - (to.x + to.width / 2);
     const dy = from.y + from.height / 2 - (to.y + to.height / 2);
     const onTable = {
       transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})`,
-      boxShadow: unscaledShadow(getComputedStyle(liftedPrint.source).boxShadow, scale),
+      // The print's shadow as it shows on the table, zoomed with it.
+      boxShadow: unscaledShadow(getComputedStyle(liftedPrint.source).boxShadow, scale / zoom()),
     };
     const lifted = { transform: "none", boxShadow: getComputedStyle(liftedPrint.image).boxShadow };
     const keyframes = direction === "up" ? [onTable, lifted] : [lifted, onTable];
