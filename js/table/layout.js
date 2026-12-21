@@ -329,24 +329,6 @@ function unwrapped(cells, columns) {
 }
 
 /**
- * The largest square of whole cells round the tile's middle that `isNearest` holds for at every cell,
- * or else the middle cell alone; as its first and last column and row.
- */
-function middleOf(columns, isNearest) {
-  const low = Math.floor((columns - 1) / 2);
-  const high = Math.ceil((columns - 1) / 2);
-  const holds = (reach) => {
-    for (let row = low - reach; row <= high + reach; row++) {
-      for (let column = low - reach; column <= high + reach; column++) if (!isNearest(column, row)) return false;
-    }
-    return true;
-  };
-  let reach = 0;
-  while (low - reach - 1 >= 0 && holds(reach + 1)) reach++;
-  return { firstColumn: low - reach, lastColumn: high + reach, firstRow: low - reach, lastRow: high + reach };
-}
-
-/**
  * How many cells of the tile's `cellCount` each gallery's area takes: its photos and its note's cells,
  * plus its share, by that size, of the cells left over when the photos and notes don't fill the square.
  */
@@ -514,7 +496,6 @@ function tiltedHeight(width, height, tilt) {
  * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has,
  * and its doodleSide, from the same, which side of the name its gallery's doodle lies.
  * Its pencil, from a sequence of its own, is whether and how its name is underlined and how its doodle wobbles.
- * The middle is the square, in tile coordinates, around the tile's middle that the areas of the nearest tier fill.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
   const random = createRandom(TILE_SEED);
@@ -616,16 +597,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
 
   // A note round the corner past the tile's edge lies at the same point of the next tile, as a print does.
   for (const note of notes) Object.assign(note, { x: modulo(note.x, size), y: modulo(note.y, size) });
-  const nearestTier = Math.min(...galleries.map(({ tier }) => tier));
-  const middleCells = middleOf(columns, (column, row) => galleries[areaAt(column, row)].tier === nearestTier);
-  const middle = {
-    x: middleCells.firstColumn * cellSize,
-    y: middleCells.firstRow * cellSize,
-    width: (middleCells.lastColumn - middleCells.firstColumn + 1) * cellSize,
-    height: (middleCells.lastRow - middleCells.firstRow + 1) * cellSize,
-  };
-
-  return { size, cellSize, placements, notes, middle };
+  return { size, cellSize, placements, notes };
 
   /** Where and how large a print of `format` lies, and its tilt: a pile's prints close together, a hero print large by its note, clear of it. */
   function placeInCell({ photo, area, role, note, noteSide, pileMiddle }, column, row, format) {

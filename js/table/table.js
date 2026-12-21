@@ -7,8 +7,11 @@ import { addZooming } from "./zooming.js";
 import { createLift } from "./lift.js";
 import { panToFocusedPrintsAndNotes } from "./focus.js";
 import { phone } from "./media.js";
+import { viewBelowHeader } from "./view.js";
 
 const PHONE_PRINT_SCALE = 0.5;
+/** How far, in cells, a visit's first gallery note lies at least from the view's sides, and from its top and bottom. */
+const NOTE_MARGIN_CELLS = { x: 1.5, y: 1 };
 const GRAIN_SIZE = 256; // The tile size scripts/make_table_textures.py writes.
 
 function readPhotos() {
@@ -45,15 +48,26 @@ function createLamp() {
 }
 
 /**
- * Where a visit starts: the top left of a view of `width` and `height` at a random point within the tile's `middle`,
- * a cell clear of its edges, so only the nearest tier's prints show; at the middle's centre if the view is larger.
+ * Where a visit starts: the top left of the table's view, at a random point from which a random gallery note of the
+ * nearest tier lies in full view, clear of the view's edges and the header, so a visitor sees at once whose prints lie
+ * around them. The view reaches from the note towards the tile's middle, where the nearest tier's other areas lie.
+ * `view` is the part of the view below the header, its top measured from the table's.
  */
-function startingPoint({ middle, cellSize }, width, height) {
-  const along = (start, length, viewLength) => {
-    const room = length - 2 * cellSize - viewLength;
-    return room > 0 ? start + cellSize + Math.random() * room : start + (length - viewLength) / 2;
+function startingPoint({ notes, size, cellSize }, view) {
+  const nearestTier = Math.min(...notes.map((note) => note.gallery.tier));
+  const candidates = notes.filter((note) => note.gallery.tier === nearestTier);
+  const note = candidates[Math.floor(Math.random() * candidates.length)];
+  // The note's point in the view: at least `margin` from its edges, in the half of the room nearer the tile's middle.
+  const along = (noteAt, viewStart, viewLength, margin) => {
+    const room = viewLength - 2 * margin;
+    if (room <= 0) return noteAt - viewStart - viewLength / 2;
+    const share = (noteAt < size / 2 ? 0 : 0.5) + Math.random() / 2;
+    return noteAt - viewStart - margin - share * room;
   };
-  return { x: along(middle.x, middle.width, width), y: along(middle.y, middle.height, height) };
+  return {
+    x: along(note.x, 0, view.width, NOTE_MARGIN_CELLS.x * cellSize),
+    y: along(note.y, view.top, view.height, NOTE_MARGIN_CELLS.y * cellSize),
+  };
 }
 
 function createTable(element, photos) {
@@ -82,7 +96,12 @@ const element = document.querySelector(".light-table");
 element.hidden = false;
 element.closest(".table-page").classList.add("has-table");
 const table = createTable(element, readPhotos());
-const start = startingPoint(table.tile, element.clientWidth, element.clientHeight);
+const belowHeader = viewBelowHeader(element);
+const start = startingPoint(table.tile, {
+  top: belowHeader.top - element.getBoundingClientRect().top,
+  width: belowHeader.width,
+  height: belowHeader.height,
+});
 table.pan.panTo(start.x, start.y);
 
 const lift = createLift(element, { zoom: table.pan.zoom });

@@ -587,19 +587,37 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
   }, offset);
 }
 
-/** Opens the table with `seed` and expects every print and gallery note in view to be a tier 1 gallery's. */
+/**
+ * Opens the table with `seed` and expects a tier 1 gallery's note to lie wholly in the first view, below the header,
+ * with no print covering its middle, so a visitor sees at once whose prints these are.
+ */
+async function expectStartBesideTier1Note(page: Page, seed: number) {
+  await openTable(page, { seed });
+  const notesInView = await table(page).evaluate((table) => {
+    const top = document.querySelector("body > header")!.getBoundingClientRect().bottom;
+    return [...table.querySelectorAll("a")].flatMap((note) => {
+      const box = note.getBoundingClientRect();
+      const inView = box.left >= 0 && box.top >= top && box.right <= innerWidth && box.bottom <= innerHeight;
+      const uncovered = note.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      return inView && uncovered ? [new URL((note as HTMLAnchorElement).href).pathname.split("/")[1]] : [];
+    });
+  });
+  expect(notesInView.filter((gallery) => tierOf(gallery) === 1), `notes in view: ${notesInView}`).not.toEqual([]);
+}
+
+/**
+ * Opens the table with `seed` and expects most prints in view to be tier 1 galleries': a visit starts beside a tier 1
+ * note, and only at the edges of the view may another tier's prints show.
+ */
 async function expectStartAmidTier1(page: Page, seed: number) {
   await openTable(page, { seed });
   const view = page.viewportSize()!;
   const inView = ({ x, y }: Placed) => x > 0 && x < view.width && y > 0 && y < view.height;
-  const { prints, notes } = await renderedPrintsAndNotes(page, { x: 0, y: 0 });
+  const { prints } = await renderedPrintsAndNotes(page, { x: 0, y: 0 });
 
-  const galleriesInView = [
-    ...prints.filter(inView).map((print) => print.gallery),
-    ...notes.filter(inView).map((note) => note.path.split("/")[1]),
-  ];
-  expect(galleriesInView.length).toBeGreaterThan(0);
-  for (const gallery of galleriesInView) expect(tierOf(gallery), gallery).toBe(1);
+  const galleriesInView = prints.filter(inView).map((print) => print.gallery);
+  const tier1 = galleriesInView.filter((gallery) => tierOf(gallery) === 1);
+  expect(tier1.length / galleriesInView.length, `galleries in view: ${galleriesInView}`).toBeGreaterThan(0.5);
 }
 
 /**
@@ -1038,10 +1056,16 @@ test.describe("table page on a desktop", () => {
   });
 
   for (const seed of [42, 7, 1234, 99999]) {
-    test(`a visit starts amid tier 1 galleries: every print and gallery note in view is theirs (seed ${seed})`, async ({
+    test(`a visit starts amid tier 1 galleries: most prints in view are theirs (seed ${seed})`, async ({
       page,
     }) => {
       await expectStartAmidTier1(page, seed);
+    });
+  }
+
+  for (const seed of [42, 7, 1234, 99999, 31337, 2024]) {
+    test(`a visit starts beside a tier 1 gallery's note, in full view below the header (seed ${seed})`, async ({ page }) => {
+      await expectStartBesideTier1Note(page, seed);
     });
   }
 
@@ -1714,7 +1738,7 @@ test.describe("table page on a desktop", () => {
     await openTable(page);
 
     for (const selector of [".print:has(.crease)", ".print:has(.tear):has(.pin, .tape)"]) {
-      const { point, src } = await searchTable(page, selector, atCentreOf(selector));
+      const { point, src } = await searchTable(page, selector, atCentreOf(selector), { down: 400 });
       const onTable = (await renderedWearAndPins(page)).find((print) => print.src === src)!;
       await page.mouse.click(point.x, point.y);
       await liftFinished(page);
@@ -2026,6 +2050,7 @@ test.describe("table page on a desktop", () => {
     await openTable(page);
     const note = await noteInView(page);
     // Move the note to the left of the view, clear of a lifted portrait print in the middle.
+    await page.mouse.move(640, 400);
     await page.mouse.wheel(note.point.x - 200, note.point.y - 450);
     const noteBox = await table(page).evaluate((table) => {
       const note = document.elementFromPoint(200, 450)!.closest("a")!;
@@ -2467,10 +2492,16 @@ test.describe("table page on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
   for (const seed of [42, 7]) {
-    test(`a visit starts amid tier 1 galleries: every print and gallery note in view is theirs (seed ${seed})`, async ({
+    test(`a visit starts amid tier 1 galleries: most prints in view are theirs (seed ${seed})`, async ({
       page,
     }) => {
       await expectStartAmidTier1(page, seed);
+    });
+  }
+
+  for (const seed of [42, 7, 1234]) {
+    test(`a visit starts beside a tier 1 gallery's note, in full view below the header (seed ${seed})`, async ({ page }) => {
+      await expectStartBesideTier1Note(page, seed);
     });
   }
 
