@@ -4,6 +4,7 @@
       "slug": "analog",
       "table_tier": 1,
       "name": "Analog",
+      "doodle": "film-roll",
       "menu": true,
       "cover": "L1044063-3_med.jpg"
     },
@@ -11,46 +12,54 @@
       "slug": "munich",
       "table_tier": 1,
       "name": "Munich",
+      "doodle": "frauenkirche",
       "menu": true
     },
     {
       "slug": "wiesn",
       "name": "Wiesn",
+      "doodle": "pretzel",
       "menu": true
     },
     {
       "slug": "slovenia",
       "table_tier": 3,
       "name": "Slovenia",
+      "doodle": "triglav",
       "menu": true
     },
     {
       "slug": "outdoor",
       "table_tier": 1,
       "name": "Outdoor",
+      "doodle": "ski",
       "menu": true
     },
     {
       "slug": "rome",
       "name": "Rome '26",
+      "doodle": "colosseum",
       "menu": true
     },
     {
       "slug": "peru",
       "table_tier": 1,
       "name": "Peru '25",
+      "doodle": "llama",
       "menu": true,
       "cover": "L1012145-Bearbeitet-4_med.jpg"
     },
     {
       "slug": "eastern_adriatic",
       "name": "Eastern Adriatic '25",
+      "doodle": "sailboat",
       "menu": true,
       "cover": "L1002335-Bearbeitet_med.jpg"
     },
     {
       "slug": "lisbon",
       "name": "Lisbon '25",
+      "doodle": "tram",
       "menu": true,
       "cover": "DSC3308-Bearbeitet_med.jpg"
     },
@@ -58,6 +67,7 @@
       "slug": "nepal",
       "table_tier": 1,
       "name": "Nepal '24",
+      "doodle": "stupa",
       "menu": true,
       "cover": "DSC0113-Bearbeitet-2_med.jpg"
     },
@@ -65,6 +75,7 @@
       "slug": "newyork",
       "table_tier": 1,
       "name": "New York '24",
+      "doodle": "brooklyn-bridge",
       "menu": true,
       "cover": "DSC7977_med.jpg"
     },
@@ -72,6 +83,7 @@
       "slug": "norway-skitouring",
       "table_tier": 1,
       "name": "Skitouring Norway '23 & '24",
+      "doodle": "ski-track",
       "menu": true,
       "cover": "DSC1932-Bearbeitet-2-3_med.jpg",
       "carousel_heading": ["Skitouring Norway", "'23 & '24"]
@@ -80,18 +92,21 @@
       "slug": "brandenburg-houseboat",
       "table_tier": 3,
       "name": "Houseboat Brandenburg '23",
+      "doodle": "houseboat",
       "menu": true
     },
     {
       "slug": "norddeutschland",
       "table_tier": 3,
       "name": "Northern Germany '23",
+      "doodle": "lighthouse",
       "menu": true
     },
     {
       "slug": "jordan",
       "table_tier": 1,
       "name": "Jordan '22",
+      "doodle": "treasury",
       "menu": true,
       "cover": "DSC7979-Bearbeitet-7_med.jpg"
     },
@@ -99,12 +114,14 @@
       "slug": "morocco",
       "table_tier": 3,
       "name": "Morocco '19",
+      "doodle": "tagine",
       "menu": true
     },
     {
       "slug": "others",
       "table_tier": 3,
       "name": "Odds & Ends",
+      "doodle": "paperclip",
       "menu": true
     }
   ],

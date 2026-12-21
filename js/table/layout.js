@@ -21,7 +21,7 @@ const BAND_TURN_CELLS = 8;
 /** The cells each area keeps free of prints for its gallery note, side by side. */
 const NOTE_CELLS = 2;
 const MAX_NOTE_TILT = 8;
-const NOTE_RULINGS = ["lined", "checkered"];
+const NOTE_RULINGS = ["lined", "blank"];
 const NOTE_SCRAP_SHAPES = 3;
 /** The chance that a print next to another area's print swaps places with it. */
 const SWAP_SHARE = 0.25;
@@ -109,7 +109,7 @@ function tearFor(random) {
   return { shape, edge, along };
 }
 
-/** The scrap of paper a gallery note is written on: lined or checkered, in one of the torn scrap shapes. */
+/** The scrap of paper a gallery note is written on: lined or blank, in one of the torn scrap shapes. */
 function paperFor(random) {
   return {
     ruling: NOTE_RULINGS[Math.floor(random() * NOTE_RULINGS.length)],
@@ -486,8 +486,9 @@ function tiltedHeight(width, height, tilt) {
  * a negative has no tape, crease, tear or pin. Its width and height are its photo area's: the photo's,
  * or a negative's frame, true to scale beside the prints.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
- * from a fourth seeded sequence, and the direction of its area's pile from it, in degrees (0 to the right, 90 down).
- * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has.
+ * from a fourth seeded sequence.
+ * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has,
+ * and its doodleSide, from the same, which side of the name its gallery's doodle lies.
  * The middle is the square, in tile coordinates, around the tile's middle that the areas of the nearest tier fill.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
@@ -534,12 +535,11 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       y: (left.row + 0.5) * cellSize,
       tilt: between(noteRandom, -MAX_NOTE_TILT, MAX_NOTE_TILT),
       paper: paperFor(notePaperRandom),
+      doodleSide: notePaperRandom() < 0.5 ? "left" : "right",
     };
     notes.push(note);
     const hero = heroCellOf(printCells, noteCells, random);
     const [pileMiddle, ...pileCells] = pileCellsOf(printCells.filter((cell) => cell !== hero.cell), noteCells, random);
-    note.pileAngle =
-      (Math.atan2((pileMiddle.row + 0.5) * cellSize - note.y, (pileMiddle.column + 0.5) * cellSize - note.x) * 180) / Math.PI;
     const roles = new Map([
       [hero.cell, { role: "hero", note, noteSide: hero.side }],
       [pileMiddle, { role: "pile", pileMiddle }],

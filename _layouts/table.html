@@ -38,6 +38,8 @@ module_scripts:
     </filter>
   </svg>
 
+  {% include note-doodles.html %}
+
   <script type="application/json" id="table-galleries">
     [
     {%- assign separator = "" %}
@@ -45,7 +47,7 @@ module_scripts:
     {%- assign photos = site.data.photos[gallery.slug] %}
     {%- if photos %}
     {%- assign gallery_url = gallery.slug | append: "/" | relative_url %}
-    {{ separator }}{"slug": {{ gallery.slug | jsonify }}, "name": {{ gallery.name | jsonify }}, "url": {{ gallery_url | jsonify }}, "tier": {{ gallery.table_tier | default: 2 }}, "images": {{ gallery_url | append: "images/" | jsonify }}, "photos": [
+    {{ separator }}{"slug": {{ gallery.slug | jsonify }}, "name": {{ gallery.name | jsonify }}, "url": {{ gallery_url | jsonify }}, "doodle": {{ gallery.doodle | jsonify }}, "tier": {{ gallery.table_tier | default: 2 }}, "images": {{ gallery_url | append: "images/" | jsonify }}, "photos": [
       {%- assign photo_separator = "" %}
       {%- for photo in photos %}
       {%- if photo.table == false %}{% continue %}{% endif %}
