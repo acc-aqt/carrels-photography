@@ -87,12 +87,19 @@ function createPrint(placement, chunkLeft, chunkTop) {
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** A torn scrap of lined or blank paper, beneath the note's writing, with its own shadow on the table. */
-function createScrap({ ruling, shape }) {
+/**
+ * A scrap of lined or blank paper, beneath the note's writing, with its own shadow on the table: the strip torn off each
+ * of its torn edges is masked out of it, and the white, fibrous paper along that edge lies on it.
+ */
+function createScrap({ ruling, tear, torn }) {
   const scrap = document.createElement("span");
   scrap.className = "note-scrap";
   const paper = document.createElement("span");
-  paper.className = `note-paper note-paper-${ruling} note-scrap-${shape}`;
+  paper.className = `note-paper note-paper-${ruling}`;
+  for (const [index, edge] of torn.entries()) {
+    paper.style.setProperty(`--note-tear-${index + 1}`, `url("/textures/note-tear-${tear}-${edge}-gap.webp") var(--note-tear-at-${edge})`);
+    paper.append(createDecoration(`note-tear note-tear-${edge}`, `/textures/note-tear-${tear}-${edge}.webp`));
+  }
   scrap.append(paper);
   return scrap;
 }

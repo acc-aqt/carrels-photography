@@ -5,6 +5,7 @@ const DEPTH_SEED = 64;
 const WEAR_AND_PIN_SEED = 66;
 const NOTE_SEED = 69;
 const NOTE_PAPER_SEED = 79;
+const NOTE_TEAR_SEED = 83;
 const FORMAT_SEED = 76;
 const NEGATIVE_SEED = 97;
 const SHORTEST_LONG_EDGE = 220;
@@ -22,7 +23,11 @@ const BAND_TURN_CELLS = 8;
 const NOTE_CELLS = 2;
 const MAX_NOTE_TILT = 8;
 const NOTE_RULINGS = ["lined", "blank"];
-const NOTE_SCRAP_SHAPES = 3;
+const NOTE_TEAR_SHAPES = 3;
+/** The chance that a note's scrap is torn along two adjacent edges, a corner torn off a page, rather than along one. */
+const NOTE_CORNER_SHARE = 0.5;
+const NOTE_ACROSS_EDGES = ["top", "bottom"];
+const NOTE_DOWN_EDGES = ["left", "right"];
 /** The chance that a print next to another area's print swaps places with it. */
 const SWAP_SHARE = 0.25;
 /** How far, as a share of a cell, a print next to another area's cells lies back from them, so areas lie apart. */
@@ -109,12 +114,16 @@ function tearFor(random) {
   return { shape, edge, along };
 }
 
-/** The scrap of paper a gallery note is written on: lined or blank, in one of the torn scrap shapes. */
-function paperFor(random) {
-  return {
-    ruling: NOTE_RULINGS[Math.floor(random() * NOTE_RULINGS.length)],
-    shape: 1 + Math.floor(random() * NOTE_SCRAP_SHAPES),
-  };
+/**
+ * The scrap of paper a gallery note is written on: lined or blank and, from `tearRandom`, torn by hand along one edge or
+ * along two adjacent ones in one of the note tear shapes, and cut straight along the rest.
+ */
+function paperFor(random, tearRandom) {
+  const ruling = NOTE_RULINGS[Math.floor(random() * NOTE_RULINGS.length)];
+  const tear = 1 + Math.floor(random() * NOTE_TEAR_SHAPES);
+  const edgeOf = (edges) => edges[Math.floor(tearRandom() * edges.length)];
+  const torn = tearRandom() < NOTE_CORNER_SHARE ? [edgeOf(NOTE_ACROSS_EDGES), edgeOf(NOTE_DOWN_EDGES)] : [edgeOf(TEAR_EDGES)];
+  return { ruling, tear, torn };
 }
 
 /** About one untaped print in six is held down by a pin instead: one of the pin colours, at its top centre or a top corner. */
@@ -497,6 +506,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const wearAndPinRandom = createRandom(WEAR_AND_PIN_SEED);
   const noteRandom = createRandom(NOTE_SEED);
   const notePaperRandom = createRandom(NOTE_PAPER_SEED);
+  const noteTearRandom = createRandom(NOTE_TEAR_SEED);
   const formatRandom = createRandom(FORMAT_SEED);
   const negativeRandom = createRandom(NEGATIVE_SEED);
   const galleries = shuffled(galleriesOf(photos), random).sort((a, b) => a.tier - b.tier);
@@ -534,7 +544,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       x: (left.column + 1) * cellSize,
       y: (left.row + 0.5) * cellSize,
       tilt: between(noteRandom, -MAX_NOTE_TILT, MAX_NOTE_TILT),
-      paper: paperFor(notePaperRandom),
+      paper: paperFor(notePaperRandom, noteTearRandom),
       doodleSide: notePaperRandom() < 0.5 ? "left" : "right",
     };
     notes.push(note);

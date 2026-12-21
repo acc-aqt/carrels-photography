@@ -214,26 +214,61 @@ body:has(.lift-layer.is-active) header {
     repeating-linear-gradient(to bottom, transparent 0 calc(0.48em - 1px), rgb(100 135 190 / 0.38) calc(0.48em - 1px) 0.48em);
 }
 
-/* Each scrap was cut straight along some edges and torn along others. */
-.note-scrap-1 {
-  clip-path: polygon(
-    0 0, 100% 0, 100% 100%, 0 100%, 3% 92%, 0.6% 84%, 4% 76%, 1% 66%, 3.4% 57%, 0.4% 48%,
-    4.2% 39%, 1.2% 30%, 3% 20%, 0.2% 11%
-  );
+/* The strips torn off a scrap's torn edges (js/table/chunks.js) are subtracted from the whole sheet; a scrap torn along
+   one edge leaves its second layer empty. Each strip is as long on every edge, so its tear is as gentle on the short
+   sides, and longer than any scrap. */
+.note-paper {
+  --note-tear-depth: 0.2em;
+  --note-tear-length: 10em;
+  --note-tear-at-top: top left / var(--note-tear-length) var(--note-tear-depth);
+  --note-tear-at-bottom: bottom left / var(--note-tear-length) var(--note-tear-depth);
+  --note-tear-at-left: top left / var(--note-tear-depth) var(--note-tear-length);
+  --note-tear-at-right: top right / var(--note-tear-depth) var(--note-tear-length);
+  --note-tear-1: linear-gradient(transparent 0 0);
+  --note-tear-2: linear-gradient(transparent 0 0);
+  mask:
+    linear-gradient(#000 0 0),
+    var(--note-tear-1) no-repeat,
+    var(--note-tear-2) no-repeat;
+  mask-composite: subtract, add;
 }
 
-.note-scrap-2 {
-  clip-path: polygon(
-    0 0, 100% 0, 100% 94%, 94% 99%, 88% 93%, 81% 98%, 74% 92%, 66% 99%, 59% 94%, 51% 100%,
-    44% 93%, 36% 98%, 29% 92%, 21% 99%, 14% 94%, 7% 98%, 0 93%
-  );
+/* The white, fibrous paper along a torn edge, lying as its torn-off strip does. */
+.note-tear {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 
-.note-scrap-3 {
-  clip-path: polygon(
-    1% 2%, 99.2% 0, 96.6% 14%, 99.6% 27%, 97% 41%, 100% 55%, 96.8% 68%, 99.4% 82%, 97.4% 100%, 0.6% 98%,
-    3.2% 85%, 0.2% 72%, 3% 58%, 0 44%, 2.8% 30%, 0.4% 16%
-  );
+.note-tear-top,
+.note-tear-bottom {
+  left: 0;
+  width: var(--note-tear-length);
+  height: var(--note-tear-depth);
+}
+
+.note-tear-left,
+.note-tear-right {
+  top: 0;
+  width: var(--note-tear-depth);
+  height: var(--note-tear-length);
+}
+
+.note-tear-top {
+  top: 0;
+}
+
+.note-tear-bottom {
+  bottom: 0;
+}
+
+.note-tear-left {
+  left: 0;
+}
+
+.note-tear-right {
+  right: 0;
 }
 
 .print {

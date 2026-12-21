@@ -494,8 +494,10 @@ type Bounded = Placed & { bounds: { width: number; height: number } };
 /** A print's centre, its gallery, its paper's size, untilted, and its photo's long edge, without its frame, as well as its outline on screen. */
 type PlacedPrint = Bounded & { src: string; gallery: string; width: number; height: number; photoLongEdge: number; negative: boolean };
 /**
- * A gallery note, with its paper's printed pattern, whether it has a pencilled arrow, and its doodle: the drawing it shows
- * (null if none or not in the page), whether it is hidden from assistive technology, its height and which side of the name it lies.
+ * A gallery note, with its paper's printed pattern, its torn edges (the edge and
+ * the image of the fibrous paper along it), the images masked out of its paper, whether it has a pencilled arrow, and its doodle:
+ * the drawing it shows (null if none or not in the page), whether it is hidden from assistive technology, its height and which
+ * side of the name it lies.
  */
 type PlacedNote = Bounded & {
   path: string;
@@ -503,7 +505,8 @@ type PlacedNote = Bounded & {
   font: string;
   tilt: number;
   paperPattern: string;
-  torn: boolean;
+  tears: { edge: string; src: string }[];
+  masks: string[];
   arrow: boolean;
   doodle: { drawing: string | null; hidden: boolean; height: number; side: "left" | "right" } | null;
 };
@@ -561,7 +564,11 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
         font: getComputedStyle(note).fontFamily,
         tilt: rotation(note),
         paperPattern: paper ? getComputedStyle(paper).backgroundImage : "none",
-        torn: paper !== null && getComputedStyle(paper).clipPath !== "none",
+        tears: [...note.querySelectorAll(".note-tear")].map((tear) => ({
+          edge: [...tear.classList].find((name) => name.startsWith("note-tear-"))!.slice("note-tear-".length),
+          src: decodeURI(new URL((tear as HTMLImageElement).src).pathname),
+        })),
+        masks: paper ? [...getComputedStyle(paper).maskImage.matchAll(/url\("([^"]+)"\)/g)].map((match) => new URL(match[1]).pathname) : [],
         arrow: note.querySelector(".note-arrow") !== null,
         doodle: doodleOf(note),
       };
@@ -1182,17 +1189,46 @@ test.describe("table page on a desktop", () => {
     }
   });
 
-  test("each gallery note lies on a torn scrap of lined or blank paper, never checkered, with no arrow", async ({ page }) => {
+  test("each gallery note lies on a scrap of lined or blank paper, never checkered, with no arrow", async ({ page }) => {
     await openTable(page);
     const { notes } = await mapTheTile(page);
 
     // Lined paper has one ruling of lines across it (and a margin line down it); checkered paper had a second ruling.
     const rulings = (note: PlacedNote) => note.paperPattern.split("repeating-linear-gradient(").length - 1;
     expect(new Set(notes.map(rulings)), "both lined and blank paper").toEqual(new Set([0, 1]));
+    for (const note of notes) expect(note.arrow, note.path).toBe(false);
+  });
+
+  test("each gallery note's scrap is torn by hand along one edge or two adjacent ones, in different tears, and cut straight along the rest", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const { notes } = await mapTheTile(page);
+
+    const corners = new Set(["bottom left", "bottom right", "left top", "right top"]);
     for (const note of notes) {
-      expect(note.torn, note.path).toBe(true);
-      expect(note.arrow, note.path).toBe(false);
+      const edges = note.tears.map((tear) => tear.edge).sort();
+      expect(edges.length === 1 || corners.has(edges.join(" ")), `${note.path}: ${edges}`).toBe(true);
+      // The piece torn off each torn edge is masked out of the paper.
+      for (const tear of note.tears) expect(tear.src, note.path).toMatch(new RegExp(`^/textures/note-tear-\\d-${tear.edge}\\.webp$`));
+      expect([...note.masks].sort(), note.path).toEqual(note.tears.map((tear) => tear.src.replace(".webp", "-gap.webp")).sort());
     }
+    const oneEdge = notes.filter((note) => note.tears.length === 1).length / notes.length;
+    expect(oneEdge, "about half torn along one edge").toBeGreaterThan(0.25);
+    expect(oneEdge, "about half torn along two edges").toBeLessThan(0.75);
+    const tears = notes.flatMap((note) => note.tears);
+    expect(new Set(tears.map((tear) => tear.edge))).toEqual(new Set(["top", "bottom", "left", "right"]));
+    expect(new Set(tears.map((tear) => tear.src.match(/note-tear-(\d)/)![1])).size).toBeGreaterThanOrEqual(2);
+
+    const gaps = [...new Set(notes.flatMap((note) => note.masks))];
+    const gapLoads = await page.evaluate(
+      (urls) => Promise.all(urls.map((url) => Object.assign(new Image(), { src: url }).decode().then(() => true, () => false))),
+      gaps,
+    );
+    expect(gapLoads.filter((loaded) => !loaded)).toEqual([]);
+    const loads = await allLoad(page, ".note-tear");
+    expect(loads.count).toBeGreaterThan(0);
+    expect(loads.failed).toBe(0);
   });
 
   test("each gallery note has a pencilled doodle of its gallery's topic beside its name, left or right, hidden from assistive technology", async ({
