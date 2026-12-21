@@ -104,19 +104,20 @@ function createScrap({ ruling, tear, torn }) {
   return scrap;
 }
 
-/** The pencilled doodle of a gallery's topic beside its name, drawn by `_includes/note-doodles.html`. */
-function createDoodle(doodle, side) {
+/** The pencilled doodle of a gallery's topic beside its name, drawn by `_includes/note-doodles.html` in a wobbly hand. */
+function createDoodle(doodle, side, hand) {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("class", `note-doodle note-doodle-${side}`);
   svg.setAttribute("viewBox", "0 0 32 32");
   svg.setAttribute("aria-hidden", "true");
   const use = document.createElementNS(SVG, "use");
   use.setAttribute("href", `#doodle-${doodle}`);
+  use.setAttribute("filter", `url(#pencil-hand-${hand})`);
   svg.append(use);
   return svg;
 }
 
-/** A gallery's name pencilled and underlined on a scrap of paper lying on the table, linking to the gallery. */
+/** A gallery's name pencilled, and on some notes underlined, on a scrap of paper lying on the table, linking to the gallery. */
 function createNote(note, chunkLeft, chunkTop) {
   const link = document.createElement("a");
   link.className = "gallery-note";
@@ -125,11 +126,16 @@ function createNote(note, chunkLeft, chunkTop) {
   link.style.left = `${note.x - chunkLeft}px`;
   link.style.top = `${note.y - chunkTop}px`;
   link.style.setProperty("--tilt", `${note.tilt}deg`);
+  const { underline, hand } = note.pencil;
   const name = document.createElement("span");
   name.className = "note-name";
-  name.textContent = note.gallery.name;
+  // Inline, so a name broken over two lines is underlined along each.
+  const text = document.createElement("span");
+  text.className = underline ? `note-name-text note-underline-${underline}` : "note-name-text";
+  text.textContent = note.gallery.name;
+  name.append(text);
   link.append(createScrap(note.paper), name);
-  if (note.gallery.doodle) link.append(createDoodle(note.gallery.doodle, note.doodleSide));
+  if (note.gallery.doodle) link.append(createDoodle(note.gallery.doodle, note.doodleSide, hand));
   return link;
 }
 

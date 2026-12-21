@@ -6,6 +6,7 @@ const WEAR_AND_PIN_SEED = 66;
 const NOTE_SEED = 69;
 const NOTE_PAPER_SEED = 79;
 const NOTE_TEAR_SEED = 83;
+const NOTE_PENCIL_SEED = 89;
 const FORMAT_SEED = 76;
 const NEGATIVE_SEED = 97;
 const SHORTEST_LONG_EDGE = 220;
@@ -26,6 +27,11 @@ const NOTE_RULINGS = ["lined", "blank"];
 const NOTE_TEAR_SHAPES = 3;
 /** The chance that a note's scrap is torn along two adjacent edges, a corner torn off a page, rather than along one. */
 const NOTE_CORNER_SHARE = 0.5;
+/** The chance that a gallery's name is underlined on its note. */
+const NOTE_UNDERLINE_SHARE = 0.6;
+/** The underlines drawn by css/table.css, and the `pencil-hand-<n>` filters of _includes/note-doodles.html. */
+const NOTE_UNDERLINES = 4;
+const NOTE_HANDS = 3;
 const NOTE_ACROSS_EDGES = ["top", "bottom"];
 const NOTE_DOWN_EDGES = ["left", "right"];
 /** The chance that a print next to another area's print swaps places with it. */
@@ -127,6 +133,15 @@ function paperFor(random, tearRandom) {
 }
 
 /** About one untaped print in six is held down by a pin instead: one of the pin colours, at its top centre or a top corner. */
+/**
+ * How a note is pencilled: `underline`, null when its name is not underlined, else which of the hand-drawn underlines it
+ * has, and `hand`, which wobble its doodle's strokes take.
+ */
+function pencilFor(random) {
+  const underline = random() < NOTE_UNDERLINE_SHARE ? 1 + Math.floor(random() * NOTE_UNDERLINES) : null;
+  return { underline, hand: 1 + Math.floor(random() * NOTE_HANDS) };
+}
+
 function pinFor(random, tape) {
   if (tape || random() >= PIN_SHARE) return null;
   return {
@@ -498,6 +513,7 @@ function tiltedHeight(width, height, tilt) {
  * from a fourth seeded sequence.
  * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has,
  * and its doodleSide, from the same, which side of the name its gallery's doodle lies.
+ * Its pencil, from a sequence of its own, is whether and how its name is underlined and how its doodle wobbles.
  * The middle is the square, in tile coordinates, around the tile's middle that the areas of the nearest tier fill.
  */
 export function layoutTile(photos, { scale = 1 } = {}) {
@@ -507,6 +523,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const noteRandom = createRandom(NOTE_SEED);
   const notePaperRandom = createRandom(NOTE_PAPER_SEED);
   const noteTearRandom = createRandom(NOTE_TEAR_SEED);
+  const notePencilRandom = createRandom(NOTE_PENCIL_SEED);
   const formatRandom = createRandom(FORMAT_SEED);
   const negativeRandom = createRandom(NEGATIVE_SEED);
   const galleries = shuffled(galleriesOf(photos), random).sort((a, b) => a.tier - b.tier);
@@ -546,6 +563,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       tilt: between(noteRandom, -MAX_NOTE_TILT, MAX_NOTE_TILT),
       paper: paperFor(notePaperRandom, noteTearRandom),
       doodleSide: notePaperRandom() < 0.5 ? "left" : "right",
+      pencil: pencilFor(notePencilRandom),
     };
     notes.push(note);
     const hero = heroCellOf(printCells, noteCells, random);

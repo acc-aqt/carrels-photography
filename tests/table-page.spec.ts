@@ -495,9 +495,10 @@ type Bounded = Placed & { bounds: { width: number; height: number } };
 type PlacedPrint = Bounded & { src: string; gallery: string; width: number; height: number; photoLongEdge: number; negative: boolean };
 /**
  * A gallery note, with its paper's printed pattern, its torn edges (the edge and
- * the image of the fibrous paper along it), the images masked out of its paper, whether it has a pencilled arrow, and its doodle:
- * the drawing it shows (null if none or not in the page), whether it is hidden from assistive technology, its height and which
- * side of the name it lies.
+ * the image of the fibrous paper along it), the images masked out of its paper, whether it has a pencilled arrow, its name's
+ * underline (the image under it, or "none") and its doodle: the drawing it shows (null if none or not in the page), whether it is
+ * hidden from assistive technology, its height, which side of the name it lies and the filter its strokes go through (null if
+ * none or not in the page).
  */
 type PlacedNote = Bounded & {
   path: string;
@@ -508,7 +509,11 @@ type PlacedNote = Bounded & {
   tears: { edge: string; src: string }[];
   masks: string[];
   arrow: boolean;
-  doodle: { drawing: string | null; hidden: boolean; height: number; side: "left" | "right" } | null;
+  underline: string;
+  /** Whether each line of the name gets its own underline, as it does when the name runs onto a second line. */
+  underlinedPerLine: boolean;
+  nameLines: number;
+  doodle: { drawing: string | null; hidden: boolean; height: number; side: "left" | "right"; hand: string | null } | null;
 };
 /** Every print and gallery note on one tile, with their centres in table coordinates, folded into one tile of `size`. */
 type TileMap = { size: number; prints: PlacedPrint[]; notes: PlacedNote[] };
@@ -548,11 +553,13 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
       const drawn = id ? document.getElementById(id)?.querySelector("path, circle, ellipse, rect, line, polyline") : null;
       const middle = (box: DOMRect) => box.x + box.width / 2;
       const box = doodle.getBoundingClientRect();
+      const hand = doodle.querySelector("use")?.getAttribute("filter")?.match(/^url\(#(.+)\)$/)?.[1];
       return {
         drawing: drawn ? id! : null,
         hidden: doodle.getAttribute("aria-hidden") === "true",
         height: box.height,
         side: middle(box) < middle(name.getBoundingClientRect()) ? ("left" as const) : ("right" as const),
+        hand: hand && document.getElementById(hand) instanceof SVGFilterElement ? hand : null,
       };
     };
     const notes = [...table.querySelectorAll("a")].map((note) => {
@@ -570,6 +577,9 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
         })),
         masks: paper ? [...getComputedStyle(paper).maskImage.matchAll(/url\("([^"]+)"\)/g)].map((match) => new URL(match[1]).pathname) : [],
         arrow: note.querySelector(".note-arrow") !== null,
+        underline: getComputedStyle(note.querySelector(".note-name-text")!).backgroundImage,
+        underlinedPerLine: getComputedStyle(note.querySelector(".note-name-text")!).boxDecorationBreak === "clone",
+        nameLines: new Set([...note.querySelector(".note-name-text")!.getClientRects()].map((line) => Math.round(line.top))).size,
         doodle: doodleOf(note),
       };
     });
@@ -1231,7 +1241,7 @@ test.describe("table page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
-  test("each gallery note has a pencilled doodle of its gallery's topic beside its name, left or right, hidden from assistive technology", async ({
+  test("each gallery note has a pencilled doodle of its gallery's topic beside its name, left or right, in a wobbly hand, hidden from assistive technology", async ({
     page,
   }) => {
     await openTable(page);
@@ -1245,7 +1255,22 @@ test.describe("table page on a desktop", () => {
       // A little taller than the writing (3.2rem on a desktop), so it reads as a drawing, not a letter.
       expect(note.doodle?.height, note.path).toBeGreaterThan(55);
       expect(note.doodle?.height, note.path).toBeLessThan(85);
+      expect(note.doodle?.hand, note.path).toMatch(/^pencil-hand-\d$/);
     }
+    expect(new Set(notes.map((note) => note.doodle?.hand)).size, "doodles wobble differently").toBeGreaterThanOrEqual(2);
+  });
+
+  test("some gallery notes have their name underlined by hand, in different strokes, along every line, and others not", async ({ page }) => {
+    await openTable(page);
+    const { notes } = await mapTheTile(page);
+
+    const underlined = notes.filter((note) => note.underline !== "none");
+    for (const note of underlined) expect(note.underline, note.path).toMatch(/^url\("data:image\/svg\+xml/);
+    expect(underlined.length / notes.length, "most underlined").toBeGreaterThan(0.4);
+    expect(underlined.length / notes.length, "some not underlined").toBeLessThan(0.8);
+    expect(new Set(underlined.map((note) => note.underline)).size, "different strokes").toBeGreaterThanOrEqual(3);
+    for (const note of underlined) expect(note.underlinedPerLine, note.path).toBe(true);
+    expect(notes.some((note) => note.nameLines > 1), "a name broken over two lines").toBe(true);
   });
 
   test("areas lie apart: neighbouring prints of two galleries lie further apart than those of one gallery", async ({ page }) => {
@@ -1893,22 +1918,19 @@ test.describe("table page on a desktop", () => {
     await expect(liftedPrint(page).locator("figcaption")).toHaveText(`${photo.galleryName} →`);
   });
 
-  test("gallery notes are pencilled large and dark, and underlined", async ({ page }) => {
+  test("gallery notes are pencilled large and dark", async ({ page }) => {
     await openTable(page);
     await noteInView(page);
     const note = await table(page).evaluate((table) => {
       const note = table.querySelector("a")!;
-      const name = note.querySelector(".note-name");
       return {
         fontSize: parseFloat(getComputedStyle(note).fontSize),
         colour: getComputedStyle(note).color.match(/[\d.]+/g)!.slice(0, 3).map(Number),
-        underline: name ? getComputedStyle(name).backgroundImage : "none",
       };
     });
 
     expect(note.fontSize).toBeGreaterThanOrEqual(50);
     expect(Math.max(...note.colour)).toBeLessThan(0x40);
-    expect(note.underline).toMatch(/^url\(/);
   });
 
   test("clicking a gallery note opens its gallery, and so does a movement of a few pixels", async ({ page }) => {

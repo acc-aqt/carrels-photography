@@ -1,8 +1,23 @@
 {%- comment %}
   The pencil doodles beside the gallery names on the table's notes, one per `doodle` in _data/portfolio.json
   (js/table/chunks.js shows `#doodle-<doodle>`). Each is drawn in a 32 × 32 box; css/table.css gives them the pencil.
+  Each note's doodle goes through one of the `pencil-hand-<n>` filters, which wobble its straight strokes as a hand would,
+  each a little differently.
 {% endcomment %}
 <svg class="note-doodles" aria-hidden="true" focusable="false">
+  <filter id="pencil-hand-1" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="3" />
+    <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+  <filter id="pencil-hand-2" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="11" />
+    <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+  <filter id="pencil-hand-3" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="27" />
+    <feDisplacementMap in="SourceGraphic" scale="1.8" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+
   <symbol id="doodle-colosseum" viewBox="0 0 32 32">
     <path d="M2.5 27.2C11 26.8 21 26.9 29.6 27.3" />
     <path d="M4 27V9.3C10 7.8 17 7.7 22.2 8.6V12.4L25.8 12.9V16.3L29 16.8V27" />
