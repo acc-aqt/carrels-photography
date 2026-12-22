@@ -72,6 +72,9 @@ const MARK_CORNERS = ["top-right", "bottom-right", "bottom-left"];
 /** The chance that a mark is in red grease pencil; the rest are white on the photo, black in a corner. */
 const MARK_RED_SHARE = 0.75;
 const MAX_MARK_TILT = 25;
+/** A circle's width, as a share of its print's, and its greatest height, as a share of its print's; it is 4:3 (css/table.css). */
+const MARK_CIRCLE_WIDTH = 0.4;
+const MARK_CIRCLE_MAX_HEIGHT = 0.6;
 const INSTANT_SHARE = 1 / 6;
 const NEGATIVE_SHARE = 1 / 3;
 const DECKLE_SHARE = 1 / 7;
@@ -152,9 +155,10 @@ function pencilFor(random) {
 
 /**
  * About one print in twelve is marked in grease pencil: a loose circle round part of its photo, never on a hero print,
- * whose photo it would spoil, or a tick or star in one of its corners; mostly red, at a slant.
+ * whose photo it would spoil, or a tick or star in one of its corners; mostly red, at a slant. A circle is sized by the
+ * print's shorter side, as a share of its width (`size`), so it stays within a panorama too.
  */
-function markFor(random, role) {
+function markFor(random, role, photo) {
   if (random() >= MARK_SHARE) return null;
   const circle = role !== "hero" && random() < 0.5;
   const red = random() < MARK_RED_SHARE;
@@ -165,6 +169,8 @@ function markFor(random, role) {
       colour: red ? "red" : "white",
       x: between(random, 0.35, 0.65),
       y: between(random, 0.35, 0.65),
+      // By the photo's shape: on a wide print, whose frame adds more to its height than to its width, it is safely smaller.
+      size: Math.min(MARK_CIRCLE_WIDTH, (MARK_CIRCLE_MAX_HEIGHT * (4 / 3) * photo.height) / photo.width),
       tilt,
     };
   }
@@ -637,7 +643,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     const tear = tearFor(wearAndPinRandom);
     const pin = pinFor(wearAndPinRandom, tape);
     const format = formatFor(formatRandom, negativeRandom, deckleRandom, occupant.photo, occupant.role);
-    const mark = markFor(markRandom, occupant.role);
+    const mark = markFor(markRandom, occupant.role, occupant.photo);
     const stamp = stampFor(stampRandom, occupant.photo);
     const placed = placeInCell(occupant, column, row, format);
     // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.

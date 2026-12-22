@@ -643,7 +643,7 @@ body:has(.lift-layer.is-active) header {
 }
 
 /* A grease-pencil mark drawn on the print, a stroke of translucent wax in its colour, masked by the shape of the mark:
-   two passes of the stroke, one broken, so the wax lies unevenly. Sized by the print's width, so it shrinks with it. */
+   two passes of the stroke, one broken, so the wax lies unevenly. Sized by the print, so it shrinks with it. */
 .mark {
   position: absolute;
   width: 16%;
@@ -666,9 +666,9 @@ body:has(.lift-layer.is-active) header {
   --mark-colour: rgb(34 31 29 / 0.88);
 }
 
+/* A circle's width is set by js/table/print.js, by the print's shorter side. */
 .mark-circle-1,
 .mark-circle-2 {
-  width: 40%;
   aspect-ratio: 4 / 3;
 }
 

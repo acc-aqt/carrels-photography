@@ -1809,6 +1809,38 @@ test.describe("table page on a desktop", () => {
     expect(colours.filter((colour) => colour === "red").length / colours.length).toBeGreaterThan(0.5);
   });
 
+  test("a grease-pencil circle stays within its print, even on a panorama", async ({ page }) => {
+    // Every photo on the table as wide as the widest panorama, 4.7:1.
+    await page.route("**/table/", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/"width": \d+, "height": \d+/g, '"width": 4700, "height": 1000');
+      await route.fulfill({ response, body });
+    });
+    await openTable(page);
+    const circles = page.locator(".light-table .print:has(.mark[class*='mark-circle'])");
+    await expect.poll(() => circles.count()).toBeGreaterThan(0);
+
+    // Where each circle reaches on its print, untilted, as shares of its print's width and height.
+    const reaches = await circles.evaluateAll((prints) =>
+      prints.map((print) => {
+        const mark = print.querySelector(".mark") as HTMLElement;
+        const [width, height] = [(print as HTMLElement).offsetWidth, (print as HTMLElement).offsetHeight];
+        return {
+          left: (mark.offsetLeft - mark.offsetWidth / 2) / width,
+          right: (mark.offsetLeft + mark.offsetWidth / 2) / width,
+          top: (mark.offsetTop - mark.offsetHeight / 2) / height,
+          bottom: (mark.offsetTop + mark.offsetHeight / 2) / height,
+        };
+      }),
+    );
+    for (const reach of reaches) {
+      expect(reach.left).toBeGreaterThanOrEqual(0);
+      expect(reach.right).toBeLessThanOrEqual(1);
+      expect(reach.top).toBeGreaterThanOrEqual(0);
+      expect(reach.bottom).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("about 1 photo in 18 that is not analog carries its camera's date stamp, dated in the photo's year", async ({ page }) => {
     await openTable(page);
     const wear = await wearAndPinsAcrossTheTile(page);
