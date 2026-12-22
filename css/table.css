@@ -332,6 +332,52 @@ body:has(.lift-layer.is-active) header {
   --paper: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
 }
 
+/* A deckle-edge print's creamier paper, cut by the deckle into a small, even wave all round, its corners a little
+   rounded: a row of waves along each edge, from crest to crest, on the paper within them. The waves are as large on
+   every print, as from one cutter, and grow with a lifted print (js/table/lift.js). */
+.print-deckle,
+.lifted-print-deckle {
+  --paper: hsl(40deg calc(35% + 30% * var(--tone)) calc(96% - 3% * var(--tone)));
+  --deckle-depth: calc(1.4px * var(--print-scale) * var(--lift-scale, 1));
+  --deckle-row: calc(5 * var(--deckle-depth)) var(--deckle-depth);
+  --deckle-column: var(--deckle-depth) calc(5 * var(--deckle-depth));
+  --deckle-edge:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 2' preserveAspectRatio='none'%3E%3Cpath d='M0 0H1.6C2.6 0 2.4 2 3.4 2H4.6C5.6 2 5.4 0 6.4 0H8V2H0Z'/%3E%3C/svg%3E")
+      top / var(--deckle-row) round no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 2' preserveAspectRatio='none'%3E%3Cpath d='M0 2H1.6C2.6 2 2.4 0 3.4 0H4.6C5.6 0 5.4 2 6.4 2H8V0H0Z'/%3E%3C/svg%3E")
+      bottom / var(--deckle-row) round no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 8' preserveAspectRatio='none'%3E%3Cpath d='M0 0V1.6C0 2.6 2 2.4 2 3.4V4.6C2 5.6 0 5.4 0 6.4V8H2V0Z'/%3E%3C/svg%3E")
+      left / var(--deckle-column) no-repeat round,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 8' preserveAspectRatio='none'%3E%3Cpath d='M2 0V1.6C2 2.6 0 2.4 0 3.4V4.6C0 5.6 2 5.4 2 6.4V8H0V0Z'/%3E%3C/svg%3E")
+      right / var(--deckle-column) no-repeat round,
+    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--deckle-depth)) calc(100% - 2 * var(--deckle-depth)) no-repeat;
+}
+
+/* On the table its paper lies beneath the photo, so the photo and its focus ring stay whole, and its shadow is cast
+   by what shows, waves and all: the print's layered shadow, as drop shadows. */
+.print-deckle {
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.25))
+    drop-shadow(calc(0.25 * var(--shadow-x)) calc(0.25 * var(--shadow-y)) calc(2px + 4px * var(--elevation)) rgb(0 0 0 / 0.16))
+    drop-shadow(var(--shadow-x) var(--shadow-y) calc(6px + 22px * var(--elevation)) rgb(0 0 0 / calc(0.12 + 0.06 * var(--elevation))));
+}
+
+.print-deckle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paper);
+}
+
+.print-deckle::before,
+.print-deckle::after,
+.lifted-print-deckle .lifted-photo {
+  border-radius: calc(2 * var(--deckle-depth));
+  mask: var(--deckle-edge);
+}
+
 /* A negative is a single frame of film lying on the table, without paper: its photo lies whole in its frame's
    shape, on black where it is cropped, as on the Analog page, and it and the film are turned negative by the filter
    of its film's process (_layouts/table.html). */
@@ -648,6 +694,12 @@ body:has(.lift-layer.is-active) header {
       var(--shadow-x) var(--shadow-y) calc(4px + 14px * var(--elevation)) rgb(0 0 0 / calc(0.14 + 0.06 * var(--elevation)));
   }
 
+  .print-deckle {
+    box-shadow: none;
+    filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.25))
+      drop-shadow(var(--shadow-x) var(--shadow-y) calc(4px + 14px * var(--elevation)) rgb(0 0 0 / calc(0.14 + 0.06 * var(--elevation))));
+  }
+
   .print::after {
     content: none;
   }
@@ -774,6 +826,11 @@ body:has(.lift-layer.is-active) header {
   max-width: none;
   background: var(--paper);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 24px 48px rgba(0, 0, 0, 0.3);
+}
+
+/* Lifted, a deckle-edge print's photo and paper are cut to its edge together, and the paper casts the shadow. */
+.lifted-print-deckle .lifted-paper {
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.25)) drop-shadow(0 24px 48px rgba(0, 0, 0, 0.3));
 }
 
 .lifted-print-negative .lifted-photo,

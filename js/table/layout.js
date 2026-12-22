@@ -10,6 +10,7 @@ const NOTE_PENCIL_SEED = 89;
 const FORMAT_SEED = 76;
 const NEGATIVE_SEED = 97;
 const MARK_SEED = 101;
+const DECKLE_SEED = 127;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 /** The pixels to a millimetre that make the average print a 6×4 in one, 152 mm long, for negatives true to scale beside it. */
@@ -72,6 +73,7 @@ const MARK_RED_SHARE = 0.75;
 const MAX_MARK_TILT = 25;
 const INSTANT_SHARE = 1 / 6;
 const NEGATIVE_SHARE = 1 / 3;
+const DECKLE_SHARE = 1 / 7;
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
 function createRandom(seed) {
@@ -181,14 +183,16 @@ function pinFor(random, tape) {
 
 /**
  * About one analog photo in three is a negative, never a hero print, and the others are paper prints; of the photos
- * that are not analog, about one in six is an instant print and the rest paper prints. Every print takes a number
- * from `random` and one from `negativeRandom`, so which photos are analog, or heroes, never changes another print's format.
+ * that are not analog, about one in six is an instant print and the rest paper prints. About one paper print in seven,
+ * analog or not, is a deckle-edge print. Every print takes a number from `random`, one from `negativeRandom` and one
+ * from `deckleRandom`, so which photos are analog, or heroes, never changes another print's format.
  */
-function formatFor(random, negativeRandom, photo, role) {
+function formatFor(random, negativeRandom, deckleRandom, photo, role) {
   const instant = random() < INSTANT_SHARE;
   const negative = negativeRandom() < NEGATIVE_SHARE;
-  if (!photo.format) return instant ? "instant" : "paper";
-  return negative && role !== "hero" ? "negative" : "paper";
+  const paper = deckleRandom() < DECKLE_SHARE ? "deckle" : "paper";
+  if (!photo.format) return instant ? "instant" : paper;
+  return negative && role !== "hero" ? "negative" : paper;
 }
 
 /** The galleries of `photos`, in order of their first photo, each with its photos and its tier, 2 unless set. */
@@ -518,10 +522,10 @@ function tiltedHeight(width, height, tilt) {
  * They come from a third seeded sequence, so they never change anything above.
  * Its mark, from a sequence of its own, chosen by its role, is null or the grease-pencil mark drawn on it: a circle round the point x, y
  * of the print, as shares of its width and height, or a tick or star in one of its corners; in a colour, at a tilt.
- * Its format, "paper", "instant" or "negative", is its print format, from a seeded sequence of its own,
- * so it changes nothing above but how far an instant hero print lies from its note, and a negative's size;
- * a negative has no tape, tear, pin or mark. Its width and height are its photo area's: the photo's,
- * or a negative's frame, true to scale beside the prints.
+ * Its format, "paper", "deckle", "instant" or "negative", is its print format, from a seeded sequence of its own,
+ * so it changes nothing above but how far an instant or deckle-edge hero print lies from its note, and a negative's size;
+ * a negative has no tape, tear, pin or mark, and a deckle-edge print no tape or tear. Its width and height are its
+ * photo area's: the photo's, or a negative's frame, true to scale beside the prints.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
  * from a fourth seeded sequence.
  * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has,
@@ -539,6 +543,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const formatRandom = createRandom(FORMAT_SEED);
   const negativeRandom = createRandom(NEGATIVE_SEED);
   const markRandom = createRandom(MARK_SEED);
+  const deckleRandom = createRandom(DECKLE_SEED);
   const galleries = shuffled(galleriesOf(photos), random).sort((a, b) => a.tier - b.tier);
   const columns = Math.ceil(Math.sqrt(photos.length + NOTE_CELLS * galleries.length));
   const cellSize = CELL_SIZE * scale;
@@ -607,7 +612,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     if (wearAndPinRandom() < FORMER_CREASE_SHARE) wearAndPinRandom();
     const tear = tearFor(wearAndPinRandom);
     const pin = pinFor(wearAndPinRandom, tape);
-    const format = formatFor(formatRandom, negativeRandom, occupant.photo, occupant.role);
+    const format = formatFor(formatRandom, negativeRandom, deckleRandom, occupant.photo, occupant.role);
     const mark = markFor(markRandom, occupant.role);
     const placed = placeInCell(occupant, column, row, format);
     // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.
@@ -620,8 +625,10 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       y: modulo(placed.y, size),
       elevation,
       tone,
-      tape: isNegative ? null : tape,
-      tear: isNegative ? null : tear,
+      // A deckle-edge print casts its shadow with a filter that would shadow tape hanging past it too.
+      tape: isNegative || format === "deckle" ? null : tape,
+      // A deckle cutter's wavy edge leaves no straight edge to tear along.
+      tear: isNegative || format === "deckle" ? null : tear,
       pin: isNegative ? null : pin,
       mark: isNegative ? null : mark,
       format,

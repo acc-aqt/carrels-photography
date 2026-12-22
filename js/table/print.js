@@ -1,9 +1,10 @@
 /**
- * The frame around the photo of a paper or instant print, on each side, as a share of the photo's width:
- * an even paper border, or an instant print's narrow sides and top and thick bottom.
+ * The frame around the photo of a paper, deckle-edge or instant print, on each side, as a share of the photo's width:
+ * an even paper border, a deckle-edge print's a little wider, or an instant print's narrow sides and top and thick bottom.
  */
 const FRAMES = {
   paper: { top: 0.04, side: 0.04, bottom: 0.04 },
+  deckle: { top: 0.055, side: 0.055, bottom: 0.055 },
   instant: { top: 0.06, side: 0.06, bottom: 0.22 },
 };
 
