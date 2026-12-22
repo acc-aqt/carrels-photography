@@ -4,6 +4,12 @@
    Shared site base
    ========================================================= */
 
+@font-face {
+  font-family: "Carrels Hand";
+  src: url("/fonts/CarrelsHand.woff2") format("woff2");
+  font-display: swap;
+}
+
    :root {
     --page-x: 10px;
     --header-h: 60px;

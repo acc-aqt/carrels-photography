@@ -167,9 +167,11 @@
     gap: 2px;
     margin: 0;
     color: var(--note-ink);
-    font-family: "Reenie Beanie", "Bradley Hand", cursive;
+    font-family: "Carrels Hand", "Bradley Hand", cursive;
     font-size: 26px;
     line-height: 0.9;
+    /* Carrels Hand writes wide for its size: this shrinks the letters, not the heart sized in em, to the width the notes are laid out for. */
+    font-size-adjust: 0.37;
     white-space: nowrap;
     transform: rotate(var(--note-tilt, 0deg));
 }

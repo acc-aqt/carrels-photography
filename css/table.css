@@ -150,9 +150,11 @@ body:has(.lift-layer.is-active) header {
   width: max-content;
   padding: 0.22em 0.42em 0.18em;
   color: var(--pencil);
-  font-family: "Reenie Beanie", "Bradley Hand", cursive;
+  font-family: "Carrels Hand", "Bradley Hand", cursive;
   font-size: calc(3.2rem * var(--print-scale));
   line-height: 0.95;
+  /* Carrels Hand writes wide for its size: this shrinks the letters, not the scrap, doodle and underline sized in em, to the width the notes are laid out for. */
+  font-size-adjust: 0.37;
   text-align: center;
   text-decoration: none;
   text-shadow: 0 0 0.6px rgb(46 45 43 / 0.5);
