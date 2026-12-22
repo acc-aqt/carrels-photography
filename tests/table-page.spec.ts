@@ -215,8 +215,12 @@ function liftedPrint(page: Page) {
  * Lifts an upright print and checks that it and its caption lie clear of the header, centred in the view below it.
  * Upright prints are the tallest when lifted, so they come closest to the header.
  */
-async function expectLiftedPrintClearOfHeader(page: Page, lift: (point: { x: number; y: number }) => Promise<void>) {
-  const { point } = await printPoint(page, (photo) => photo.height > photo.width);
+async function expectLiftedPrintClearOfHeader(
+  page: Page,
+  lift: (point: { x: number; y: number }) => Promise<void>,
+  wanted: (photo: ReturnType<typeof photoOf>) => boolean = () => true,
+) {
+  const { point } = await printPoint(page, (photo) => photo.height > photo.width && wanted(photo));
   await lift(point);
   await liftFinished(page);
 
@@ -2946,6 +2950,15 @@ test.describe("table page on a phone", () => {
   test("a tapped print and its caption lie clear of the header, centred in the view below it", async ({ page }) => {
     await openTable(page);
     await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y));
+  });
+
+  test("on a narrow phone, a tapped print with a long title lies clear of the header with its caption on two lines", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openTable(page);
+    await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y), (photo) => photo.title.length > 40);
+    const caption = liftedPrint(page).locator("figcaption");
+    const lineHeight = await caption.evaluate((caption) => parseFloat(getComputedStyle(caption).fontSize));
+    expect((await caption.boundingBox())!.height).toBeGreaterThan(2 * lineHeight);
   });
 
   test("tapping a print lifts it to about the width of the screen", async ({ page }) => {
