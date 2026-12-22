@@ -300,15 +300,21 @@ type WearAndPin = {
   /** Where the pin's head is, as fractions of the print's width and height from its top left. */
   pin: { src: string; x: number; y: number } | null;
   taped: boolean;
+  /** The grease-pencil mark drawn on it, as its shape and colour, such as "circle-1 red". */
+  mark: string | null;
   negative: boolean;
 };
 
-/** Every print in the page with its wear (its tear), pin and tape, if any. */
+/** Every print in the page with its wear (its tear), pin, tape and grease-pencil mark, if any. */
 async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
   return table(page)
     .getByRole("img")
     .evaluateAll((images) => {
       const path = (image: Element) => decodeURI(new URL((image as HTMLImageElement).src).pathname);
+      const markOf = (parent: Element) => {
+        const mark = parent.querySelector(".mark");
+        return mark && [...mark.classList].filter((name) => name !== "mark").map((name) => name.slice("mark-".length)).join(" ");
+      };
       const edgeOf = (part: HTMLElement, print: HTMLElement) => {
         const at = (offset: number, position: number) => Math.abs(offset - position) <= 1;
         if (part.offsetWidth > part.offsetHeight) {
@@ -332,6 +338,7 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
           tornLength: tear && Math.max((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
           pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
           taped: print.querySelector(".tape") !== null,
+          mark: markOf(print),
           negative: print.classList.contains("print-negative"),
         };
       });
@@ -883,13 +890,15 @@ const pastPinnedEdge: SpotFinder<Spot> = (page) =>
     }),
   );
 
-/** The lifted print's tear, like those of a print on the table, and whether it has a pin or tape. */
+/** The lifted print's tear and grease-pencil mark, like those of a print on the table, and whether it has a pin or tape. */
 async function liftedWear(page: Page) {
   return liftedPrint(page).evaluate((figure) => {
     const tear = figure.querySelector(".tear") as HTMLImageElement | null;
     const photo = figure.querySelector("img:not([aria-hidden])")!;
+    const mark = figure.querySelector(".mark");
     return {
       tear: tear && { src: decodeURI(new URL(tear.src).pathname), mask: getComputedStyle(photo).maskImage },
+      mark: mark && [...mark.classList].filter((name) => name !== "mark").map((name) => name.slice("mark-".length)).join(" "),
       pinned: figure.querySelector(".pin") !== null,
       taped: figure.querySelector(".tape") !== null,
     };
@@ -1655,6 +1664,20 @@ test.describe("table page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
+  test("about 1 print in 12 is marked in grease pencil, mostly red, in different marks, never a negative", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const marked = wear.filter((print) => print.mark);
+    expect(wear.length).toBeGreaterThan(300);
+    expect(marked.length / wear.length).toBeGreaterThan(0.05);
+    expect(marked.length / wear.length).toBeLessThan(0.12);
+    expect(marked.filter((print) => print.negative)).toEqual([]);
+    const [shapes, colours] = [0, 1].map((part) => marked.map((print) => print.mark!.split(" ")[part]));
+    expect(new Set(shapes).size).toBeGreaterThanOrEqual(3);
+    expect(colours.filter((colour) => colour === "red").length / colours.length).toBeGreaterThan(0.5);
+  });
+
   test("a tear is as long on every edge of every print, instant and analog paper prints too: 0.4 of its width", async ({ page }) => {
     await openTable(page);
     const wearAndFrames = async (page: Page) => {
@@ -1685,7 +1708,10 @@ test.describe("table page on a desktop", () => {
     expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
   });
 
-  for (const [what, selector] of [["a pin", ".pin"]] as const) {
+  for (const [what, selector] of [
+    ["a pin", ".pin"],
+    ["a grease-pencil mark", ".mark"],
+  ] as const) {
     test(`clicking or dragging over ${what} still lifts the print or pans`, async ({ page }) => {
       await openTable(page);
       const { point, src } = await searchTable(page, selector, onPart(selector));
@@ -1719,7 +1745,7 @@ test.describe("table page on a desktop", () => {
       await page.mouse.click(point.x, point.y);
       await liftFinished(page);
 
-      expect(await liftedWear(page), src).toEqual({ tear: onTable.tear, pinned: false, taped: false });
+      expect(await liftedWear(page), src).toEqual({ tear: onTable.tear, mark: onTable.mark, pinned: false, taped: false });
       await page.keyboard.press("Escape");
       await expect(liftedPrint(page)).toBeHidden();
     }
@@ -1886,14 +1912,41 @@ test.describe("table page on a desktop", () => {
     await page.mouse.click(point.x, point.y);
     await liftFinished(page);
 
-    expect(await liftedWear(page)).toEqual({ tear: onTable.tear, pinned: false, taped: false });
+    expect(await liftedWear(page)).toEqual({ tear: onTable.tear, mark: onTable.mark, pinned: false, taped: false });
   });
 
-  test("wear and pins are hidden from assistive technology", async ({ page }) => {
+  test("a lifted print keeps its grease-pencil mark, in the same place on the print", async ({ page }) => {
+    await openTable(page);
+    const selector = ".print:has(.mark)";
+    const { point, src } = await searchTable(page, "marked print", atCentreOf(selector), { down: 400 });
+    const onTable = (await renderedWearAndPins(page)).find((print) => print.src === src)!;
+    const placeOnTable = await table(page)
+      .locator(".print:has(.mark)")
+      .evaluateAll((elements, src) => {
+        const print = elements.find((print) => decodeURI(new URL(print.querySelector("img")!.src).pathname) === src) as HTMLElement;
+        const mark = print.querySelector(".mark") as HTMLElement;
+        return { x: mark.offsetLeft / print.offsetWidth, y: mark.offsetTop / print.offsetHeight, size: mark.offsetWidth / print.offsetWidth };
+      }, src);
+
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    expect((await liftedWear(page)).mark, src).toBe(onTable.mark);
+    const placeLifted = await liftedPrint(page)
+      .locator(".mark")
+      .evaluate((mark: HTMLElement) => {
+        const paper = mark.closest(".lifted-paper")!.querySelector(".lifted-photo") as HTMLElement;
+        return { x: mark.offsetLeft / paper.offsetWidth, y: mark.offsetTop / paper.offsetHeight, size: mark.offsetWidth / paper.offsetWidth };
+      });
+    for (const key of ["x", "y", "size"] as const) expect(placeLifted[key], key).toBeCloseTo(placeOnTable[key], 1);
+  });
+
+  test("wear, pins and grease-pencil marks are hidden from assistive technology", async ({ page }) => {
     await openTable(page);
     await wearAndPinsAcrossTheTile(page);
 
-    expect(await table(page).locator(".tear, .pin").count()).toBeGreaterThan(0);
+    expect(await table(page).locator(".tear, .pin, .mark").count()).toBeGreaterThan(0);
+    expect(await table(page).locator(".mark:not([aria-hidden='true'])").count()).toBe(0);
     expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
   });
 

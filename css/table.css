@@ -573,6 +573,74 @@ body:has(.lift-layer.is-active) header {
   margin-left: -7%;
 }
 
+/* A grease-pencil mark drawn on the print, a stroke of translucent wax in its colour, masked by the shape of the mark:
+   two passes of the stroke, one broken, so the wax lies unevenly. Sized by the print's width, so it shrinks with it. */
+.mark {
+  position: absolute;
+  width: 16%;
+  aspect-ratio: 1;
+  background: var(--mark-colour);
+  mask: var(--mark-shape) center / 100% 100% no-repeat;
+  transform: translate(var(--mark-shift-x, -50%), var(--mark-shift-y, -50%)) rotate(var(--mark-tilt));
+  pointer-events: none;
+}
+
+.mark-red {
+  --mark-colour: rgb(200 50 42 / 0.92);
+}
+
+.mark-white {
+  --mark-colour: rgb(250 248 240 / 0.9);
+}
+
+.mark-black {
+  --mark-colour: rgb(34 31 29 / 0.88);
+}
+
+.mark-circle-1,
+.mark-circle-2 {
+  width: 40%;
+  aspect-ratio: 4 / 3;
+}
+
+.mark-circle-1 {
+  --mark-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cpath d='M30 28C48 11 88 8 106 26C120 42 110 72 74 81C40 89 12 78 10 55C8 36 24 20 52 12C68 8 84 6 100 5' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='5.5' opacity='.55'/%3E%3Cpath d='M30 28C48 11 88 8 106 26C120 42 110 72 74 81C40 89 12 78 10 55C8 36 24 20 52 12C68 8 84 6 100 5' transform='translate(.8 -.5)' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='4.1' stroke-dasharray='11 1.6 17 2.4 7 1.2' opacity='.6'/%3E%3Cpath d='M30 28C48 11 88 8 106 26C120 42 110 72 74 81C40 89 12 78 10 55C8 36 24 20 52 12C68 8 84 6 100 5' transform='translate(-.6 .7)' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.8' stroke-dasharray='4 2.2 9 1.4 2 2.8' opacity='.55'/%3E%3C/svg%3E");
+}
+
+.mark-circle-2 {
+  --mark-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cpath d='M44 80C16 74 4 46 20 27C38 6 92 5 108 25C122 43 110 74 72 82C54 86 36 84 20 76' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='5.5' opacity='.55'/%3E%3Cpath d='M44 80C16 74 4 46 20 27C38 6 92 5 108 25C122 43 110 74 72 82C54 86 36 84 20 76' transform='translate(.8 -.5)' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='4.1' stroke-dasharray='11 1.6 17 2.4 7 1.2' opacity='.6'/%3E%3Cpath d='M44 80C16 74 4 46 20 27C38 6 92 5 108 25C122 43 110 74 72 82C54 86 36 84 20 76' transform='translate(-.6 .7)' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.8' stroke-dasharray='4 2.2 9 1.4 2 2.8' opacity='.55'/%3E%3C/svg%3E");
+}
+
+.mark-tick {
+  --mark-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M6 20C9 22 12 26 15 33C19 22 25 12 35 5' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='5.5' opacity='.55'/%3E%3Cpath d='M6 20C9 22 12 26 15 33C19 22 25 12 35 5' transform='translate(.8 -.5)' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='4.1' stroke-dasharray='11 1.6 17 2.4 7 1.2' opacity='.6'/%3E%3Cpath d='M6 20C9 22 12 26 15 33C19 22 25 12 35 5' transform='translate(-.6 .7)' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.8' stroke-dasharray='4 2.2 9 1.4 2 2.8' opacity='.55'/%3E%3C/svg%3E");
+}
+
+.mark-star {
+  --mark-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M9 34C12 24 16 13 20 4C23 14 27 23 31 33C24 27 14 20 4 14C15 14 25 15 36 13C27 21 19 27 10 33' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='3.6' opacity='.55'/%3E%3Cpath d='M9 34C12 24 16 13 20 4C23 14 27 23 31 33C24 27 14 20 4 14C15 14 25 15 36 13C27 21 19 27 10 33' transform='translate(.8 -.5)' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.7' stroke-dasharray='11 1.6 17 2.4 7 1.2' opacity='.6'/%3E%3Cpath d='M9 34C12 24 16 13 20 4C23 14 27 23 31 33C24 27 14 20 4 14C15 14 25 15 36 13C27 21 19 27 10 33' transform='translate(-.6 .7)' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' stroke-dasharray='4 2.2 9 1.4 2 2.8' opacity='.55'/%3E%3C/svg%3E");
+}
+
+/* A tick or star lies in a corner, a little in from its edges. */
+.mark-top-right {
+  top: 0;
+  left: 100%;
+  --mark-shift-x: -115%;
+  --mark-shift-y: 15%;
+}
+
+.mark-bottom-right {
+  top: 100%;
+  left: 100%;
+  --mark-shift-x: -115%;
+  --mark-shift-y: -115%;
+}
+
+.mark-bottom-left {
+  top: 100%;
+  left: 0;
+  --mark-shift-x: 15%;
+  --mark-shift-y: -115%;
+}
+
 @media (max-width: 767px) {
   .print {
     box-shadow:

@@ -1,5 +1,5 @@
 import { createFilm, sizeFilm } from "./film.js";
-import { createDecoration, sizePrint } from "./print.js";
+import { createDecoration, createMark, sizePrint } from "./print.js";
 import { addWear } from "./wear.js";
 
 const CELLS_PER_CHUNK = 3;
@@ -79,6 +79,7 @@ function createPrint(placement, chunkLeft, chunkTop) {
     print.append(film);
   }
   addWear(print, placement);
+  if (placement.mark) print.append(createMark(placement.mark));
   if (placement.tape) print.append(createTape(placement.tape));
   if (placement.pin) print.append(createPin(placement.pin));
   placements.set(print, placement);

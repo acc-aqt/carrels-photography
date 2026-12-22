@@ -99,3 +99,13 @@ export function createDecoration(className, src) {
   image.src = src;
   return image;
 }
+
+/** A placement's grease-pencil mark, drawn by css/table.css: a circle round a point of the print, or a tick or star in a corner. */
+export function createMark({ shape, colour, corner, x, y, tilt }) {
+  const mark = document.createElement("span");
+  mark.className = corner ? `mark mark-${shape} mark-${colour} mark-${corner}` : `mark mark-${shape} mark-${colour}`;
+  mark.setAttribute("aria-hidden", "true");
+  mark.style.setProperty("--mark-tilt", `${tilt}deg`);
+  if (!corner) Object.assign(mark.style, { left: `${x * 100}%`, top: `${y * 100}%` });
+  return mark;
+}
