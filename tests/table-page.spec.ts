@@ -1162,7 +1162,7 @@ test.describe("table page on a desktop", () => {
     for (const gallery of galleriesOnTable) {
       const note = notes.find((candidate) => candidate.path === `/${gallery.slug}/`)!;
       expect(note.text, gallery.slug).toBe(gallery.name);
-      expect(note.font, gallery.slug).toMatch(/^"Reenie Beanie"/);
+      expect(note.font, gallery.slug).toMatch(/^"Carrels Hand"/);
 
       // A note keeps two cells free of prints: 460 × 230 px on a desktop.
       const printsInItsCells = prints.filter((print) => {
