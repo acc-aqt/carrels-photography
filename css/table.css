@@ -328,10 +328,10 @@ body:has(.lift-layer.is-active) header {
     filter 0.4s ease-out;
 }
 
-/* It rises after a moment's hover, so prints the pointer only crosses stay put, but never while the table is dragged
-   or dimmed behind a lifted print. Untilted, so the risen print still lies under the pointer wherever it rose. */
+/* It rises after a moment's hover, so prints the pointer only crosses stay put, but never while the table is dragged,
+   glides on after a fling, or is dimmed behind a lifted print. Untilted, so the risen print still lies under the pointer wherever it rose. */
 @media (hover: hover) and (pointer: fine) {
-  body:not(:has(.lift-layer.is-active)) .light-table:not(.is-dragged) .print.is-loaded:hover {
+  body:not(:has(.lift-layer.is-active)) .light-table:not(.is-dragged, .is-gliding) .print.is-loaded:hover {
     --rise: 1;
     transition-duration: 0.4s, 0.18s, 0.18s, 0.18s;
     transition-delay: 0s, 60ms, 60ms, 60ms;

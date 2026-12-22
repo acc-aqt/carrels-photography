@@ -2575,6 +2575,34 @@ test.describe("table page on a desktop", () => {
     expect(dragged.scale).toBeCloseTo(1, 3);
   });
 
+  test("a print gliding under a still pointer does not rise while the table carries on after a fling", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    // Let go over a print, from whichever side has room in the view.
+    const by = point.x < 640 ? -200 : 200;
+    await fling(page, { x: point.x - by, y: point.y }, { x: by, y: 0 });
+    // While the table glides on, how large each print under the pointer shows, frame by frame.
+    const scales = await page.evaluate(async () => {
+      const grain = document.querySelector<HTMLElement>(".table-grain")!;
+      const scales: number[] = [];
+      for (let still = 0, last = ""; still < 3; ) {
+        await new Promise(requestAnimationFrame);
+        still = grain.style.transform === last ? still + 1 : 0;
+        last = grain.style.transform;
+        if (still > 0) continue;
+        for (const print of document.querySelectorAll(".light-table .print:hover")) {
+          const matrix = new DOMMatrix(getComputedStyle(print).transform);
+          scales.push(Math.hypot(matrix.a, matrix.b));
+        }
+      }
+      return scales;
+    });
+
+    expect(scales.length).toBeGreaterThan(0);
+    for (const scale of scales) expect(scale).toBeCloseTo(1, 3);
+  });
+
   test("a risen print lifts from where it lies, at its risen size", async ({ page }) => {
     await openTable(page);
     const { point } = await printPoint(page, () => true);
