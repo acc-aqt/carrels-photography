@@ -129,8 +129,10 @@ export function createLift(table, { zoom }) {
     const scale = (liftedPrint.source.offsetWidth * zoom()) / liftedPrint.image.offsetWidth;
     const dx = from.x + from.width / 2 - (to.x + to.width / 2);
     const dy = from.y + from.height / 2 - (to.y + to.height / 2);
+    // As large as the print shows on the table, risen under the pointer or not.
+    const shown = new DOMMatrix(getComputedStyle(liftedPrint.source).transform);
     const onTable = {
-      transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale})`,
+      transform: `translate(${dx}px, ${dy}px) rotate(${liftedPrint.placement.tilt}deg) scale(${scale * Math.hypot(shown.a, shown.b)})`,
       // The print's shadow as it shows on the table, zoomed with it.
       boxShadow: unscaledShadow(getComputedStyle(liftedPrint.source).boxShadow, scale / zoom()),
     };
