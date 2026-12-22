@@ -37,7 +37,7 @@ A square region of the table that appears or disappears as a unit as the visitor
 _Avoid_: Block, cell, region
 
 **Print**:
-One photo on the table, with the border of its print format, tilt and height above the table (`elevation` in code), which decides what it lies on top of and how long and soft its shadow is; about one print in ten is held down by tape and about one in six of the others by a pin, some show wear, and a few carry a mark.
+One photo on the table, with the border of its print format, tilt and height above the table (`elevation` in code), which decides what it lies on top of and how long and soft its shadow is; about one print in ten is held down by tape and about one in six of the others by a pin, some show wear, and a few carry a mark or a date stamp.
 _Avoid_: Card, tile, thumbnail
 
 **Print format**:
@@ -79,6 +79,10 @@ _Avoid_: Cut, hole, rip
 **Mark**:
 A grease-pencil mark drawn on about one print in twelve, as a photographer marks prints: a loose circle round part of the photo, never on a hero print, or a tick or star in a corner; mostly red. Drawn on the print itself, it stays with it when lifted. Never on a negative.
 _Avoid_: Annotation, scribble, sticker, doodle
+
+**Date stamp**:
+The orange seven-segment date a point-and-shoot camera burned into the bottom right corner of a photo, such as '24 10 12, on about one photo in eighteen that is not analog: in the year its title gives, else the one its gallery's name ends in, and its title's month if it gives one; a photo with no year has none. Part of the photo, it stays with it when lifted. Never on an analog photo, so never on a negative.
+_Avoid_: Timestamp, date label, watermark
 
 **Lift**:
 Bringing one print forward, straight and enlarged, for a closer look; **put back** returns it to the table.

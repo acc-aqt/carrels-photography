@@ -687,6 +687,25 @@ body:has(.lift-layer.is-active) header {
   --mark-shift-y: -115%;
 }
 
+/* A date stamp glows in the photo as the camera's orange LEDs burned it into the film: slanted and a little soft.
+   Its place and width, set by js/table/print.js, are shares of the print's width. */
+.date-stamp {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--stamp-width);
+  margin: 0 var(--stamp-right) var(--stamp-bottom) 0;
+  overflow: visible;
+  fill: none;
+  stroke: #ff8a2a;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  transform: skewX(-8deg);
+  filter: blur(0.3px) drop-shadow(0 0 1px rgb(255 110 30)) drop-shadow(0 0 3px rgb(255 72 16 / 0.7));
+  opacity: 0.92;
+  pointer-events: none;
+}
+
 @media (max-width: 767px) {
   .print {
     box-shadow:

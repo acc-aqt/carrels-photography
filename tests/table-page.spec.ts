@@ -309,6 +309,8 @@ type WearAndPin = {
   taped: boolean;
   /** The grease-pencil mark drawn on it, as its shape and colour, such as "circle-1 red". */
   mark: string | null;
+  /** The date stamp burned into its photo, as the camera printed it, such as "'24 10 12". */
+  stamp: string | null;
   negative: boolean;
 };
 
@@ -346,6 +348,7 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
           pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
           taped: print.querySelector(".tape") !== null,
           mark: markOf(print),
+          stamp: (print.querySelector(".date-stamp") as HTMLElement | null)?.dataset.date ?? null,
           negative: print.classList.contains("print-negative"),
         };
       });
@@ -1716,6 +1719,27 @@ test.describe("table page on a desktop", () => {
     expect(colours.filter((colour) => colour === "red").length / colours.length).toBeGreaterThan(0.5);
   });
 
+  test("about 1 photo in 18 that is not analog carries its camera's date stamp, dated in the photo's year", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const notAnalog = wear.filter((print) => !photoOf(print.src).format);
+    const stamped = wear.filter((print) => print.stamp);
+    expect(stamped.filter((print) => photoOf(print.src).format)).toEqual([]);
+    expect(stamped.length / notAnalog.length).toBeGreaterThan(0.03);
+    expect(stamped.length / notAnalog.length).toBeLessThan(0.1);
+    // The year the photo's title gives, else its gallery's name, such as "Nepal '24".
+    const yearOf = (src: string) => {
+      const { title, galleryName } = photoOf(src);
+      return title?.match(/\b(?:19|20)(\d\d)\b/)?.[1] ?? galleryName.match(/'(\d\d)\b/)?.[1];
+    };
+    for (const { src, stamp } of stamped) {
+      expect(stamp, src).toMatch(/^'\d\d (0[1-9]|1[0-2]) (0[1-9]|[12]\d)$/);
+      expect(stamp!.slice(1, 3), src).toBe(yearOf(src));
+    }
+    expect(new Set(stamped.map((print) => print.stamp!.slice(1, 3))).size).toBeGreaterThan(1);
+  });
+
   test("a tear is as long on every edge of every print, instant and analog paper prints too: 0.4 of its width", async ({ page }) => {
     await openTable(page);
     const wearAndFrames = async (page: Page) => {
@@ -2010,12 +2034,46 @@ test.describe("table page on a desktop", () => {
     for (const key of ["x", "y", "size"] as const) expect(placeLifted[key], key).toBeCloseTo(placeOnTable[key], 1);
   });
 
-  test("wear, pins and grease-pencil marks are hidden from assistive technology", async ({ page }) => {
+  test("a lifted print keeps its date stamp, in the same place on its photo, as large", async ({ page }) => {
+    await openTable(page);
+    const selector = ".print:has(.date-stamp)";
+    const { point, src } = await searchTable(page, "stamped print", atCentreOf(selector), { down: 400 });
+    // Where a date stamp lies on its photo, as shares of the photo's width from its bottom right corner, and how wide.
+    const stampPlace = async (stamp: Locator, photo: Locator) => {
+      const [box, photoBox] = [(await stamp.boundingBox())!, (await photo.boundingBox())!];
+      return {
+        date: await stamp.getAttribute("data-date"),
+        right: (photoBox.x + photoBox.width - box.x - box.width) / photoBox.width,
+        bottom: (photoBox.y + photoBox.height - box.y - box.height) / photoBox.width,
+        size: box.width / photoBox.width,
+      };
+    };
+    const prints = table(page).locator(selector);
+    const index = await prints.evaluateAll(
+      (prints, src) => prints.findIndex((print) => decodeURI(new URL(print.querySelector("img")!.src).pathname) === src),
+      src,
+    );
+    const print = prints.nth(index);
+    // Measured lying straight, so its boxes are its own.
+    await print.evaluate((print: HTMLElement) => print.style.setProperty("--tilt", "0deg"));
+    const onTable = await stampPlace(print.locator(".date-stamp"), print.locator(".print-photo"));
+    await print.evaluate((print: HTMLElement) => print.style.removeProperty("--tilt"));
+    expect(onTable.size, src).toBeGreaterThan(0.15);
+
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    const lifted = await stampPlace(liftedPrint(page).locator(".date-stamp"), liftedPrint(page).locator(".lifted-photo"));
+    expect(lifted.date, src).toBe(onTable.date);
+    for (const key of ["right", "bottom", "size"] as const) expect(lifted[key], key).toBeCloseTo(onTable[key], 2);
+  });
+
+  test("wear, pins, grease-pencil marks and date stamps are hidden from assistive technology", async ({ page }) => {
     await openTable(page);
     await wearAndPinsAcrossTheTile(page);
 
-    expect(await table(page).locator(".tear, .pin, .mark").count()).toBeGreaterThan(0);
-    expect(await table(page).locator(".mark:not([aria-hidden='true'])").count()).toBe(0);
+    expect(await table(page).locator(".tear, .pin, .mark, .date-stamp").count()).toBeGreaterThan(0);
+    expect(await table(page).locator(":is(.mark, .date-stamp):not([aria-hidden='true'])").count()).toBe(0);
     expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
   });
 
