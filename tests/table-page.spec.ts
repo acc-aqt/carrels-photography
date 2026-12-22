@@ -2379,6 +2379,15 @@ test.describe("table page on a desktop", () => {
     await expect(hint).toBeHidden();
   });
 
+  test("the hint is pencilled in Carrels Hand on a scrap of paper, like the gallery notes", async ({ page }) => {
+    await openTable(page);
+    const hint = table(page).getByText("Drag to explore");
+
+    await expect(hint).toHaveCSS("font-family", /^"Carrels Hand"/);
+    await expect(hint).toHaveCSS("color", "rgb(46, 45, 43)");
+    expect(await hint.evaluate((element) => getComputedStyle(element, "::before").backgroundColor)).toBe("rgb(251, 250, 244)");
+  });
+
   test("the hint does not show over a lifted print", async ({ page }) => {
     await openTable(page);
     const { point } = await printPoint(page, () => true);

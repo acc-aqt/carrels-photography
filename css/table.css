@@ -577,21 +577,47 @@ body:has(.lift-layer.is-active) header {
   }
 }
 
+/* The hint is pencilled like the gallery notes, on a scrap of their paper torn along its left edge, with a little arrow drawn after it. */
 .table-hint {
   position: absolute;
   /* Inside the table, which runs on a home indicator's height past the view: clear of both. */
   bottom: calc(24px + 2 * var(--safe-bottom));
   left: 50%;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
   margin: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  font-size: 0.875rem;
+  padding: 0.2em 0.5em 0.15em 0.6em;
+  color: #2e2d2b;
+  font-family: "Carrels Hand", "Bradley Hand", cursive;
+  font-size: 1.6rem;
+  font-size-adjust: 0.37;
+  line-height: 1;
+  text-shadow: 0 0 0.6px rgb(46 45 43 / 0.5);
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.22));
   pointer-events: none;
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(-2deg);
   transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+}
+
+.table-hint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: #fbfaf4;
+  mask:
+    linear-gradient(#000 0 0),
+    url("../textures/note-tear-2-left-gap.webp") top left / 0.2em 10em no-repeat;
+  mask-composite: subtract;
+}
+
+.table-hint::after {
+  content: "";
+  width: 1.1em;
+  height: 0.55em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'%3E%3Cpath d='M3 13.5C9 6.5 20 4.2 34.5 9.4M28.2 4.6C30.6 6.6 32.6 8 35 9.6C32.4 10.8 30.4 12.2 28.8 14' fill='none' stroke-width='1.6' stroke='%232e2d2b' stroke-linecap='round' stroke-linejoin='round' opacity='.85'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .table-hint.is-dismissed {
