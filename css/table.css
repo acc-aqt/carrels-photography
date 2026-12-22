@@ -764,6 +764,8 @@ body:has(.lift-layer.is-active) header {
   font-size: 1.6rem;
   font-size-adjust: 0.37;
   line-height: 1;
+  /* Absolute from the middle, it would otherwise wrap on a narrow phone, as if it had only half the view. */
+  white-space: nowrap;
   text-shadow: 0 0 0.6px rgb(46 45 43 / 0.5);
   filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.22));
   pointer-events: none;

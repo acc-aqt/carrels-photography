@@ -2993,6 +2993,19 @@ test.describe("table page on a phone", () => {
     expect((await caption.boundingBox())!.height).toBeGreaterThan(2 * lineHeight);
   });
 
+  test("on a narrow phone, the hint lies on one line, in full view", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openTable(page);
+    const hint = table(page).getByText("Drag to explore");
+    // Its height untilted, in lines of its text.
+    const lines = await hint.evaluate((hint) => hint.offsetHeight / parseFloat(getComputedStyle(hint).fontSize));
+    expect(lines).toBeLessThan(1.75);
+
+    const box = (await hint.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width).toBeLessThanOrEqual(320 - 8);
+  });
+
   test("tapping a print lifts it to about the width of the screen", async ({ page }) => {
     await openTable(page);
     const { point, photo } = await printPoint(page, (photo) => photo.width > photo.height);
