@@ -174,8 +174,9 @@ body:has(.lift-layer.is-active) header {
   padding-bottom: 0.16em;
 }
 
-/* Each line of a name broken over two lines gets an underline of its own, as long as it. */
-.note-name-text {
+/* Each line of a name broken over two lines gets an underline of its own, as long as it; so does a lifted print's gallery link. */
+.note-name-text,
+.lifted-gallery-name {
   padding-bottom: 0.14em;
   background: var(--note-underline, none) bottom left / var(--note-underline-length, 100%) 0.28em no-repeat;
   -webkit-box-decoration-break: clone;
@@ -305,7 +306,7 @@ body:has(.lift-layer.is-active) header {
   --shadow-y: calc(var(--drop) * (cos(var(--tilt)) - 0.4 * sin(var(--tilt))));
   position: absolute;
   z-index: var(--stack);
-  background: hsl(40deg calc(15% + 35% * var(--tone)) calc(99% - 3% * var(--tone)));
+  background: var(--paper);
   box-shadow:
     0 0 1px rgb(0 0 0 / 0.25),
     calc(0.25 * var(--shadow-x)) calc(0.25 * var(--shadow-y)) calc(2px + 4px * var(--elevation)) rgb(0 0 0 / 0.16),
@@ -315,13 +316,20 @@ body:has(.lift-layer.is-active) header {
   transition: opacity 0.4s ease;
 }
 
+/* A print's paper, warmed by its tone, on the table and lifted (js/table/lift.js). */
+.print,
+.lifted-print {
+  --paper: hsl(40deg calc(15% + 35% * var(--tone)) calc(99% - 3% * var(--tone)));
+}
+
 /* Instant film's bright, cool white frame; only the warmest tones yellow it a little, as with age. */
 :root {
   --instant-white: rgb(250 252 255);
 }
 
-.print-instant {
-  background: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
+.print-instant,
+.lifted-print-instant {
+  --paper: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
 }
 
 /* A negative is a single frame of film lying on the table, without paper: its photo lies whole in its frame's
@@ -696,12 +704,8 @@ body:has(.lift-layer.is-active) header {
 
 .lifted-photo {
   max-width: none;
-  background: #fff;
+  background: var(--paper);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 24px 48px rgba(0, 0, 0, 0.3);
-}
-
-.lifted-print-instant .lifted-photo {
-  background: var(--instant-white);
 }
 
 .lifted-print-negative .lifted-photo,
@@ -724,18 +728,39 @@ body:has(.lift-layer.is-active) header {
   max-width: none;
 }
 
+/* The caption is pencilled like the hint, on a scrap of the notes' paper torn along its left edge, the gallery's name underlined by hand. */
 .lifted-print figcaption {
-  margin-top: 14px;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-  font-size: 15px;
+  position: relative;
+  max-width: 90vw;
+  margin-top: 18px;
+  padding: 0.2em 0.6em 0.15em 0.7em;
+  color: #2e2d2b;
+  font-family: "Carrels Hand", "Bradley Hand", cursive;
+  font-size: 1.6rem;
+  font-size-adjust: 0.37;
+  line-height: 1;
   text-align: center;
+  text-shadow: 0 0 0.6px rgb(46 45 43 / 0.5);
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.22));
 }
 
-.lifted-print a {
-  color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.lifted-print figcaption::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: #fbfaf4;
+  mask:
+    linear-gradient(#000 0 0),
+    url("../textures/note-tear-2-left-gap.webp") top left / 0.2em 10em no-repeat;
+  mask-composite: subtract;
+}
+
+.lifted-print a,
+.lifted-print a:hover,
+.lifted-print a:focus {
+  color: inherit;
+  text-decoration: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

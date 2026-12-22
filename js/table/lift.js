@@ -6,7 +6,7 @@ import { createFilm, sizeFilm } from "./film.js";
 import { createDecoration, fitPrint, sizePrint } from "./print.js";
 import { addWear, tearAway } from "./wear.js";
 import { viewBelowHeader } from "./view.js";
-const CAPTION_HEIGHT = 48;
+const CAPTION_HEIGHT = 56;
 
 /** `boxShadow` with every length divided by `scale`, so it looks the same on an element scaled by `scale`. */
 function unscaledShadow(boxShadow, scale) {
@@ -25,11 +25,13 @@ function createCaption(photo) {
   }
   const link = document.createElement("a");
   link.href = photo.gallery.url;
-  link.textContent = photo.gallery.name;
+  const name = document.createElement("span");
+  name.className = "lifted-gallery-name note-underline-2";
+  name.textContent = photo.gallery.name;
   const arrow = document.createElement("span");
   arrow.textContent = " →";
   arrow.setAttribute("aria-hidden", "true");
-  link.append(arrow);
+  link.append(name, arrow);
   caption.append(link);
   return caption;
 }
@@ -59,6 +61,7 @@ function createLiftedPrint(source) {
   const sourcePhoto = photoOf(source);
   const figure = document.createElement("figure");
   figure.className = `lifted-print lifted-print-${placement.format}`;
+  figure.style.setProperty("--tone", placement.tone);
   figure.tabIndex = -1;
   const image = document.createElement("img");
   image.className = "lifted-photo";

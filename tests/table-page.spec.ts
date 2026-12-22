@@ -1725,6 +1725,26 @@ test.describe("table page on a desktop", () => {
     }
   });
 
+  test("a lifted paper or instant print keeps the colour of its paper on the table", async ({ page }) => {
+    await openTable(page);
+
+    for (const selector of [".print-paper", ".print-instant"]) {
+      const { point } = await searchTable(page, selector, atCentreOf(selector), { down: 400 });
+      await page.mouse.click(point.x, point.y);
+      await liftFinished(page);
+
+      const onTable = await table(page)
+        .locator(".print.is-lifted")
+        .evaluate((print) => getComputedStyle(print).backgroundColor);
+      const lifted = await liftedPrint(page)
+        .getByRole("img")
+        .evaluate((image) => getComputedStyle(image).backgroundColor);
+      expect(lifted, selector).toBe(onTable);
+      await page.keyboard.press("Escape");
+      await expect(liftedPrint(page)).toBeHidden();
+    }
+  });
+
   test("a lifted instant print keeps its frame and fits on screen with its caption, upright too", async ({ page }) => {
     await openTable(page);
     const upright = (page: Page) =>
@@ -1907,6 +1927,20 @@ test.describe("table page on a desktop", () => {
     await expect(lifted.locator("figcaption")).toHaveText(`${photo.title} · ${photo.galleryName} →`);
     await expect(lifted.getByRole("link")).toHaveAccessibleName(photo.galleryName);
     await expect(lifted.getByRole("link")).toHaveAttribute("href", `/${photo.slug}/`);
+  });
+
+  test("a lifted print's caption is pencilled in Carrels Hand, its gallery link underlined by hand", async ({ page }) => {
+    await openTable(page);
+    const { point } = await printPoint(page, () => true);
+
+    await page.mouse.click(point.x, point.y);
+
+    const caption = liftedPrint(page).locator("figcaption");
+    await expect(caption).toHaveCSS("font-family", /^"Carrels Hand"/);
+    await expect(caption).toHaveCSS("color", "rgb(46, 45, 43)");
+    const link = liftedPrint(page).getByRole("link");
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+    await expect(link.locator("[class*=note-underline-]")).toHaveCSS("background-image", /^url\("data:image\/svg\+xml/);
   });
 
   test("an untitled print's caption shows only the link to its gallery", async ({ page }) => {
