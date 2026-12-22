@@ -104,8 +104,8 @@ body:has(.lift-layer.is-active) header {
 }
 
 /*
- * The lamp: a faint warm pool of light a little up and left of the view's centre, where the prints' shadows and
- * creases say the light comes from, darkening towards the view's edges. After the surface in the DOM, so it lies
+ * The lamp: a faint warm pool of light a little up and left of the view's centre, where the prints' shadows say
+ * the light comes from, darkening towards the view's edges. After the surface in the DOM, so it lies
  * over every print; the hint and the gallery index (z-index 1) and the lift layer lie over it.
  */
 .table-lamp {
@@ -406,16 +406,6 @@ body:has(.lift-layer.is-active) header {
 .print-photo {
   display: block;
   max-width: none;
-  -webkit-user-drag: none;
-}
-
-.crease {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  pointer-events: none;
   -webkit-user-drag: none;
 }
 

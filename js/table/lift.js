@@ -34,7 +34,7 @@ function createCaption(photo) {
   return caption;
 }
 
-/** The same creases and tear as the print on the table, in a layer laid over the lifted photo. Pins and tape stay behind. */
+/** The same tear as the print on the table, in a layer laid over the lifted photo. Pins and tape stay behind. */
 function createWear(placement) {
   const layer = document.createElement("div");
   layer.className = "lifted-wear";

@@ -51,9 +51,9 @@ const TAPE_SHARE = 0.1;
 const TAPE_PIECES = 3;
 const MAX_TAPE_TILT = 10;
 const TAPE_SPOTS = { top: 0, "top-left": -40, "top-right": 40, "bottom-right": -40, "bottom-left": 40 };
-const CREASE_SHARE = 1 / 6;
-const CREASE_MAPS = 6;
 const TEAR_SHARE = 1 / 8;
+/** The share of prints once creased: their draws stay in the wear sequence, so every print keeps its tear and pin. */
+const FORMER_CREASE_SHARE = 1 / 6;
 const TEAR_SHAPES = 3;
 const TEAR_EDGES = ["top", "bottom", "left", "right"];
 /** The chance that a tear takes the corner at each end of its edge, rather than a stretch of the edge between them. */
@@ -99,12 +99,6 @@ function tapeFor(random) {
     spot,
     angle: TAPE_SPOTS[spot] + between(random, -MAX_TAPE_TILT, MAX_TAPE_TILT),
   };
-}
-
-/** About one print in six is creased: one of the crease maps, never mirrored, so every crease is lit from the same side. */
-function creaseFor(random) {
-  if (random() >= CREASE_SHARE) return null;
-  return { map: 1 + Math.floor(random() * CREASE_MAPS) };
 }
 
 /**
@@ -484,12 +478,12 @@ function tiltedHeight(width, height, tilt) {
  * Its elevation, from 0 to 1, is how high it lies above the table, its tone, from 0 to 1, how warm its paper is,
  * and its tape is null or the strip of tape stuck on it. They come from their own seeded sequence,
  * so they never change the positions, sizes and tilts.
- * Its crease is null or how the print was crumpled, its tear null or where a piece is torn out of it,
+ * Its tear is null or where a piece is torn out of it,
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
  * Its format, "paper", "instant" or "negative", is its print format, from a seeded sequence of its own,
  * so it changes nothing above but how far an instant hero print lies from its note, and a negative's size;
- * a negative has no tape, crease, tear or pin. Its width and height are its photo area's: the photo's,
+ * a negative has no tape, tear or pin. Its width and height are its photo area's: the photo's,
  * or a negative's frame, true to scale beside the prints.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
  * from a fourth seeded sequence.
@@ -572,12 +566,12 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     const elevation = depthRandom();
     const tone = depthRandom();
     const tape = tapeFor(depthRandom);
-    const crease = creaseFor(wearAndPinRandom);
+    if (wearAndPinRandom() < FORMER_CREASE_SHARE) wearAndPinRandom();
     const tear = tearFor(wearAndPinRandom);
     const pin = pinFor(wearAndPinRandom, tape);
     const format = formatFor(formatRandom, negativeRandom, occupant.photo, occupant.role);
     const placed = placeInCell(occupant, column, row, format);
-    // Film is neither taped, pinned, creased nor torn; it still takes its numbers, so the other prints keep theirs.
+    // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.
     const isNegative = format === "negative";
     placements.push({
       photo: occupant.photo,
@@ -588,7 +582,6 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       elevation,
       tone,
       tape: isNegative ? null : tape,
-      crease: isNegative ? null : crease,
       tear: isNegative ? null : tear,
       pin: isNegative ? null : pin,
       format,
