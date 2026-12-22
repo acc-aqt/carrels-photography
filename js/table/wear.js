@@ -1,11 +1,6 @@
-// A print's wear: its creases and its tear, drawn with decorative images and a mask.
+// A print's wear: its tear, drawn with decorative images and a mask.
 
 import { createDecoration, paperAspect } from "./print.js";
-
-/** The light and shadow of a print's creases, laid over the whole print. */
-function createCrease({ map }) {
-  return createDecoration("crease", `/textures/crease-${map}.webp`);
-}
 
 /** The white, fibrous paper along a print's torn edge. */
 function createTornEdge({ shape, edge }) {
@@ -20,9 +15,8 @@ export function tearAway(element, { tear: { shape, edge, along }, width, height,
   element.style.setProperty("--paper-aspect", paperAspect(width, height, { format, photo }));
 }
 
-/** Gives `element`, a print or the wear layer of a lifted print, the creases and tear of a placement on the table. */
+/** Gives `element`, a print or the wear layer of a lifted print, the tear of a placement on the table. */
 export function addWear(element, placement) {
-  if (placement.crease) element.append(createCrease(placement.crease));
   if (placement.tear) {
     tearAway(element, placement);
     element.append(createTornEdge(placement.tear));

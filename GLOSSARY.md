@@ -65,12 +65,8 @@ A round-head pushpin holding a print down near its top, as tape does on others: 
 _Avoid_: Thumbtack, nail, magnet
 
 **Wear**:
-The signs of a print having been handled: its creases and its tear, if any. A print keeps its wear when lifted, but not its tape or pin.
+The signs of a print having been handled: its tear, if any. A print keeps its wear when lifted, but not its tape or pin.
 _Avoid_: Damage, distress, aging
-
-**Crease**:
-The fold lines of a print that was crumpled and flattened out again, catching the light across the whole print.
-_Avoid_: Wrinkle, fold, scratch
 
 **Tear**:
 A small piece torn away from one corner or edge of a print, so the table shows through.

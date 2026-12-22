@@ -290,7 +290,6 @@ async function renderedTape(page: Page) {
 
 type WearAndPin = {
   src: string;
-  crease: { src: string; transform: string } | null;
   tear: { src: string; mask: string } | null;
   /** Which edge of the print its torn paper edge lies along. */
   tornEdge: "top" | "bottom" | "left" | "right" | null;
@@ -304,7 +303,7 @@ type WearAndPin = {
   negative: boolean;
 };
 
-/** Every print in the page with its wear (crease and tear), pin and tape, if any. */
+/** Every print in the page with its wear (its tear), pin and tape, if any. */
 async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
   return table(page)
     .getByRole("img")
@@ -323,12 +322,10 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
       };
       return images.map((image) => {
         const print = image.closest(".print") as HTMLElement;
-        const crease = print.querySelector(".crease");
         const tear = print.querySelector(".tear");
         const pin = print.querySelector(".pin") as HTMLElement | null;
         return {
           src: path(image),
-          crease: crease && { src: path(crease), transform: getComputedStyle(crease).transform },
           tear: tear && { src: path(tear), mask: getComputedStyle(print).maskImage },
           tornEdge: tear && edgeOf(tear as HTMLElement, print),
           tornDepth: tear && Math.min((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
@@ -828,7 +825,7 @@ const onTape: SpotFinder<Spot & { src: string }> = (page) =>
     }),
   );
 
-/** A point on each element matching `selector` on a print, such as a pin or creases. */
+/** A point on each element matching `selector` on a print, such as a pin. */
 function onPart(selector: string): SpotFinder<Spot & { src: string }> {
   return (page) =>
     table(page).evaluate(
@@ -886,14 +883,12 @@ const pastPinnedEdge: SpotFinder<Spot> = (page) =>
     }),
   );
 
-/** The lifted print's crease and tear, like those of a print on the table, and whether it has a pin or tape. */
+/** The lifted print's tear, like those of a print on the table, and whether it has a pin or tape. */
 async function liftedWear(page: Page) {
   return liftedPrint(page).evaluate((figure) => {
-    const crease = figure.querySelector(".crease") as HTMLImageElement | null;
     const tear = figure.querySelector(".tear") as HTMLImageElement | null;
     const photo = figure.querySelector("img:not([aria-hidden])")!;
     return {
-      crease: crease && { src: decodeURI(new URL(crease.src).pathname), transform: getComputedStyle(crease).transform },
       tear: tear && { src: decodeURI(new URL(tear.src).pathname), mask: getComputedStyle(photo).maskImage },
       pinned: figure.querySelector(".pin") !== null,
       taped: figure.querySelector(".tape") !== null,
@@ -1562,14 +1557,14 @@ test.describe("table page on a desktop", () => {
     expect(Math.max(...grey) - Math.min(...grey)).toBeLessThan(8);
   });
 
-  test("a negative has no tape, pin, crease or tear, and casts the low, tight shadow of the lowest prints however high it lies", async ({
+  test("a negative has no tape, pin or tear, and casts the low, tight shadow of the lowest prints however high it lies", async ({
     page,
   }) => {
     await openTable(page);
     const negatives = (await wearAndPinsAcrossTheTile(page)).filter((print) => print.negative);
 
     expect(negatives.length).toBeGreaterThan(10);
-    expect(negatives.filter((print) => print.taped || print.pin || print.crease || print.tear).map((print) => print.src)).toEqual([]);
+    expect(negatives.filter((print) => print.taped || print.pin || print.tear).map((print) => print.src)).toEqual([]);
     const shadows = (await printDepths(page)).filter((print) => print.negative);
     for (const { src, shadow } of shadows) {
       expect(shadow.offset, src).toBeLessThan(2.5);
@@ -1621,28 +1616,12 @@ test.describe("table page on a desktop", () => {
     expect(tapeLoads.filter((loaded) => !loaded)).toEqual([]);
   });
 
-  test("about 1 print in 6 is creased, in different ways but all lit from the same side, and every crease image loads", async ({
-    page,
-  }) => {
-    await openTable(page);
-    const wear = await wearAndPinsAcrossTheTile(page);
-
-    const creased = wear.filter((print) => print.crease);
-    expect(wear.length).toBeGreaterThan(300);
-    expect(creased.length / wear.length).toBeGreaterThan(0.11);
-    expect(creased.length / wear.length).toBeLessThan(0.22);
-    expect(new Set(creased.map((print) => print.crease!.src)).size).toBeGreaterThanOrEqual(6);
-    expect(creased.filter((print) => print.crease!.transform !== "none")).toEqual([]);
-    const loads = await allLoad(page, ".crease");
-    expect(loads.count).toBeGreaterThan(0);
-    expect(loads.failed).toBe(0);
-  });
-
   test("about 1 print in 6 is pinned, never also taped, and every pin image loads", async ({ page }) => {
     await openTable(page);
     const wear = await wearAndPinsAcrossTheTile(page);
 
     const pinned = wear.filter((print) => print.pin);
+    expect(wear.length).toBeGreaterThan(300);
     expect(pinned.length / wear.length).toBeGreaterThan(0.11);
     expect(pinned.length / wear.length).toBeLessThan(0.22);
     expect(pinned.filter((print) => print.taped)).toEqual([]);
@@ -1706,10 +1685,7 @@ test.describe("table page on a desktop", () => {
     expect(await printWithSource(page, src)).toMatchObject({ x: before.x - 100, y: before.y + 40 });
   });
 
-  for (const [what, selector] of [
-    ["a pin", ".pin"],
-    ["creases", ".crease"],
-  ] as const) {
+  for (const [what, selector] of [["a pin", ".pin"]] as const) {
     test(`clicking or dragging over ${what} still lifts the print or pans`, async ({ page }) => {
       await openTable(page);
       const { point, src } = await searchTable(page, selector, onPart(selector));
@@ -1734,16 +1710,16 @@ test.describe("table page on a desktop", () => {
     await expect(liftedPrint(page)).toHaveCount(0);
   });
 
-  test("a lifted print keeps its creases and tear, but not its pin or tape", async ({ page }) => {
+  test("a lifted print keeps its tear, but not its pin or tape", async ({ page }) => {
     await openTable(page);
 
-    for (const selector of [".print:has(.crease)", ".print:has(.tear):has(.pin, .tape)"]) {
+    for (const selector of [".print:has(.tear):not(:has(.pin, .tape))", ".print:has(.tear):has(.pin, .tape)"]) {
       const { point, src } = await searchTable(page, selector, atCentreOf(selector), { down: 400 });
       const onTable = (await renderedWearAndPins(page)).find((print) => print.src === src)!;
       await page.mouse.click(point.x, point.y);
       await liftFinished(page);
 
-      expect(await liftedWear(page), src).toEqual({ crease: onTable.crease, tear: onTable.tear, pinned: false, taped: false });
+      expect(await liftedWear(page), src).toEqual({ tear: onTable.tear, pinned: false, taped: false });
       await page.keyboard.press("Escape");
       await expect(liftedPrint(page)).toBeHidden();
     }
@@ -1881,23 +1857,23 @@ test.describe("table page on a desktop", () => {
     await expect(header).toHaveCSS("background-color", /^rgba\(255, 255, 255, 0\.\d+\)$/);
   });
 
-  test("a lifted instant print keeps its creases and tear", async ({ page }) => {
+  test("a lifted instant print keeps its tear", async ({ page }) => {
     await openTable(page);
-    const selector = ".print-instant:has(.crease, .tear)";
-    const { point, src } = await searchTable(page, "worn instant print", atCentreOf(selector));
+    const selector = ".print-instant:has(.tear)";
+    const { point, src } = await searchTable(page, "torn instant print", atCentreOf(selector), { down: 400 });
     const onTable = (await renderedWearAndPins(page)).find((print) => print.src === src)!;
 
     await page.mouse.click(point.x, point.y);
     await liftFinished(page);
 
-    expect(await liftedWear(page)).toEqual({ crease: onTable.crease, tear: onTable.tear, pinned: false, taped: false });
+    expect(await liftedWear(page)).toEqual({ tear: onTable.tear, pinned: false, taped: false });
   });
 
   test("wear and pins are hidden from assistive technology", async ({ page }) => {
     await openTable(page);
     await wearAndPinsAcrossTheTile(page);
 
-    expect(await table(page).locator(".crease, .tear, .pin").count()).toBeGreaterThan(0);
+    expect(await table(page).locator(".tear, .pin").count()).toBeGreaterThan(0);
     expect(await table(page).getByRole("img").count()).toBe(await table(page).locator(".print").count());
   });
 
