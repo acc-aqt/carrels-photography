@@ -185,20 +185,26 @@ function markFor(random, role, photo) {
 /**
  * About one print in fourteen whose photo is not analog carries the orange date stamp a point-and-shoot burned into its
  * corner, as the camera printed it, such as "'24 10 12": in the year its title gives, else the one its gallery's name
- * ends in, such as "Nepal '24", and in its title's month, if it gives one; no year, no stamp. Every print takes three
- * numbers from `random`, so which photos are analog or dated never changes another print's stamp.
+ * ends in, such as "Nepal '24", and in its title's month, if it gives one; no year, no stamp. A photo of `today`'s year is
+ * never stamped later than `today`, unless its title gives a later month. Every print takes three numbers from
+ * `random`, so which photos are analog or dated never changes another print's stamp.
  */
-function stampFor(random, photo) {
+function stampFor(random, photo, today) {
   const stamped = random() < STAMP_SHARE;
-  const month = 1 + Math.floor(random() * 12);
-  const day = 1 + Math.floor(random() * 28);
+  const monthShare = random();
+  const dayShare = random();
   const year = photo.title?.match(/\b(?:19|20)(\d\d)\b/)?.[1] ?? photo.gallery.name.match(/'(\d\d)\b/)?.[1];
   if (!stamped || photo.format || !year) return null;
   const title = photo.title?.toLowerCase() ?? "";
   const named = MONTHS.findIndex((name) => title.includes(name)) + 1;
   const numbered = Number(title.match(/\b(0[1-9]|1[0-2])\/(?:19|20)\d\d\b/)?.[1] ?? 0);
+  // A photo of this year was taken by today, so its month, unless its title gives it, and day are among those gone by.
+  const thisYear = Number(year) === today.getFullYear() % 100;
+  const month = named || numbered || 1 + Math.floor(monthShare * (thisYear ? today.getMonth() + 1 : 12));
+  const thisMonth = thisYear && month === today.getMonth() + 1;
+  const day = 1 + Math.floor(dayShare * (thisMonth ? Math.min(today.getDate(), 28) : 28));
   const twoDigits = (value) => String(value).padStart(2, "0");
-  return `'${year} ${twoDigits(named || numbered || month)} ${twoDigits(day)}`;
+  return `'${year} ${twoDigits(month)} ${twoDigits(day)}`;
 }
 
 function pinFor(random, tape) {
@@ -549,8 +555,10 @@ function tiltedHeight(width, height, tilt) {
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
  * Its mark, from a sequence of its own, chosen by its role, is null or the grease-pencil mark drawn on it: a circle round the point x, y
- * of the print, as shares of its width and height, or a tick or star in one of its corners; in a colour, at a tilt.
- * Its stamp, from a sequence of its own, is null or the date a camera burned into its photo, such as "'24 10 12"; never on an analog photo.
+ * of the print, as shares of its width and height, as wide as `size` of its width, or a tick or star in one of its
+ * corners; in a colour, at a tilt.
+ * Its stamp, from a sequence of its own, is null or the date a camera burned into its photo, such as "'24 10 12"; never on an analog photo,
+ * and never later than `today` unless the photo's title says so.
  * Its format, "paper", "deckle", "instant" or "negative", is its print format, from a seeded sequence of its own,
  * so it changes nothing above but how far an instant or deckle-edge hero print lies from its note, and a negative's size;
  * a negative has no tape, tear, pin or mark, and a deckle-edge print no tape or tear. Its width and height are its
@@ -561,7 +569,7 @@ function tiltedHeight(width, height, tilt) {
  * and its doodleSide, from the same, which side of the name its gallery's doodle lies.
  * Its pencil, from a sequence of its own, is whether and how its name is underlined and how its doodle wobbles.
  */
-export function layoutTile(photos, { scale = 1 } = {}) {
+export function layoutTile(photos, { scale = 1, today = new Date() } = {}) {
   const random = createRandom(TILE_SEED);
   const depthRandom = createRandom(DEPTH_SEED);
   const wearAndPinRandom = createRandom(WEAR_AND_PIN_SEED);
@@ -644,7 +652,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     const pin = pinFor(wearAndPinRandom, tape);
     const format = formatFor(formatRandom, negativeRandom, deckleRandom, occupant.photo, occupant.role);
     const mark = markFor(markRandom, occupant.role, occupant.photo);
-    const stamp = stampFor(stampRandom, occupant.photo);
+    const stamp = stampFor(stampRandom, occupant.photo, today);
     const placed = placeInCell(occupant, column, row, format);
     // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.
     const isNegative = format === "negative";

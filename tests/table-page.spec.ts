@@ -1841,6 +1841,17 @@ test.describe("table page on a desktop", () => {
     }
   });
 
+  test("a date stamp of this year is never later than today, unless the photo's title gives its month", async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2026, 2, 10, 12));
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const monthInTitle = /january|february|march|april|may|june|july|august|september|october|november|december|\b(0[1-9]|1[0-2])\/(19|20)\d\d\b/i;
+    const thisYear = wear.filter(({ src, stamp }) => stamp?.startsWith("'26") && !monthInTitle.test(photoOf(src).title ?? ""));
+    expect(thisYear.length).toBeGreaterThan(0);
+    for (const { src, stamp } of thisYear) expect(stamp! <= "'26 03 10", `${src}: ${stamp}`).toBe(true);
+  });
+
   test("about 1 photo in 18 that is not analog carries its camera's date stamp, dated in the photo's year", async ({ page }) => {
     await openTable(page);
     const wear = await wearAndPinsAcrossTheTile(page);

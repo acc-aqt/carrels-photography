@@ -81,7 +81,7 @@ A grease-pencil mark drawn on about one print in twelve, as a photographer marks
 _Avoid_: Annotation, scribble, sticker, doodle
 
 **Date stamp**:
-The orange seven-segment date a point-and-shoot camera burned into the bottom right corner of a photo, such as '24 10 12, on about one photo in eighteen that is not analog: in the year its title gives, else the one its gallery's name ends in, and its title's month if it gives one; a photo with no year has none. Part of the photo, it stays with it when lifted. Never on an analog photo, so never on a negative.
+The orange seven-segment date a point-and-shoot camera burned into the bottom right corner of a photo, such as '24 10 12, on about one photo in eighteen that is not analog: in the year its title gives, else the one its gallery's name ends in, and its title's month if it gives one; a photo with no year has none. A photo of this year is never stamped later than today, unless its title gives a later month. Part of the photo, it stays with it when lifted. Never on an analog photo, so never on a negative.
 _Avoid_: Timestamp, date label, watermark
 
 **Lift**:
