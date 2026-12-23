@@ -367,6 +367,8 @@ type WearAndPin = {
   tornDepth: number | null;
   /** How long its torn paper edge is along the edge, as a share of the print's width. */
   tornLength: number | null;
+  /** The print's width divided by its height, frame included. */
+  aspect: number;
   /** Where the pin's head is, as fractions of the print's width and height from its top left. */
   pin: { src: string; x: number; y: number } | null;
   taped: boolean;
@@ -400,6 +402,7 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
           tornEdge: tear && edgeOf(tear as HTMLElement, print),
           tornDepth: tear && Math.min((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
           tornLength: tear && Math.max((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
+          aspect: print.offsetWidth / print.offsetHeight,
           pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
           taped: print.querySelector(".tape") !== null,
           negative: print.classList.contains("print-negative"),
@@ -1725,7 +1728,7 @@ test.describe("table page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
-  test("a tear is as long on every edge of every print, instant and analog paper prints too: 0.4 of its width", async ({ page }) => {
+  test("a tear is as long on every edge of every print, instant and analog paper prints too: 0.4 of its width, but no more than 0.6 of a wide print's left or right edge", async ({ page }) => {
     await openTable(page);
     const wearAndFrames = async (page: Page) => {
       const frames = new Map((await renderedFrames(page)).map((print) => [print.src, print.frame]));
@@ -1733,10 +1736,14 @@ test.describe("table page on a desktop", () => {
     };
     const torn = (await acrossTheTile(page, wearAndFrames)).filter((print) => print.tear);
 
-    const instantEdges = new Set(torn.filter((print) => isInstant(print.frame)).map((print) => print.tornEdge));
-    expect([...instantEdges].filter((edge) => edge === "left" || edge === "right").length).toBeGreaterThan(0);
+    const sideways = (print: WearAndPin) => print.tornEdge === "left" || print.tornEdge === "right";
+    expect(torn.filter((print) => isInstant(print.frame) && sideways(print)).length).toBeGreaterThan(0);
     expect(torn.filter((print) => photoOf(print.src).format).length).toBeGreaterThan(0);
-    for (const print of torn) expect(print.tornLength, `${print.src} (${print.tornEdge})`).toBeCloseTo(0.4, 1.7);
+    expect(torn.filter((print) => sideways(print) && 0.6 / print.aspect < 0.4).length).toBeGreaterThan(0);
+    for (const print of torn) {
+      const expected = sideways(print) ? Math.min(0.4, 0.6 / print.aspect) : 0.4;
+      expect(print.tornLength, `${print.src} (${print.tornEdge})`).toBeCloseTo(expected, 1.7);
+    }
   });
 
   test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {
