@@ -53,7 +53,7 @@ A print format like instant film: the whole photo, uncropped, in a brighter, coo
 _Avoid_: Polaroid, Instax
 
 **Negative**:
-The print format of about one analog photo in three, and no other: a single cut frame of film without paper, true to scale beside the prints, so much smaller than them, inverted with the base of its film's process (orange on colour film, clear grey on black and white), with the film's rebate and edge print around it and the table showing through its sprocket holes. Never a hero print, and never taped, pinned or worn. Lifted, it fades to a positive inside its film, as if held up to the lamp.
+The print format of about one analog photo in three, and no other: a single cut frame of film without paper, true to scale beside the prints, so much smaller than them, inverted with the base of its film's process (orange on colour film, clear grey on black and white), with the film's rebate and edge print around it and the table showing through its sprocket holes. Negatives lie 3 to 5 together, loosely scattered where one print would lie. Never a hero print, and never taped, pinned or worn. Lifted, it fades to a positive inside its film, as if held up to the lamp.
 _Avoid_: Film-border print, negative print, film print, contact print
 
 **Tape**:

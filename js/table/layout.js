@@ -8,7 +8,7 @@ const NOTE_PAPER_SEED = 79;
 const NOTE_TEAR_SEED = 83;
 const NOTE_PENCIL_SEED = 89;
 const FORMAT_SEED = 76;
-const NEGATIVE_SEED = 97;
+const NEGATIVE_SEED = 88;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 /** The pixels to a millimetre that make the average print a 6×4 in one, 152 mm long, for negatives true to scale beside it. */
@@ -63,6 +63,14 @@ const PIN_COLOURS = ["red", "white", "black", "yellow"];
 const PIN_SPOTS = ["top", "top-left", "top-right"];
 const INSTANT_SHARE = 1 / 6;
 const NEGATIVE_SHARE = 1 / 3;
+/** How many of an area's negatives lie together in one cell, scattered loosely as if dropped there. */
+const SMALLEST_NEGATIVE_GROUP = 3;
+const LARGEST_NEGATIVE_GROUP = 5;
+/** How far, as a share of a cell, a negative in a group may lie from the group's middle each way. */
+const NEGATIVE_GROUP_SPREAD = 0.2;
+const MAX_NEGATIVE_TILT = 20;
+/** How far, as a share of a cell, a group of negatives may lie from its cell's middle each way: less than a print, so prints around it lie off it. */
+const NEGATIVE_GROUP_JITTER = 0.1;
 
 /** A seeded pseudo-random number generator (mulberry32) returning numbers in [0, 1). */
 function createRandom(seed) {
@@ -145,27 +153,51 @@ function pinFor(random, tape) {
 }
 
 /**
- * About one analog photo in three is a negative, never a hero print, and the others are paper prints; of the photos
- * that are not analog, about one in six is an instant print and the rest paper prints. Every print takes a number
- * from `random` and one from `negativeRandom`, so which photos are analog, or heroes, never changes another print's format.
+ * Of the photos that are not analog, about one in six is an instant print and the rest paper prints; an analog photo
+ * that is not a negative is a paper print. Every print takes a number from `random`, so which photos are analog
+ * never changes another print's format.
  */
-function formatFor(random, negativeRandom, photo, role) {
+function formatFor(random, photo) {
   const instant = random() < INSTANT_SHARE;
-  const negative = negativeRandom() < NEGATIVE_SHARE;
-  if (!photo.format) return instant ? "instant" : "paper";
-  return negative && role !== "hero" ? "negative" : "paper";
+  return instant && !photo.format ? "instant" : "paper";
 }
 
-/** The galleries of `photos`, in order of their first photo, each with its photos and its tier, 2 unless set. */
-function galleriesOf(photos) {
+/** Sizes of 3 to 5, chosen by `random`, that `count` negatives split into; fewer than 3 lie as one group. */
+function negativeGroupSizes(count, random) {
+  const sizes = [];
+  let left = count;
+  while (left > LARGEST_NEGATIVE_GROUP) {
+    const sizeFits = (size) => left - size >= SMALLEST_NEGATIVE_GROUP;
+    const choices = [];
+    for (let size = SMALLEST_NEGATIVE_GROUP; size <= LARGEST_NEGATIVE_GROUP; size++) if (sizeFits(size)) choices.push(size);
+    const size = choices[Math.floor(random() * choices.length)];
+    sizes.push(size);
+    left -= size;
+  }
+  if (left > 0) sizes.push(left);
+  return sizes;
+}
+
+/**
+ * The galleries of `photos`, in order of their first photo, each with its tier, 2 unless set, its prints, the photos
+ * that lie as paper or instant prints, and its negativeGroups, the negatives that lie together, a cell each.
+ * About one analog photo in three is a negative, never a hero print; every photo takes a number from `negativeRandom`,
+ * so which photos are analog never changes which others are negatives, and so do their groups, so they change nothing else.
+ */
+function galleriesOf(photos, negativeRandom) {
   const galleries = new Map();
   for (const photo of photos) {
     if (!galleries.has(photo.gallery.slug)) {
-      galleries.set(photo.gallery.slug, { gallery: photo.gallery, tier: photo.gallery.tier ?? 2, photos: [] });
+      galleries.set(photo.gallery.slug, { gallery: photo.gallery, tier: photo.gallery.tier ?? 2, prints: [], negatives: [] });
     }
-    galleries.get(photo.gallery.slug).photos.push(photo);
+    const negative = negativeRandom() < NEGATIVE_SHARE && Boolean(photo.format);
+    galleries.get(photo.gallery.slug)[negative ? "negatives" : "prints"].push(photo);
   }
-  return [...galleries.values()];
+  return [...galleries.values()].map(({ negatives, ...gallery }) => {
+    const shuffledNegatives = shuffled(negatives, negativeRandom);
+    const negativeGroups = negativeGroupSizes(negatives.length, negativeRandom).map((size) => shuffledNegatives.splice(0, size));
+    return { ...gallery, negativeGroups };
+  });
 }
 
 /**
@@ -323,11 +355,11 @@ function unwrapped(cells, columns) {
 }
 
 /**
- * How many cells of the tile's `cellCount` each gallery's area takes: its photos and its note's cells,
+ * How many cells of the tile's `cellCount` each gallery's area takes: its prints, its groups of negatives and its note's cells,
  * plus its share, by that size, of the cells left over when the photos and notes don't fill the square.
  */
 function areaSizes(galleries, cellCount) {
-  const needed = galleries.map(({ photos }) => photos.length + NOTE_CELLS);
+  const needed = galleries.map(({ prints, negativeGroups }) => prints.length + negativeGroups.length + NOTE_CELLS);
   const totalNeeded = needed.reduce((sum, size) => sum + size, 0);
   let neededSoFar = 0;
   let endSoFar = 0;
@@ -379,6 +411,19 @@ function raggedEdges(grid, columns, random) {
 /** Whether two different cells touch, side by side or corner to corner. */
 function touches(cell, other) {
   return cell !== other && Math.abs(other.column - cell.column) <= 1 && Math.abs(other.row - cell.row) <= 1;
+}
+
+/**
+ * `count` of `cells`, in their order, for groups of negatives: none touching another, so groups never run together,
+ * unless there are too few such cells, when the rest come next in order.
+ */
+function groupCellsOf(cells, count) {
+  const apart = [];
+  for (const cell of cells) {
+    if (apart.length < count && !apart.some((other) => touches(cell, other))) apart.push(cell);
+  }
+  const rest = cells.filter((cell) => !apart.includes(cell));
+  return [...apart, ...rest.slice(0, count - apart.length)];
 }
 
 /** Whether `cell` touches one of `noteCells`. */
@@ -433,15 +478,15 @@ function modulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }
 
-/** How a print's jitter may move it in one direction: never towards a note cell next to it. */
-function jitterRange(isNoteBefore, isNoteAfter, jitter) {
-  return [isNoteBefore ? 0 : -jitter, isNoteAfter ? 0 : jitter];
+/** How a print's jitter may move it in one direction: never towards a cell next to it that it keeps clear of. */
+function jitterRange(keepsClearBefore, keepsClearAfter, jitter) {
+  return [keepsClearBefore ? 0 : -jitter, keepsClearAfter ? 0 : jitter];
 }
 
 /**
  * How far a print of `area` in the cell at `column` and `row` lies back from the cells of other areas around it,
  * by `gap` in all, so areas lie apart; never towards a note cell. A print swapped into another area so leans back
- * towards its own, into the gap. `areaAt` and `isNote` tell any cell's area and whether it is a note cell.
+ * towards its own, into the gap. `areaAt` and `isNote` tell any cell's area and whether it is a note cell, or one it keeps clear of.
  */
 function gapOffset(area, column, row, gap, areaAt, isNote) {
   let x = 0;
@@ -466,9 +511,10 @@ function tiltedHeight(width, height, tilt) {
 }
 
 /**
- * Lays out a square tile of cells, in which each gallery's prints lie together in an area of their own, one print per cell.
+ * Lays out a square tile of cells, in which each gallery's prints lie together in an area of their own, one print per cell,
+ * but for its negatives, far smaller, which lie 3 to 5 to a cell, loosely scattered, the prints around keeping clear of them.
  * Galleries take areas in bands out from the tile's middle to its corner, tier by tier, those of tier 1 first, in a seeded
- * order within a tier, each as many cells next to each other as it has photos, plus two side by side
+ * order within a tier, each as many cells next to each other as it has prints and groups of negatives, plus two side by side
  * near its middle for its gallery note, which no print takes, plus its share of the cells the square has to spare,
  * left bare here and there within it. Where two areas meet, some prints swap with their
  * neighbour across the boundary, and prints lie back from the other area, so bare table runs between areas.
@@ -481,9 +527,10 @@ function tiltedHeight(width, height, tilt) {
  * Its tear is null or where a piece is torn out of it,
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
- * Its format, "paper", "instant" or "negative", is its print format, from a seeded sequence of its own,
- * so it changes nothing above but how far an instant hero print lies from its note, and a negative's size;
- * a negative has no tape, tear or pin. Its width and height are its photo area's: the photo's,
+ * Its format, "paper", "instant" or "negative", is its print format. Which photos are negatives, and how they group,
+ * come from a seeded sequence of their own; whether a print is instant from another,
+ * which changes nothing above but how far an instant hero print lies from its note.
+ * A negative has no tape, tear or pin. Its width and height are its photo area's: the photo's,
  * or a negative's frame, true to scale beside the prints.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
  * from a fourth seeded sequence.
@@ -501,8 +548,9 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const notePencilRandom = createRandom(NOTE_PENCIL_SEED);
   const formatRandom = createRandom(FORMAT_SEED);
   const negativeRandom = createRandom(NEGATIVE_SEED);
-  const galleries = shuffled(galleriesOf(photos), random).sort((a, b) => a.tier - b.tier);
-  const columns = Math.ceil(Math.sqrt(photos.length + NOTE_CELLS * galleries.length));
+  const galleries = shuffled(galleriesOf(photos, negativeRandom), random).sort((a, b) => a.tier - b.tier);
+  const cellsNeeded = galleries.reduce((sum, { prints, negativeGroups }) => sum + prints.length + negativeGroups.length + NOTE_CELLS, 0);
+  const columns = Math.ceil(Math.sqrt(cellsNeeded));
   const cellSize = CELL_SIZE * scale;
   const path = cellPath(columns);
   const cellIndex = (column, row) => indexOf(column, row, columns);
@@ -518,7 +566,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     return cells;
   });
   joinAreas(areaCells, columns);
-  galleries.forEach(({ gallery, photos: galleryPhotos }, area) => {
+  galleries.forEach(({ gallery, prints, negativeGroups }, area) => {
     const cells = unwrapped(areaCells[area], columns);
     for (const cell of cells) cellAreas[cellIndex(cell.column, cell.row)] = area;
     const noteCells = noteCellsOf(cells);
@@ -528,7 +576,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     const otherCells = shuffled(cells.filter((cell) => !noteCells.includes(cell)), random);
     const printCells = [...otherCells.filter(nextToNote), ...otherCells.filter((cell) => !nextToNote(cell))].slice(
       0,
-      galleryPhotos.length,
+      prints.length + negativeGroups.length,
     );
     const [left] = noteCells;
     const note = {
@@ -541,61 +589,97 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       pencil: pencilFor(notePencilRandom),
     };
     notes.push(note);
-    const hero = heroCellOf(printCells, noteCells, random);
-    const [pileMiddle, ...pileCells] = pileCellsOf(printCells.filter((cell) => cell !== hero.cell), noteCells, random);
+    // Negatives lie a group to a cell, away from the note if they can, chosen first so every group has a cell.
+    const awayFromNote = printCells.filter((cell) => !nextToNote(cell));
+    const negativeCells = groupCellsOf(
+      [...shuffled(awayFromNote, negativeRandom), ...shuffled(printCells.filter(nextToNote), negativeRandom)],
+      negativeGroups.length,
+    );
+    negativeGroups.forEach((negatives, index) => {
+      const cell = negativeCells[index];
+      grid[cellIndex(cell.column, cell.row)] = { area, negatives };
+    });
+    const paperCells = printCells.filter((cell) => !negativeCells.includes(cell));
+    const hero = heroCellOf(paperCells, noteCells, random);
+    const [pileMiddle, ...pileCells] = pileCellsOf(paperCells.filter((cell) => cell !== hero.cell), noteCells, random);
     const roles = new Map([
       [hero.cell, { role: "hero", note, noteSide: hero.side }],
       [pileMiddle, { role: "pile", pileMiddle }],
     ]);
     for (const cell of pileCells) roles.set(cell, { role: "pile", pileMiddle });
-    shuffled(galleryPhotos, random).forEach((photo, index) => {
-      const cell = printCells[index];
+    shuffled(prints, random).forEach((photo, index) => {
+      const cell = paperCells[index];
       grid[cellIndex(cell.column, cell.row)] = { area, photo, ...roles.get(cell) };
     });
   });
   raggedEdges(grid, columns, random);
 
   const isNote = (column, row) => grid[cellIndex(column, row)]?.note === true;
+  // A print keeps clear of a note's cells and of the small negatives lying in a cell, so it never covers them.
+  const keepsClear = (column, row) => isNote(column, row) || grid[cellIndex(column, row)]?.negatives !== undefined;
   const areaAt = (column, row) => cellAreas[cellIndex(column, row)];
   const size = columns * cellSize;
   const placements = [];
   grid.forEach((occupant, index) => {
-    if (!occupant?.photo) return;
+    if (!occupant?.photo && !occupant?.negatives) return;
     const column = index % columns;
     const row = Math.floor(index / columns);
-    const elevation = depthRandom();
-    const tone = depthRandom();
-    const tape = tapeFor(depthRandom);
-    if (wearAndPinRandom() < FORMER_CREASE_SHARE) wearAndPinRandom();
-    const tear = tearFor(wearAndPinRandom);
-    const pin = pinFor(wearAndPinRandom, tape);
-    const format = formatFor(formatRandom, negativeRandom, occupant.photo, occupant.role);
-    const placed = placeInCell(occupant, column, row, format);
-    // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.
-    const isNegative = format === "negative";
-    placements.push({
-      photo: occupant.photo,
-      ...placed,
-      // A print pushed past the tile's edge lies at the same point of the next tile, as the tile repeats.
-      x: modulo(placed.x, size),
-      y: modulo(placed.y, size),
-      elevation,
-      tone,
-      tape: isNegative ? null : tape,
-      tear: isNegative ? null : tear,
-      pin: isNegative ? null : pin,
-      format,
-    });
+    const group = occupant.negatives && groupMiddle(column, row);
+    for (const photo of occupant.negatives ?? [occupant.photo]) {
+      const elevation = depthRandom();
+      const tone = depthRandom();
+      const tape = tapeFor(depthRandom);
+      if (wearAndPinRandom() < FORMER_CREASE_SHARE) wearAndPinRandom();
+      const tear = tearFor(wearAndPinRandom);
+      const pin = pinFor(wearAndPinRandom, tape);
+      const paperFormat = formatFor(formatRandom, photo);
+      // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.
+      const isNegative = Boolean(group);
+      const format = isNegative ? "negative" : paperFormat;
+      const placed = isNegative ? placeInGroup(photo, group) : placeInCell(occupant, column, row, format);
+      placements.push({
+        photo,
+        ...placed,
+        // A print pushed past the tile's edge lies at the same point of the next tile, as the tile repeats.
+        x: modulo(placed.x, size),
+        y: modulo(placed.y, size),
+        elevation,
+        tone,
+        tape: isNegative ? null : tape,
+        tear: isNegative ? null : tear,
+        pin: isNegative ? null : pin,
+        format,
+      });
+    }
   });
 
   // A note round the corner past the tile's edge lies at the same point of the next tile, as a print does.
   for (const note of notes) Object.assign(note, { x: modulo(note.x, size), y: modulo(note.y, size) });
   return { size, cellSize, placements, notes };
 
+  /** The middle of the group of negatives lying in the cell at `column` and `row`, near its cell's middle, clear of the prints around. */
+  function groupMiddle(column, row) {
+    const jitter = cellSize * NEGATIVE_GROUP_JITTER;
+    return {
+      x: (column + 0.5) * cellSize + between(negativeRandom, -jitter, jitter),
+      y: (row + 0.5) * cellSize + between(negativeRandom, -jitter, jitter),
+    };
+  }
+
+  /** Where a negative of `photo` lies by the others of its group around `middle`, as large as its film, and its tilt. */
+  function placeInGroup(photo, middle) {
+    const spread = cellSize * NEGATIVE_GROUP_SPREAD;
+    return {
+      x: middle.x + between(negativeRandom, -spread, spread),
+      y: middle.y + between(negativeRandom, -spread, spread),
+      ...negativeArea(photo, PIXELS_PER_MM * scale),
+      tilt: between(negativeRandom, -MAX_NEGATIVE_TILT, MAX_NEGATIVE_TILT),
+    };
+  }
+
   /** Where and how large a print of `format` lies, and its tilt: a pile's prints close together, a hero print large by its note, clear of it. */
   function placeInCell({ photo, area, role, note, noteSide, pileMiddle }, column, row, format) {
-    // A negative is as large as its film, but takes the same numbers as a print, so the prints after it lie as before.
-    const areaOf = (longEdge) => (format === "negative" ? negativeArea(photo, PIXELS_PER_MM * scale) : photoArea(longEdge, photo));
+    const areaOf = (longEdge) => photoArea(longEdge, photo);
     if (role === "pile") {
       const spread = cellSize * PILE_SPREAD;
       return {
@@ -615,10 +699,10 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       return { x, y: note.y + noteSide * clearance, ...paper, tilt };
     }
     const jitter = cellSize * JITTER;
-    const gap = gapOffset(area, column, row, cellSize * AREA_GAP, areaAt, isNote);
+    const gap = gapOffset(area, column, row, cellSize * AREA_GAP, areaAt, keepsClear);
     return {
-      x: (column + 0.5) * cellSize + gap.x + between(random, ...jitterRange(isNote(column - 1, row), isNote(column + 1, row), jitter)),
-      y: (row + 0.5) * cellSize + gap.y + between(random, ...jitterRange(isNote(column, row - 1), isNote(column, row + 1), jitter)),
+      x: (column + 0.5) * cellSize + gap.x + between(random, ...jitterRange(keepsClear(column - 1, row), keepsClear(column + 1, row), jitter)),
+      y: (row + 0.5) * cellSize + gap.y + between(random, ...jitterRange(keepsClear(column, row - 1), keepsClear(column, row + 1), jitter)),
       ...areaOf(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
       tilt: between(random, -MAX_TILT, MAX_TILT),
     };

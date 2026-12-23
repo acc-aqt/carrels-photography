@@ -1270,6 +1270,35 @@ test.describe("table page on a desktop", () => {
     }
   });
 
+  test("negatives lie together, 3 to 5 loosely scattered side by side, not one to a print's place", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+    const negatives = prints.filter((print) => print.negative);
+    expect(negatives.length).toBeGreaterThan(10);
+
+    // Two negatives lie together when their centres are within about two negatives' width, far less than a print's.
+    const together = 130;
+    const seen = new Set<PlacedPrint>();
+    const groups: PlacedPrint[][] = [];
+    for (const negative of negatives) {
+      if (seen.has(negative)) continue;
+      const group = [negative];
+      seen.add(negative);
+      for (const member of group) {
+        for (const other of negatives) {
+          if (!seen.has(other) && distanceOnTile(member, other, size) < together) {
+            seen.add(other);
+            group.push(other);
+          }
+        }
+      }
+      groups.push(group);
+    }
+    const sizes = groups.map((group) => group.length);
+    expect(Math.min(...sizes), `group sizes: ${sizes}`).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...sizes), `group sizes: ${sizes}`).toBeLessThanOrEqual(5);
+  });
+
   test("each gallery has one hero print, about 1.4 times the size of its others, by its note but not covering it", async ({
     page,
   }) => {
