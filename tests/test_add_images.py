@@ -37,6 +37,18 @@ class FilmPromptTest(unittest.TestCase):
                 self.assertEqual(fields, {"film": "Ilford HP5+", "format": "120"})
 
 
+class DatePromptTest(unittest.TestCase):
+    def test_a_blank_date_leaves_the_field_out(self) -> None:
+        with mock.patch("builtins.input", side_effect=["  "]):
+            self.assertEqual(add_images.ask_date(), {})
+
+    def test_asks_again_until_the_date_is_valid(self) -> None:
+        with mock.patch("builtins.input", side_effect=["08/2026", "2026-13", " 2026-08 "]), mock.patch("builtins.print") as output:
+            self.assertEqual(add_images.ask_date(), {"date": "2026-08"})
+
+        self.assertEqual(output.call_count, 2)
+
+
 class ResizeTest(unittest.TestCase):
     def test_writes_full_grid_and_thumb_variants(self) -> None:
         with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as run:
