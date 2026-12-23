@@ -121,7 +121,7 @@ body[data-reorder-columns="2"] .main-section {
 
 .reorder-table {
   position: absolute;
-  bottom: 10px;
+  bottom: 46px;
   left: 10px;
   display: flex;
   align-items: center;
@@ -133,6 +133,34 @@ body[data-reorder-columns="2"] .main-section {
   color: #fff;
   font: 13px/1.4 Poppins, sans-serif;
   cursor: pointer;
+}
+
+.reorder-photo-title {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  box-sizing: border-box;
+  width: calc(100% - 20px);
+  height: 30px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font: 13px/1.4 Poppins, sans-serif;
+  cursor: text;
+  scroll-margin: 100px 0;
+}
+
+.reorder-photo-title::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.reorder-photo-title:focus {
+  outline: 2px solid #fff;
+  background: #111;
 }
 
 .reorder-off-table img {

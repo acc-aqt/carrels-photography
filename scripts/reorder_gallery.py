@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Reorder a portfolio gallery in the browser.
+"""Reorder a portfolio gallery and edit its photo titles in the browser.
 
 Run from the repo root:
     python3 scripts/reorder_gallery.py <gallery> [--port 4300] [--no-browser]
 
 Builds the site with Jekyll into _site/, serves it on 127.0.0.1 and opens the
 gallery page with an edit layer injected into the served page only. Save writes
-the new order to _data/photos/<gallery>.json and rebuilds the site. Nothing is
-committed to git. Stop with Ctrl+C.
+the new order, table choice and titles to _data/photos/<gallery>.json and
+rebuilds the site. Nothing is committed to git. Stop with Ctrl+C.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ EDIT_LAYER_SCRIPT = SCRIPTS_DIR / "reorder_gallery.js"
 EDIT_LAYER_STYLE = SCRIPTS_DIR / "reorder_gallery.css"
 SAVE_PATH = "/__reorder__/save"
 MAX_SAVE_BYTES = 1_000_000
-SAVE_BODY_SHAPE = 'The request body must be {"order": [full image names], "offTable": [full image names]}'
+SAVE_BODY_SHAPE = 'The request body must be {"order": [full image names], "offTable": [full image names], "titles": {full image name: title}}'
 
 
 def build_site() -> None:
@@ -54,6 +54,7 @@ def edit_layer(gallery: str, token: str) -> str:
         "saveUrl": SAVE_PATH,
         "photos": [photo["full"] for photo in photos],
         "offTable": photo_list.off_table(photos),
+        "titles": {photo["full"]: photo.get("title") or "" for photo in photos},
     }
     config_json = json.dumps(config, ensure_ascii=False).replace("</", "<\\/")
     return (
@@ -70,15 +71,15 @@ def inject(page: str, layer: str) -> str:
     return page[:position] + layer + page[position:]
 
 
-def parse_save_body(raw: bytes) -> tuple[list[str], list[str]]:
-    """The photo order and the photos left off the table that the edit layer sends on Save."""
+def parse_save_body(raw: bytes) -> tuple[list[str], list[str], dict[str, str]]:
+    """The photo order, the photos left off the table and the titles that the edit layer sends on Save."""
     try:
         body = json.loads(raw)
     except json.JSONDecodeError as error:
         raise ValueError(f"The request body is not JSON: {error}") from error
     if not isinstance(body, dict):
         raise ValueError(SAVE_BODY_SHAPE)
-    return require_names(body, "order"), require_names(body, "offTable")
+    return require_names(body, "order"), require_names(body, "offTable"), require_titles(body)
 
 
 def require_names(body: dict, key: str) -> list[str]:
@@ -86,6 +87,13 @@ def require_names(body: dict, key: str) -> list[str]:
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
         raise ValueError(f"{key!r} must be a list of full image names. {SAVE_BODY_SHAPE}")
     return names
+
+
+def require_titles(body: dict) -> dict[str, str]:
+    titles = body.get("titles")
+    if not isinstance(titles, dict) or not all(isinstance(title, str) for title in titles.values()):
+        raise ValueError(f"'titles' must give each full image name a title. {SAVE_BODY_SHAPE}")
+    return titles
 
 
 class ReorderHandler(SimpleHTTPRequestHandler):
@@ -112,13 +120,13 @@ class ReorderHandler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Missing or wrong reorder token"})
             return
         try:
-            order, off_table = self.read_save()
+            order, off_table, titles = self.read_save()
         except ValueError as error:
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return
         with self.lock:
             try:
-                photo_list.reorder(self.gallery, order, off_table=off_table)
+                photo_list.reorder(self.gallery, order, off_table=off_table, titles=titles)
             except photo_list.PhotoListError as error:
                 self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
                 return
@@ -129,10 +137,14 @@ class ReorderHandler(SimpleHTTPRequestHandler):
                     HTTPStatus.INTERNAL_SERVER_ERROR, {"saved": len(order), "error": f"The rebuild failed: {error}"}
                 )
                 return
-        print(f"Saved the order and table choice of {len(order)} photos to {photo_list.photo_list_path(self.gallery)}", flush=True)
+        print(
+            f"Saved the order, table choice and titles of {len(order)} photos to "
+            f"{photo_list.photo_list_path(self.gallery)}",
+            flush=True,
+        )
         self.send_json(HTTPStatus.OK, {"saved": len(order)})
 
-    def read_save(self) -> tuple[list[str], list[str]]:
+    def read_save(self) -> tuple[list[str], list[str], dict[str, str]]:
         length = int(self.headers.get("Content-Length") or 0)
         if not 0 < length <= MAX_SAVE_BYTES:
             raise ValueError("The request body is empty or too large")
@@ -168,7 +180,7 @@ class ReorderHandler(SimpleHTTPRequestHandler):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Reorder a portfolio gallery in the browser.")
+    parser = argparse.ArgumentParser(description="Reorder a portfolio gallery and edit its photo titles in the browser.")
     parser.add_argument("gallery", help="gallery slug, e.g. munich")
     parser.add_argument("--port", type=int, default=4300, help="local port to serve on (default 4300)")
     parser.add_argument("--no-browser", action="store_true", help="don't open the browser")
