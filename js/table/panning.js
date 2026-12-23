@@ -30,8 +30,7 @@ export function wheelDistance(event) {
  * Returns drag handlers for momentum and the hint, for the table's one `listenForDrags`, and a way to stop the momentum.
  */
 export function addPanningFeel(element, pan, { beforePan = () => {} } = {}) {
-  // Prints gliding under a still pointer don't rise (css/table.css), as while the table is dragged.
-  const momentum = createMomentum(pan, { onGlide: (gliding) => element.classList.toggle("is-gliding", gliding) });
+  const momentum = createMomentum(pan);
   const dismissHint = showHint(element);
 
   element.addEventListener("pointerdown", () => momentum.stop());

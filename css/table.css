@@ -301,12 +301,11 @@ body:has(.lift-layer.is-active) header {
 }
 
 .print {
-  /* A print rises (1) under the pointer, a little higher and larger, and settles (from 1 to 0) onto the
-     table from a little higher as its photo loads, without moving, so it lies where it lies from the start. */
-  --rise: 0;
+  /* A print settles (from 1 to 0) onto the table from a little higher as its photo loads, without moving,
+     so it lies where it lies from the start. */
   --settle: 1;
-  /* How high it lies and how it is turned, rise and settling included. */
-  --shown-elevation: calc(var(--elevation) + 0.3 * var(--rise) + 0.35 * var(--settle));
+  /* How high it lies, settling included. */
+  --shown-elevation: calc(var(--elevation) + 0.35 * var(--settle));
   /* The light falls from the top left; the offset turns against the tilt so every shadow falls the same way. */
   --drop: calc(2px + 14px * var(--shown-elevation));
   --shadow-x: calc(var(--drop) * (0.4 * cos(var(--tilt)) + sin(var(--tilt))));
@@ -318,23 +317,12 @@ body:has(.lift-layer.is-active) header {
     0 0 1px rgb(0 0 0 / 0.25),
     calc(0.25 * var(--shadow-x)) calc(0.25 * var(--shadow-y)) calc(2px + 4px * var(--shown-elevation)) rgb(0 0 0 / 0.16),
     var(--shadow-x) var(--shadow-y) calc(6px + 22px * var(--shown-elevation)) rgb(0 0 0 / calc(0.12 + 0.06 * var(--shown-elevation)));
-  transform: translate(-50%, -50%) rotate(var(--tilt)) scale(calc(1 + 0.02 * var(--rise)));
+  transform: translate(-50%, -50%) rotate(var(--tilt));
   opacity: 0;
   transition:
     opacity 0.4s ease,
-    transform 0.4s ease-out,
     box-shadow 0.4s ease-out,
     filter 0.4s ease-out;
-}
-
-/* It rises after a moment's hover, so prints the pointer only crosses stay put, but never while the table is dragged,
-   glides on after a fling, or is dimmed behind a lifted print. Untilted, so the risen print still lies under the pointer wherever it rose. */
-@media (hover: hover) and (pointer: fine) {
-  body:not(:has(.lift-layer.is-active)) .light-table:not(.is-dragged, .is-gliding) .print.is-loaded:hover {
-    --rise: 1;
-    transition-duration: 0.4s, 0.18s, 0.18s, 0.18s;
-    transition-delay: 0s, 60ms, 60ms, 60ms;
-  }
 }
 
 /* A print's paper, warmed by its tone, on the table and lifted (js/table/lift.js). */

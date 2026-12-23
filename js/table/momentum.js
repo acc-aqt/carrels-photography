@@ -6,19 +6,13 @@ const MAX_SPEED = 3;
 const DECAY_TIME = 325;
 const STOP_SPEED = 0.02;
 
-/**
- * Pans `pan` on after a drag. Feed it the drag's moves with `track`, then call `release` on letting go.
- * `onGlide` is told when the table starts gliding on (true) and when it stops (false).
- */
-export function createMomentum(pan, { onGlide = () => {} } = {}) {
+/** Pans `pan` on after a drag. Feed it the drag's moves with `track`, then call `release` on letting go. */
+export function createMomentum(pan) {
   let samples = [];
   let frame = null;
 
   function stop() {
-    if (frame !== null) {
-      cancelAnimationFrame(frame);
-      onGlide(false);
-    }
+    if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
     samples = [];
   }
@@ -55,10 +49,8 @@ export function createMomentum(pan, { onGlide = () => {} } = {}) {
       velocity.x *= decay;
       velocity.y *= decay;
       frame = Math.hypot(velocity.x, velocity.y) < STOP_SPEED ? null : requestAnimationFrame(step);
-      if (frame === null) onGlide(false);
     }
     frame = requestAnimationFrame(step);
-    onGlide(true);
   }
 
   return { track, release, stop };

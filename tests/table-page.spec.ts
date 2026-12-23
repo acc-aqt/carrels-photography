@@ -39,15 +39,6 @@ async function openTable(page: Page, { seed = 42 } = {}) {
   await expect(table(page).getByRole("img").first()).toBeVisible();
 }
 
-/** Waits until no print is turning or growing, as one rising under the pointer does. */
-async function printsStill(page: Page) {
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll(".light-table .print")].every((print) =>
-      print.getAnimations().every((animation) => (animation as CSSTransition).transitionProperty !== "transform"),
-    ),
-  );
-}
-
 /** Waits until every print in the page has loaded its photo, or failed to, and has settled onto the table, its shadow too, and stopped moving. */
 async function printsSettled(page: Page) {
   await page.waitForFunction(() =>
@@ -86,7 +77,6 @@ async function expectTableFillsViewportUnderHeader(page: Page) {
 
 /** The prints whose centre is inside the viewport, with their image path and on-screen box. */
 async function printsInView(page: Page): Promise<Print[]> {
-  await printsStill(page);
   return table(page)
     .getByRole("img")
     .evaluateAll((images) =>
@@ -114,7 +104,6 @@ async function printsInView(page: Page): Promise<Print[]> {
 
 /** Where a print is on screen, also when it is rendered outside the viewport. */
 async function printWithSource(page: Page, src: string) {
-  await printsStill(page);
   const all = await table(page)
     .getByRole("img")
     .evaluateAll((images) =>
@@ -724,21 +713,15 @@ async function mapTheTile(page: Page): Promise<TileMap> {
   const view = page.viewportSize()!;
   const prints: PlacedPrint[] = [];
   const notes: PlacedNote[] = [];
-  // Wheels over the table, then measures with the pointer over the header, so no print is risen under it.
-  const wheel = async (x: number, y: number) => {
-    await page.mouse.move(view.width / 2, view.height / 2);
-    await page.mouse.wheel(x, y);
-    await page.mouse.move(view.width / 2, 1);
-  };
+  await page.mouse.move(view.width / 2, view.height / 2);
   for (let row = 0; row < 9; row++) {
     for (let column = 0; column < 8; column++) {
-      await printsStill(page);
       const seen = await renderedPrintsAndNotes(page, { x: column * view.width, y: row * view.height });
       prints.push(...seen.prints);
       notes.push(...seen.notes);
-      await wheel(view.width, 0);
+      await page.mouse.wheel(view.width, 0);
     }
-    await wheel(-8 * view.width, view.height);
+    await page.mouse.wheel(-8 * view.width, view.height);
   }
 
   const sightings = Map.groupBy(prints, (print) => print.src);
@@ -2374,91 +2357,17 @@ test.describe("table page on a desktop", () => {
     expect(focused.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
   });
 
-  test("a print under the pointer rises a little towards the lamp: a longer, softer shadow and a hair larger, as tilted as before", async ({
-    page,
-  }) => {
+  test("a print under the pointer stays as it lies on the table, its shadow and size unchanged", async ({ page }) => {
     await openTable(page);
+    await printsSettled(page);
     const { point } = await printPoint(page, () => true);
     const lying = await printPose(page, point);
 
     await page.mouse.move(point.x, point.y);
-    const risen = await printPose(page, point);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const hovered = await printPose(page, point);
 
-    expect(risen.shadow.blur).toBeGreaterThan(lying.shadow.blur);
-    expect(risen.shadow.offset).toBeGreaterThan(lying.shadow.offset);
-    expect(risen.scale).toBeGreaterThan(1.01);
-    expect(risen.scale).toBeLessThan(1.04);
-    expect(risen.tilt).toBeCloseTo(lying.tilt, 3);
-  });
-
-  test("a print under the pointer does not rise while the table is dragged", async ({ page }) => {
-    await openTable(page);
-    const { point } = await printPoint(page, () => true);
-    const lying = await printPose(page, point);
-
-    await page.mouse.move(point.x, point.y);
-    await page.mouse.down();
-    await page.mouse.move(point.x + 40, point.y + 30, { steps: 5 });
-    const dragged = await printPose(page, { x: point.x + 40, y: point.y + 30 });
-    await page.mouse.up();
-
-    expect(dragged.shadow).toEqual(lying.shadow);
-    expect(dragged.scale).toBeCloseTo(1, 3);
-  });
-
-  test("a print gliding under a still pointer does not rise while the table carries on after a fling", async ({ page }) => {
-    await openTable(page);
-    const { point } = await printPoint(page, () => true);
-
-    // Let go over a print, from whichever side has room in the view.
-    const by = point.x < 640 ? -200 : 200;
-    await fling(page, { x: point.x - by, y: point.y }, { x: by, y: 0 });
-    // While the table glides on, how large each print under the pointer shows, frame by frame.
-    const scales = await page.evaluate(async () => {
-      const grain = document.querySelector<HTMLElement>(".table-grain")!;
-      const scales: number[] = [];
-      for (let still = 0, last = ""; still < 3; ) {
-        await new Promise(requestAnimationFrame);
-        still = grain.style.transform === last ? still + 1 : 0;
-        last = grain.style.transform;
-        if (still > 0) continue;
-        for (const print of document.querySelectorAll(".light-table .print:hover")) {
-          const matrix = new DOMMatrix(getComputedStyle(print).transform);
-          scales.push(Math.hypot(matrix.a, matrix.b));
-        }
-      }
-      return scales;
-    });
-
-    expect(scales.length).toBeGreaterThan(0);
-    for (const scale of scales) expect(scale).toBeCloseTo(1, 3);
-  });
-
-  test("a risen print lifts from where it lies, at its risen size", async ({ page }) => {
-    await openTable(page);
-    const { point } = await printPoint(page, () => true);
-    await page.mouse.move(point.x, point.y);
-    const risen = await printPose(page, point);
-    const width = await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y)!.closest(".print") as HTMLElement).offsetWidth, point);
-
-    await page.mouse.click(point.x, point.y);
-    const start = await liftedPrint(page).evaluate((figure) => {
-      const photo = figure.querySelector(".lifted-photo") as HTMLElement;
-      const transform = String(
-        photo
-          .getAnimations()
-          .map((animation) => (animation.effect as KeyframeEffect).getKeyframes())
-          .find((keyframes) => keyframes.some((keyframe) => "transform" in keyframe))![0].transform,
-      );
-      return {
-        tilt: Number(transform.match(/rotate\((-?[\d.e-]+)deg\)/)![1]),
-        scale: Number(transform.match(/scale\(([\d.e-]+)\)/)![1]),
-        liftedWidth: photo.offsetWidth,
-      };
-    });
-
-    expect(start.tilt).toBeCloseTo(risen.tilt, 1);
-    expect(start.scale * start.liftedWidth).toBeCloseTo(width * risen.scale, 0);
+    expect(hovered).toEqual(lying);
   });
 
   test("a print with keyboard focus comes to the top of its chunk, so its pencilled loop shows", async ({ page }) => {
@@ -2554,6 +2463,7 @@ test.describe("table page on a desktop", () => {
 
   test("a lifting print's shadow starts out looking just like its shadow on the table", async ({ page }) => {
     await openTable(page);
+    await printsSettled(page);
     const { point } = await printPoint(page, () => true);
 
     await page.mouse.click(point.x, point.y);
@@ -2746,7 +2656,6 @@ test.describe("table page on a desktop", () => {
       const counts = [];
       for (let distance = 0; distance < 25_000; distance += Math.hypot(step.x, step.y)) {
         await drag(page, { x: 640 - step.x / 2, y: 400 - step.y / 2 }, step);
-        await page.mouse.move(640, 1); // Over the header, so no print rises under the pointer, to be waited for.
         expect((await printsInView(page)).length).toBeGreaterThan(4);
         counts.push(await table(page).getByRole("img").count());
       }
@@ -3264,9 +3173,7 @@ test.describe("zooming the table on a desktop", () => {
     const zoom = zoomBetween(before, await printCentres(page));
     expect(zoom).toBeLessThan(0.8);
     const onTable = (await printCentres(page)).get(src)!;
-    // Off the print, so it lies on the table rather than risen under the pointer.
-    await page.mouse.move(0, 0);
-    await printPose(page, onTable);
+    await printsSettled(page);
     await page.mouse.click(onTable.x, onTable.y);
     const start = await liftedPrint(page).evaluate((figure) => {
       const keyframes = figure

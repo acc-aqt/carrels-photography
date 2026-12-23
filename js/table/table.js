@@ -126,7 +126,6 @@ listenForDrags(element, {
   // A modified click on a gallery note opens it in a new tab or window, as on any link.
   ignore: (event) => noteContaining(event.target) !== null && (event.metaKey || event.ctrlKey || event.shiftKey),
   onDragStart: (event) => {
-    element.classList.add("is-dragged");
     lift.putBack();
     panningFeel.onDragStart(event);
   },
@@ -135,17 +134,12 @@ listenForDrags(element, {
     panningFeel.onDragMove(dx, dy);
   },
   onDragEnd: (event) => {
-    element.classList.remove("is-dragged");
     handledPress();
     panningFeel.onDragEnd(event);
   },
-  onPinchStart: (event) => {
-    element.classList.add("is-dragged");
-    zooming.onPinchStart(event);
-  },
+  onPinchStart: zooming.onPinchStart,
   onPinchMove: zooming.onPinchMove,
   onPinchEnd: (event) => {
-    element.classList.remove("is-dragged");
     handledPress();
     zooming.onPinchEnd(event);
   },
