@@ -24,13 +24,11 @@ function createCaption(photo) {
   }
   const link = document.createElement("a");
   link.href = photo.gallery.url;
-  const name = document.createElement("span");
-  name.className = "lifted-gallery-name note-underline-2";
-  name.textContent = photo.gallery.name;
+  link.textContent = photo.gallery.name;
   const arrow = document.createElement("span");
   arrow.textContent = " →";
   arrow.setAttribute("aria-hidden", "true");
-  link.append(name, arrow);
+  link.append(arrow);
   caption.append(link);
   return caption;
 }

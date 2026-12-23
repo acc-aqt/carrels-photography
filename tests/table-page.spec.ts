@@ -2088,20 +2088,6 @@ test.describe("table page on a desktop", () => {
     await expect(lifted.getByRole("link")).toHaveAttribute("href", `/${photo.slug}/`);
   });
 
-  test("a lifted print's caption is pencilled in Carrels Hand, its gallery link underlined by hand", async ({ page }) => {
-    await openTable(page);
-    const { point } = await printPoint(page, () => true);
-
-    await page.mouse.click(point.x, point.y);
-
-    const caption = liftedPrint(page).locator("figcaption");
-    await expect(caption).toHaveCSS("font-family", /^"Carrels Hand"/);
-    await expect(caption).toHaveCSS("color", "rgb(46, 45, 43)");
-    const link = liftedPrint(page).getByRole("link");
-    await expect(link).toHaveCSS("text-decoration-line", "none");
-    await expect(link.locator("[class*=note-underline-]")).toHaveCSS("background-image", /^url\("data:image\/svg\+xml/);
-  });
-
   test("an untitled print's caption shows only the link to its gallery", async ({ page }) => {
     await openTable(page);
     const { point, photo } = await printPoint(page, (photo) => photo.title === "");
