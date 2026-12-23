@@ -41,16 +41,12 @@ One photo on the table, with the border of its print format, tilt and height abo
 _Avoid_: Card, tile, thumbnail
 
 **Print format**:
-The kind of print a photo is on the table: a paper print, a deckle-edge print, an instant print or a negative. A print keeps its format when lifted, though a lifted negative is seen as a positive.
+The kind of print a photo is on the table: a paper print, an instant print or a negative. A print keeps its format when lifted, though a lifted negative is seen as a positive.
 _Avoid_: Style, type, frame
 
 **Paper print**:
-The usual print format: the whole photo inside an even off-white paper border, warmer on some prints than others. Every analog photo that is not a negative is a paper print or a deckle-edge print.
+The usual print format: the whole photo inside an even off-white paper border, warmer on some prints than others. Every analog photo that is not a negative is a paper print.
 _Avoid_: Normal print, standard print, default print
-
-**Deckle-edge print**:
-A paper print trimmed with a deckle cutter, as prints often were from the 1950s to the 70s: a slightly wider, creamier paper border cut in a small, even wave along every edge, its corners a little rounded. About one paper print in seven, analog or not, is a deckle-edge print; the wave is as large on every print, as from one cutter. Never taped or torn.
-_Avoid_: Scalloped print, wavy print, vintage print, deckled print
 
 **Instant print**:
 A print format like instant film: the whole photo, uncropped, in a brighter, cooler white frame, narrow at the sides and top and thick at the bottom. About one print in six is instant, never an analog photo.

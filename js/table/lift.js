@@ -59,8 +59,6 @@ function createLiftedPrint(source) {
   const figure = document.createElement("figure");
   figure.className = `lifted-print lifted-print-${placement.format}`;
   figure.style.setProperty("--tone", placement.tone);
-  // A deckle-edge print's waves are sized by the print scale, then grow with the lifted print (css/table.css).
-  figure.style.setProperty("--print-scale", getComputedStyle(source).getPropertyValue("--print-scale"));
   figure.tabIndex = -1;
   const image = document.createElement("img");
   image.className = "lifted-photo";
@@ -113,7 +111,6 @@ export function createLift(table, { zoom }) {
       viewBelowHeader(layer).height * 0.85 - captionHeight(lifted.figure.querySelector("figcaption")),
     );
     sizePrint(lifted.image, width, height, placement);
-    lifted.figure.style.setProperty("--lift-scale", width / placement.width);
     if (lifted.film) sizeFilm(lifted.film, width, height);
     if (lifted.negative) {
       sizePrint(lifted.negative.image, width, height, placement);

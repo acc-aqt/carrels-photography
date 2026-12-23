@@ -224,13 +224,9 @@ async function expectLiftedPrintClearOfHeader(
 
 type Shadow = { layers: number; offset: number; blur: number };
 
-/**
- * The layers of a computed `box-shadow`, or of the drop shadows of a computed `filter` (a deckle-edge print's, which
- * follow its wavy edge), and the longest offset and widest blur among them.
- */
+/** The layers of a computed `box-shadow`, and the longest offset and widest blur among them. */
 function parseShadow(boxShadow: string): Shadow {
-  const separator = boxShadow.startsWith("drop-shadow(") ? /\)\s+drop-shadow\(/ : /,(?![^(]*\))/;
-  const layers = boxShadow === "none" ? [] : boxShadow.split(separator);
+  const layers = boxShadow === "none" ? [] : boxShadow.split(/,(?![^(]*\))/);
   const lengths = layers.map((layer) => [...layer.replace(/rgba?\([^)]*\)/, "").matchAll(/-?[\d.]+px/g)].map((match) => parseFloat(match[0])));
   return {
     layers: layers.length,
@@ -239,10 +235,7 @@ function parseShadow(boxShadow: string): Shadow {
   };
 }
 
-/**
- * How the print at `point` lies once it has stopped moving: how much larger than its size it shows, its tilt in degrees,
- * and its shadow, or a deckle-edge print's drop shadows.
- */
+/** How the print at `point` lies once it has stopped moving: how much larger than its size it shows, its tilt in degrees and its shadow. */
 async function printPose(page: Page, point: Point) {
   const pose = await page.evaluate(async ({ x, y }) => {
     const print = document.elementFromPoint(x, y)!.closest(".print")!;
@@ -252,7 +245,7 @@ async function printPose(page: Page, point: Point) {
     return {
       scale: Math.hypot(matrix.a, matrix.b),
       tilt: (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI,
-      boxShadow: print.matches(".print-deckle") ? style.filter : style.boxShadow,
+      boxShadow: style.boxShadow,
     };
   }, point);
   return { scale: pose.scale, tilt: pose.tilt, shadow: parseShadow(pose.boxShadow) };
@@ -283,7 +276,7 @@ async function settling(page: Page) {
       return {
         loaded: print.classList.contains("is-loaded"),
         scale: Math.hypot(matrix.a, matrix.b),
-        boxShadow: print.matches(".print-deckle") ? style.filter : style.boxShadow,
+        boxShadow: style.boxShadow,
         moving: print.getAnimations().some((animation) => (animation as CSSTransition).transitionProperty !== "opacity"),
       };
     });
@@ -316,8 +309,7 @@ async function printDepths(page: Page) {
             chunk: chunks.indexOf(print.closest(".chunk")!),
             stack: Number(getComputedStyle(print).zIndex),
             negative: print.classList.contains("print-negative"),
-            // A deckle-edge print's shadow is drop shadows, following its wavy edge.
-            boxShadow: print.matches(".print-deckle") ? getComputedStyle(print).filter : getComputedStyle(print).boxShadow,
+            boxShadow: getComputedStyle(print).boxShadow,
             tape: tape && { src: decodeURI(new URL(tape.src).pathname), transform: getComputedStyle(tape).transform },
           };
         }),
@@ -342,11 +334,9 @@ async function printPapers(page: Page) {
         const after = getComputedStyle(print, "::after");
         return {
           src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
-          // A deckle-edge print's paper is its ::before, cut to its wavy edge, and its shadow drop shadows following it.
-          tone: getComputedStyle(print, print.matches(".print-deckle") ? "::before" : null).backgroundColor,
+          tone: getComputedStyle(print).backgroundColor,
           sheen: after.content === "none" ? "none" : after.backgroundImage,
-          boxShadow: print.matches(".print-deckle") ? getComputedStyle(print).filter : getComputedStyle(print).boxShadow,
-          deckle: print.classList.contains("print-deckle"),
+          boxShadow: getComputedStyle(print).boxShadow,
           negative: print.classList.contains("print-negative"),
         };
       }),
@@ -467,14 +457,7 @@ async function renderedFrames(page: Page) {
             padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
             width: (image as HTMLElement).offsetWidth,
           },
-          // A deckle-edge print's paper is its ::before, cut to the deckle's wavy edge.
-          paper: getComputedStyle(image.closest(".print")!, image.closest(".print-deckle") ? "::before" : null).backgroundColor,
-          negative: image.closest(".print-negative") !== null,
-          deckle: image.closest(".print-deckle") && {
-            edge: getComputedStyle(image.closest(".print")!, "::before").maskImage,
-            torn: image.closest(".print")!.querySelector(".tear") !== null,
-            taped: image.closest(".print")!.querySelector(".tape") !== null,
-          },
+          paper: getComputedStyle(image.closest(".print")!).backgroundColor,
         };
       }),
     );
@@ -495,7 +478,6 @@ async function renderedNegatives(page: Page) {
         return {
           src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
           negative: image.closest(".print")!.classList.contains("print-negative"),
-          deckle: image.closest(".print")!.classList.contains("print-deckle"),
           area,
           padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
           outer: { width: (image as HTMLElement).offsetWidth, height: (image as HTMLElement).offsetHeight },
@@ -1488,8 +1470,7 @@ test.describe("table page on a desktop", () => {
     const papers = (await printPapers(page)).filter((paper) => !paper.negative);
 
     for (const paper of papers) {
-      // A deckle-edge print's paper is a little creamier.
-      expect(Math.min(...paper.tone), paper.src).toBeGreaterThanOrEqual(paper.deckle ? 220 : 235);
+      expect(Math.min(...paper.tone), paper.src).toBeGreaterThanOrEqual(235);
       expect(paper.sheen, paper.src).toContain("linear-gradient");
       expect(paper.shadowLayers, paper.src).toBeGreaterThanOrEqual(3);
     }
@@ -1503,7 +1484,7 @@ test.describe("table page on a desktop", () => {
     const prints = await acrossTheTile(page, renderedFrames);
     const instant = prints.filter((print) => isInstant(print.frame));
     const notAnalog = prints.filter((print) => !photoOf(print.src).format);
-    const paperPrints = notAnalog.filter((print) => !isInstant(print.frame) && !print.deckle);
+    const paperPrints = notAnalog.filter((print) => !isInstant(print.frame));
 
     expect(prints.length).toBeGreaterThan(300);
     expect(instant.filter((print) => photoOf(print.src).format).map((print) => print.src)).toEqual([]);
@@ -1522,28 +1503,6 @@ test.describe("table page on a desktop", () => {
     expect(instant.filter(isCool).length).toBeGreaterThan(instant.length / 2);
     expect(instant.filter(isCool).length).toBeLessThan(instant.length);
     expect(paperPrints.filter(isCool).map((print) => print.src)).toEqual([]);
-  });
-
-  test("about 1 paper print in 7, analog or not, is a deckle-edge print: a wider, creamier border cut in a small wave along every edge, never taped or torn", async ({
-    page,
-  }) => {
-    await openTable(page);
-    const prints = await acrossTheTile(page, renderedFrames);
-    const deckle = prints.filter((print) => print.deckle);
-    const paperPrints = prints.filter((print) => !print.deckle && !print.negative && !isInstant(print.frame));
-
-    expect(deckle.length / (deckle.length + paperPrints.length)).toBeGreaterThan(0.09);
-    expect(deckle.length / (deckle.length + paperPrints.length)).toBeLessThan(0.2);
-    expect(deckle.some((print) => photoOf(print.src).format)).toBe(true);
-    expect(deckle.some((print) => !photoOf(print.src).format)).toBe(true);
-    for (const { src, frame, deckle: cut } of deckle) {
-      for (const side of Object.values(frame)) expect(side, src).toBeCloseTo(0.055, 1.7);
-      expect(cut!.edge.match(/url\("data:image\/svg/g)?.length, src).toBe(4);
-      expect(cut!.torn, src).toBe(false);
-      expect(cut!.taped, src).toBe(false);
-    }
-    const warmth = (colours: typeof prints) => mean(colours.map(({ paper: [r, , b] }) => r - b));
-    expect(warmth(deckle)).toBeGreaterThan(warmth(paperPrints));
   });
 
   test("about 1 analog photo in 3, and no other photo, is a negative: the photo whole inside its frame's shape, on black; the rest are paper prints", async ({
@@ -1566,8 +1525,8 @@ test.describe("table page on a desktop", () => {
       expect(fit, src).toBe("contain");
       expect(behindPhoto, src).toEqual({ colour: "rgb(0, 0, 0)", clip: "content-box" });
     }
-    for (const { src, padding, outer, deckle } of positives) {
-      for (const side of Object.values(frameOf({ padding, width: outer.width }))) expect(side, src).toBeCloseTo(deckle ? 0.055 : 0.04, 1.7);
+    for (const { src, padding, outer } of positives) {
+      for (const side of Object.values(frameOf({ padding, width: outer.width }))) expect(side, src).toBeCloseTo(0.04, 1.7);
     }
   });
 
@@ -1836,17 +1795,17 @@ test.describe("table page on a desktop", () => {
     }
   });
 
-  test("a lifted paper, deckle-edge or instant print keeps the colour of its paper on the table", async ({ page }) => {
+  test("a lifted paper or instant print keeps the colour of its paper on the table", async ({ page }) => {
     await openTable(page);
 
-    for (const selector of [".print-paper", ".print-deckle", ".print-instant"]) {
+    for (const selector of [".print-paper", ".print-instant"]) {
       const { point } = await searchTable(page, selector, atCentreOf(selector), { down: 400 });
       await page.mouse.click(point.x, point.y);
       await liftFinished(page);
 
       const onTable = await table(page)
         .locator(".print.is-lifted")
-        .evaluate((print) => getComputedStyle(print, print.matches(".print-deckle") ? "::before" : null).backgroundColor);
+        .evaluate((print) => getComputedStyle(print).backgroundColor);
       const lifted = await liftedPrint(page)
         .getByRole("img")
         .evaluate((image) => getComputedStyle(image).backgroundColor);
@@ -1854,37 +1813,6 @@ test.describe("table page on a desktop", () => {
       await page.keyboard.press("Escape");
       await expect(liftedPrint(page)).toBeHidden();
     }
-  });
-
-  test("a lifted deckle-edge print keeps its frame and its wavy edge, its waves grown with it", async ({ page }) => {
-    await openTable(page);
-    const { point, src } = await searchTable(page, ".print-deckle", atCentreOf(".print-deckle"), { down: 400 });
-    const onTable = (await renderedFrames(page)).find((print) => print.src === src)!;
-
-    await page.mouse.click(point.x, point.y);
-    await liftFinished(page);
-
-    const lifted = await liftedPrint(page)
-      .getByRole("img")
-      .evaluate((image) => {
-        const style = getComputedStyle(image);
-        return {
-          padded: {
-            padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
-            width: (image as HTMLElement).offsetWidth,
-          },
-          edge: style.maskImage,
-          maskSize: style.maskSize,
-        };
-      });
-    const frame = frameOf(lifted.padded);
-    for (const side of ["top", "right", "bottom", "left"] as const) expect(frame[side], side).toBeCloseTo(onTable.frame[side], 1.7);
-    expect(lifted.edge).toBe(onTable.deckle!.edge);
-    const onTableWave = await table(page)
-      .locator(".print.is-lifted")
-      .evaluate((print) => ({ maskSize: getComputedStyle(print, "::before").maskSize, width: (print as HTMLElement).offsetWidth }));
-    const growth = lifted.padded.width / onTableWave.width;
-    expect(parseFloat(lifted.maskSize) / parseFloat(onTableWave.maskSize)).toBeCloseTo(growth, 1);
   });
 
   test("a lifted instant print keeps its frame and fits on screen with its caption, upright too", async ({ page }) => {
