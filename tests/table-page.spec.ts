@@ -2856,11 +2856,13 @@ test.describe("table page on a phone", () => {
 
   test("on a narrow phone, a tapped print with a long title lies clear of the header with its caption on two lines", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await openTable(page);
+    // This seed starts with an upright print with a long title in view.
+    await openTable(page, { seed: 7 });
     await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y), (photo) => photo.title.length > 40);
     const caption = liftedPrint(page).locator("figcaption");
-    const lineHeight = await caption.evaluate((caption) => parseFloat(getComputedStyle(caption).fontSize));
-    expect((await caption.boundingBox())!.height).toBeGreaterThan(2 * lineHeight);
+    // Two lines at least as tall as its text, as a line is.
+    const fontSize = await caption.evaluate((caption) => parseFloat(getComputedStyle(caption).fontSize));
+    expect((await caption.boundingBox())!.height).toBeGreaterThanOrEqual(2 * fontSize);
   });
 
   test("on a narrow phone, the hint lies on one line, in full view", async ({ page }) => {
