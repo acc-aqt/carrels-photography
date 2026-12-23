@@ -159,6 +159,8 @@ body:has(.lift-layer.is-active) header {
   text-decoration: none;
   text-shadow: 0 0 0.6px rgb(46 45 43 / 0.5);
   transform: translate(-50%, -50%) rotate(var(--tilt));
+  /* Its focus outline is transparent (below): so is this, or links' fade (css/base.css) would show it fading out. */
+  outline-color: transparent;
   -webkit-user-drag: none;
 }
 
@@ -299,20 +301,33 @@ body:has(.lift-layer.is-active) header {
 }
 
 .print {
+  /* A print settles (from 1 to 0) onto the table from a little higher as its photo loads, without moving,
+     so it lies where it lies from the start. */
+  --settle: 1;
+  /* How high it lies, settling included. */
+  --shown-elevation: calc(var(--elevation) + 0.35 * var(--settle));
   /* The light falls from the top left; the offset turns against the tilt so every shadow falls the same way. */
-  --drop: calc(2px + 14px * var(--elevation));
+  --drop: calc(2px + 14px * var(--shown-elevation));
   --shadow-x: calc(var(--drop) * (0.4 * cos(var(--tilt)) + sin(var(--tilt))));
   --shadow-y: calc(var(--drop) * (cos(var(--tilt)) - 0.4 * sin(var(--tilt))));
   position: absolute;
   z-index: var(--stack);
-  background: hsl(40deg calc(15% + 35% * var(--tone)) calc(99% - 3% * var(--tone)));
+  background: var(--paper);
   box-shadow:
     0 0 1px rgb(0 0 0 / 0.25),
-    calc(0.25 * var(--shadow-x)) calc(0.25 * var(--shadow-y)) calc(2px + 4px * var(--elevation)) rgb(0 0 0 / 0.16),
-    var(--shadow-x) var(--shadow-y) calc(6px + 22px * var(--elevation)) rgb(0 0 0 / calc(0.12 + 0.06 * var(--elevation)));
+    calc(0.25 * var(--shadow-x)) calc(0.25 * var(--shadow-y)) calc(2px + 4px * var(--shown-elevation)) rgb(0 0 0 / 0.16),
+    var(--shadow-x) var(--shadow-y) calc(6px + 22px * var(--shown-elevation)) rgb(0 0 0 / calc(0.12 + 0.06 * var(--shown-elevation)));
   transform: translate(-50%, -50%) rotate(var(--tilt));
   opacity: 0;
-  transition: opacity 0.4s ease;
+  transition:
+    opacity 0.4s ease,
+    box-shadow 0.4s ease-out;
+}
+
+/* A print's paper, warmed by its tone, on the table and lifted (js/table/lift.js). */
+.print,
+.lifted-print {
+  --paper: hsl(40deg calc(15% + 35% * var(--tone)) calc(99% - 3% * var(--tone)));
 }
 
 /* Instant film's bright, cool white frame; only the warmest tones yellow it a little, as with age. */
@@ -320,8 +335,9 @@ body:has(.lift-layer.is-active) header {
   --instant-white: rgb(250 252 255);
 }
 
-.print-instant {
-  background: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
+.print-instant,
+.lifted-print-instant {
+  --paper: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
 }
 
 /* A negative is a single frame of film lying on the table, without paper: its photo lies whole in its frame's
@@ -402,6 +418,7 @@ body:has(.lift-layer.is-active) header {
 }
 
 .print.is-loaded {
+  --settle: 0;
   opacity: 1;
 }
 
@@ -569,7 +586,7 @@ body:has(.lift-layer.is-active) header {
   .print {
     box-shadow:
       0 0 1px rgb(0 0 0 / 0.25),
-      var(--shadow-x) var(--shadow-y) calc(4px + 14px * var(--elevation)) rgb(0 0 0 / calc(0.14 + 0.06 * var(--elevation)));
+      var(--shadow-x) var(--shadow-y) calc(4px + 14px * var(--shown-elevation)) rgb(0 0 0 / calc(0.14 + 0.06 * var(--shown-elevation)));
   }
 
   .print::after {
@@ -577,21 +594,49 @@ body:has(.lift-layer.is-active) header {
   }
 }
 
+/* The hint is pencilled like the gallery notes, on a scrap of their paper torn along its left edge, with a little arrow drawn after it. */
 .table-hint {
   position: absolute;
   /* Inside the table, which runs on a home indicator's height past the view: clear of both. */
   bottom: calc(24px + 2 * var(--safe-bottom));
   left: 50%;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
   margin: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  font-size: 0.875rem;
+  padding: 0.2em 0.5em 0.15em 0.6em;
+  color: #2e2d2b;
+  font-family: "Carrels Hand", "Bradley Hand", cursive;
+  font-size: 1.6rem;
+  font-size-adjust: 0.37;
+  line-height: 1;
+  /* Absolute from the middle, it would otherwise wrap on a narrow phone, as if it had only half the view. */
+  white-space: nowrap;
+  text-shadow: 0 0 0.6px rgb(46 45 43 / 0.5);
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.22));
   pointer-events: none;
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(-2deg);
   transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+}
+
+.table-hint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: #fbfaf4;
+  mask:
+    linear-gradient(#000 0 0),
+    url("../textures/note-tear-2-left-gap.webp") top left / 0.2em 10em no-repeat;
+  mask-composite: subtract;
+}
+
+.table-hint::after {
+  content: "";
+  width: 1.1em;
+  height: 0.55em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'%3E%3Cpath d='M3 13.5C9 6.5 20 4.2 34.5 9.4M28.2 4.6C30.6 6.6 32.6 8 35 9.6C32.4 10.8 30.4 12.2 28.8 14' fill='none' stroke-width='1.6' stroke='%232e2d2b' stroke-linecap='round' stroke-linejoin='round' opacity='.85'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .table-hint.is-dismissed {
@@ -603,6 +648,10 @@ body:has(.lift-layer.is-active) header {
   .print,
   .table-hint {
     transition: none;
+  }
+
+  .print {
+    --settle: 0;
   }
 }
 
@@ -670,12 +719,8 @@ body:has(.lift-layer.is-active) header {
 
 .lifted-photo {
   max-width: none;
-  background: #fff;
+  background: var(--paper);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 24px 48px rgba(0, 0, 0, 0.3);
-}
-
-.lifted-print-instant .lifted-photo {
-  background: var(--instant-white);
 }
 
 .lifted-print-negative .lifted-photo,
@@ -723,10 +768,26 @@ body:has(.lift-layer.is-active) header {
   z-index: var(--top-stack);
 }
 
+/* Keyboard focus is circled in pencil, a loop drawn round the print or note past its edges, on a faint light halo so
+   it shows on dark photos too. The outline stays, transparent, for forced colours, which draw no background images. */
 .print-photo:focus-visible,
 .gallery-note:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid transparent;
   outline-offset: 3px;
+}
+
+.print:has(.print-photo:focus-visible)::after,
+.gallery-note:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: calc(-14px * var(--print-scale));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 4.8C25 3.2 60 4.6 98.4 3.4M96 1.6C97 30 95.4 62 96.8 98.2M98.6 95.6C70 96.9 35 95.2 1.6 96.6M3.9 98.4C2.9 70 4.6 35 3.2 1.8' stroke='%23fbfaf4' stroke-width='5' opacity='.6' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M1.8 4.8C25 3.2 60 4.6 98.4 3.4M96 1.6C97 30 95.4 62 96.8 98.2M98.6 95.6C70 96.9 35 95.2 1.6 96.6M3.9 98.4C2.9 70 4.6 35 3.2 1.8' stroke='%232e2d2b' stroke-width='2.4' vector-effect='non-scaling-stroke'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: none;
+  pointer-events: none;
+}
+
+.gallery-note:focus-visible::after {
+  inset: -0.25em;
 }
 
 .gallery-note:focus-visible {

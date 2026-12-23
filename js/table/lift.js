@@ -6,7 +6,6 @@ import { createFilm, sizeFilm } from "./film.js";
 import { createDecoration, fitPrint, sizePrint } from "./print.js";
 import { addWear, tearAway } from "./wear.js";
 import { viewBelowHeader } from "./view.js";
-const CAPTION_HEIGHT = 48;
 
 /** `boxShadow` with every length divided by `scale`, so it looks the same on an element scaled by `scale`. */
 function unscaledShadow(boxShadow, scale) {
@@ -59,6 +58,7 @@ function createLiftedPrint(source) {
   const sourcePhoto = photoOf(source);
   const figure = document.createElement("figure");
   figure.className = `lifted-print lifted-print-${placement.format}`;
+  figure.style.setProperty("--tone", placement.tone);
   figure.tabIndex = -1;
   const image = document.createElement("img");
   image.className = "lifted-photo";
@@ -89,6 +89,11 @@ function createLiftedPrint(source) {
   return { figure, image, wear, film, negative, placement };
 }
 
+/** The height `caption` takes below its print, as wrapped: a long title runs to two lines or more on a phone. */
+function captionHeight(caption) {
+  return caption.offsetHeight + parseFloat(getComputedStyle(caption).marginTop);
+}
+
 /** Lifts prints off `table`, which shows at `zoom()` times its usual size. */
 export function createLift(table, { zoom }) {
   const layer = document.createElement("div");
@@ -103,7 +108,7 @@ export function createLift(table, { zoom }) {
       placement.height,
       placement,
       layer.clientWidth * (phone.matches ? 0.9 : 0.8),
-      viewBelowHeader(layer).height * 0.85 - CAPTION_HEIGHT,
+      viewBelowHeader(layer).height * 0.85 - captionHeight(lifted.figure.querySelector("figcaption")),
     );
     sizePrint(lifted.image, width, height, placement);
     if (lifted.film) sizeFilm(lifted.film, width, height);

@@ -39,6 +39,17 @@ async function openTable(page: Page, { seed = 42 } = {}) {
   await expect(table(page).getByRole("img").first()).toBeVisible();
 }
 
+/** Waits until every print in the page has loaded its photo, or failed to, and has settled onto the table, its shadow too, and stopped moving. */
+async function printsSettled(page: Page) {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll<HTMLImageElement>(".light-table .print-photo")].every((photo) => {
+      const print = photo.closest(".print")!;
+      const loaded = photo.complete && (photo.naturalWidth === 0 || print.classList.contains("is-loaded"));
+      return loaded && print.getAnimations().length === 0;
+    }),
+  );
+}
+
 function table(page: Page) {
   return page.getByRole("region", { name: "Prints" });
 }
@@ -193,8 +204,12 @@ function liftedPrint(page: Page) {
  * Lifts an upright print and checks that it and its caption lie clear of the header, centred in the view below it.
  * Upright prints are the tallest when lifted, so they come closest to the header.
  */
-async function expectLiftedPrintClearOfHeader(page: Page, lift: (point: { x: number; y: number }) => Promise<void>) {
-  const { point } = await printPoint(page, (photo) => photo.height > photo.width);
+async function expectLiftedPrintClearOfHeader(
+  page: Page,
+  lift: (point: { x: number; y: number }) => Promise<void>,
+  wanted: (photo: ReturnType<typeof photoOf>) => boolean = () => true,
+) {
+  const { point } = await printPoint(page, (photo) => photo.height > photo.width && wanted(photo));
   await lift(point);
   await liftFinished(page);
 
@@ -220,8 +235,63 @@ function parseShadow(boxShadow: string): Shadow {
   };
 }
 
+/** How the print at `point` lies once it has stopped moving: how much larger than its size it shows, its tilt in degrees and its shadow. */
+async function printPose(page: Page, point: Point) {
+  const pose = await page.evaluate(async ({ x, y }) => {
+    const print = document.elementFromPoint(x, y)!.closest(".print")!;
+    await Promise.all(print.getAnimations().map((animation) => animation.finished));
+    const style = getComputedStyle(print);
+    const matrix = new DOMMatrix(style.transform);
+    return {
+      scale: Math.hypot(matrix.a, matrix.b),
+      tilt: (Math.atan2(matrix.b, matrix.a) * 180) / Math.PI,
+      boxShadow: style.boxShadow,
+    };
+  }, point);
+  return { scale: pose.scale, tilt: pose.tilt, shadow: parseShadow(pose.boxShadow) };
+}
+
+/** Holds back every photo the table asks for until the returned function is called, so its prints lie unloaded till then. */
+async function holdPhotos(page: Page) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/images/**", async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
+
+/** How the first print in the page lies as its photo loads: before it loads and, once loaded, when it has stopped moving. */
+async function settling(page: Page) {
+  const release = await holdPhotos(page);
+  await stubRandom(page, 42);
+  await page.goto("/table/", { waitUntil: "domcontentloaded" }); // Not "load", which waits for the photos held back.
+  const print = page.locator(".light-table .print").first();
+  await expect(print).toBeAttached();
+  const pose = () =>
+    print.evaluate(async (print) => {
+      const style = getComputedStyle(print);
+      const matrix = new DOMMatrix(style.transform);
+      return {
+        loaded: print.classList.contains("is-loaded"),
+        scale: Math.hypot(matrix.a, matrix.b),
+        boxShadow: style.boxShadow,
+        moving: print.getAnimations().some((animation) => (animation as CSSTransition).transitionProperty !== "opacity"),
+      };
+    });
+  const unloaded = await pose();
+  release();
+  await expect(print).toHaveClass(/is-loaded/);
+  const justLoaded = await pose();
+  await print.evaluate((print) => Promise.all(print.getAnimations().map((animation) => animation.finished)));
+  const settled = await pose();
+  return { unloaded, justLoaded, settled, shadow: { unloaded: parseShadow(unloaded.boxShadow), settled: parseShadow(settled.boxShadow) } };
+}
+
 /** The prints in view with how they stack (within their chunk), their shadow and their tape, if any. */
 async function printDepths(page: Page) {
+  await printsSettled(page);
   const prints = await table(page)
     .getByRole("img")
     .evaluateAll((images) =>
@@ -297,6 +367,8 @@ type WearAndPin = {
   tornDepth: number | null;
   /** How long its torn paper edge is along the edge, as a share of the print's width. */
   tornLength: number | null;
+  /** The print's width divided by its height, frame included. */
+  aspect: number;
   /** Where the pin's head is, as fractions of the print's width and height from its top left. */
   pin: { src: string; x: number; y: number } | null;
   taped: boolean;
@@ -330,6 +402,7 @@ async function renderedWearAndPins(page: Page): Promise<WearAndPin[]> {
           tornEdge: tear && edgeOf(tear as HTMLElement, print),
           tornDepth: tear && Math.min((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
           tornLength: tear && Math.max((tear as HTMLElement).offsetWidth, (tear as HTMLElement).offsetHeight) / print.offsetWidth,
+          aspect: print.offsetWidth / print.offsetHeight,
           pin: pin && { src: path(pin), x: pin.offsetLeft / print.offsetWidth, y: pin.offsetTop / print.offsetHeight },
           taped: print.querySelector(".tape") !== null,
           negative: print.classList.contains("print-negative"),
@@ -1197,6 +1270,35 @@ test.describe("table page on a desktop", () => {
     }
   });
 
+  test("negatives lie together, 3 to 5 loosely scattered side by side, not one to a print's place", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+    const negatives = prints.filter((print) => print.negative);
+    expect(negatives.length).toBeGreaterThan(10);
+
+    // Two negatives lie together when their centres are within about two negatives' width, far less than a print's.
+    const together = 130;
+    const seen = new Set<PlacedPrint>();
+    const groups: PlacedPrint[][] = [];
+    for (const negative of negatives) {
+      if (seen.has(negative)) continue;
+      const group = [negative];
+      seen.add(negative);
+      for (const member of group) {
+        for (const other of negatives) {
+          if (!seen.has(other) && distanceOnTile(member, other, size) < together) {
+            seen.add(other);
+            group.push(other);
+          }
+        }
+      }
+      groups.push(group);
+    }
+    const sizes = groups.map((group) => group.length);
+    expect(Math.min(...sizes), `group sizes: ${sizes}`).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...sizes), `group sizes: ${sizes}`).toBeLessThanOrEqual(5);
+  });
+
   test("each gallery has one hero print, about 1.4 times the size of its others, by its note but not covering it", async ({
     page,
   }) => {
@@ -1655,7 +1757,7 @@ test.describe("table page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
-  test("a tear is as long on every edge of every print, instant and analog paper prints too: 0.4 of its width", async ({ page }) => {
+  test("a tear is as long on every edge of every print, instant and analog paper prints too: 0.4 of its width, but no more than 0.6 of a wide print's left or right edge", async ({ page }) => {
     await openTable(page);
     const wearAndFrames = async (page: Page) => {
       const frames = new Map((await renderedFrames(page)).map((print) => [print.src, print.frame]));
@@ -1663,10 +1765,14 @@ test.describe("table page on a desktop", () => {
     };
     const torn = (await acrossTheTile(page, wearAndFrames)).filter((print) => print.tear);
 
-    const instantEdges = new Set(torn.filter((print) => isInstant(print.frame)).map((print) => print.tornEdge));
-    expect([...instantEdges].filter((edge) => edge === "left" || edge === "right").length).toBeGreaterThan(0);
+    const sideways = (print: WearAndPin) => print.tornEdge === "left" || print.tornEdge === "right";
+    expect(torn.filter((print) => isInstant(print.frame) && sideways(print)).length).toBeGreaterThan(0);
     expect(torn.filter((print) => photoOf(print.src).format).length).toBeGreaterThan(0);
-    for (const print of torn) expect(print.tornLength, `${print.src} (${print.tornEdge})`).toBeCloseTo(0.4, 1.7);
+    expect(torn.filter((print) => sideways(print) && 0.6 / print.aspect < 0.4).length).toBeGreaterThan(0);
+    for (const print of torn) {
+      const expected = sideways(print) ? Math.min(0.4, 0.6 / print.aspect) : 0.4;
+      expect(print.tornLength, `${print.src} (${print.tornEdge})`).toBeCloseTo(expected, 1.7);
+    }
   });
 
   test("tape is hidden from assistive technology, and clicking or dragging over it still lifts or pans", async ({ page }) => {
@@ -1720,6 +1826,26 @@ test.describe("table page on a desktop", () => {
       await liftFinished(page);
 
       expect(await liftedWear(page), src).toEqual({ tear: onTable.tear, pinned: false, taped: false });
+      await page.keyboard.press("Escape");
+      await expect(liftedPrint(page)).toBeHidden();
+    }
+  });
+
+  test("a lifted paper or instant print keeps the colour of its paper on the table", async ({ page }) => {
+    await openTable(page);
+
+    for (const selector of [".print-paper", ".print-instant"]) {
+      const { point } = await searchTable(page, selector, atCentreOf(selector), { down: 400 });
+      await page.mouse.click(point.x, point.y);
+      await liftFinished(page);
+
+      const onTable = await table(page)
+        .locator(".print.is-lifted")
+        .evaluate((print) => getComputedStyle(print).backgroundColor);
+      const lifted = await liftedPrint(page)
+        .getByRole("img")
+        .evaluate((image) => getComputedStyle(image).backgroundColor);
+      expect(lifted, selector).toBe(onTable);
       await page.keyboard.press("Escape");
       await expect(liftedPrint(page)).toBeHidden();
     }
@@ -1910,7 +2036,8 @@ test.describe("table page on a desktop", () => {
   });
 
   test("an untitled print's caption shows only the link to its gallery", async ({ page }) => {
-    await openTable(page);
+    // This seed starts with an untitled print in view.
+    await openTable(page, { seed: 15 });
     const { point, photo } = await printPoint(page, (photo) => photo.title === "");
 
     await page.mouse.click(point.x, point.y);
@@ -2098,7 +2225,9 @@ test.describe("table page on a desktop", () => {
       await putBack(page);
 
       await expect(liftedPrint(page)).toBeHidden();
-      expect((await printsInView(page)).map((print) => print.src)).toContain(`/${photo.slug}/images/${photo.thumb}`);
+      // Back on the table and shown, wherever the wheel or arrow keys panned it, even out of view.
+      expect(await printWithSource(page, `/${photo.slug}/images/${photo.thumb}`)).toBeDefined();
+      await expect(table(page).locator(".is-lifted")).toHaveCount(0);
     });
   }
 
@@ -2195,7 +2324,20 @@ test.describe("table page on a desktop", () => {
     expect(focused.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
   });
 
-  test("a print with keyboard focus comes to the top of its chunk, so its outline shows", async ({ page }) => {
+  test("a print under the pointer stays as it lies on the table, its shadow and size unchanged", async ({ page }) => {
+    await openTable(page);
+    await printsSettled(page);
+    const { point } = await printPoint(page, () => true);
+    const lying = await printPose(page, point);
+
+    await page.mouse.move(point.x, point.y);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const hovered = await printPose(page, point);
+
+    expect(hovered).toEqual(lying);
+  });
+
+  test("a print with keyboard focus comes to the top of its chunk, so its pencilled loop shows", async ({ page }) => {
     await openTable(page);
     for (let presses = 0; presses < 40; presses++) {
       await page.keyboard.press("Tab");
@@ -2208,6 +2350,37 @@ test.describe("table page on a desktop", () => {
       return { focused: Number(getComputedStyle(focused).zIndex), highestOther: Math.max(...others.map((print) => Number(getComputedStyle(print).zIndex))) };
     });
     expect(stacking.focused).toBeGreaterThan(stacking.highestOther);
+  });
+
+  test("a print or gallery note with keyboard focus is circled by a pencilled loop, reaching past its edges, instead of a visible outline", async ({
+    page,
+  }) => {
+    await openTable(page);
+    await page.keyboard.press("Tab"); // Keyboard focus, which shows the loop, rather than a click's.
+    const loopRound = (selector: string) =>
+      table(page).evaluate(async (table, selector) => {
+        const focused = [...table.querySelectorAll<HTMLElement>(selector)].find((element) => {
+          const box = element.getBoundingClientRect();
+          return box.left > 0 && box.top > 80 && box.right < innerWidth && box.bottom < innerHeight;
+        })!;
+        focused.focus();
+        // Links fade from one look to the next (css/base.css).
+        await Promise.all(focused.getAnimations().map((animation) => animation.finished));
+        const loop = getComputedStyle(focused.closest(".print, .gallery-note")!, "::after");
+        return {
+          outline: getComputedStyle(focused).outlineColor,
+          drawing: loop.backgroundImage,
+          reach: -parseFloat(loop.top),
+        };
+      }, selector);
+
+    for (const selector of [".print-photo", ".gallery-note"]) {
+      const loop = await loopRound(selector);
+      expect(loop.outline, selector).toBe("rgba(0, 0, 0, 0)");
+      expect(loop.drawing, selector).toContain("data:image/svg+xml");
+      expect(loop.drawing, selector).toContain("2e2d2b");
+      expect(loop.reach, selector).toBeGreaterThan(4);
+    }
   });
 
   test("lifting leaves the URL and history unchanged", async ({ page }) => {
@@ -2257,6 +2430,7 @@ test.describe("table page on a desktop", () => {
 
   test("a lifting print's shadow starts out looking just like its shadow on the table", async ({ page }) => {
     await openTable(page);
+    await printsSettled(page);
     const { point } = await printPoint(page, () => true);
 
     await page.mouse.click(point.x, point.y);
@@ -2279,8 +2453,28 @@ test.describe("table page on a desktop", () => {
     expect(onScreen.offset * start.scale).toBeCloseTo(source.offset, 0);
   });
 
+  test("a print settles onto the table as its photo loads, from a little higher, its shadow tightening, but lies in its place throughout", async ({
+    page,
+  }) => {
+    const { unloaded, justLoaded, settled, shadow } = await settling(page);
+
+    expect(unloaded.loaded).toBe(false);
+    expect(shadow.unloaded.blur).toBeGreaterThan(shadow.settled.blur);
+    expect(shadow.unloaded.offset).toBeGreaterThan(shadow.settled.offset);
+    expect(justLoaded.moving).toBe(true);
+    expect(unloaded.scale).toBeCloseTo(1, 3);
+    expect(settled.scale).toBeCloseTo(1, 3);
+  });
+
   test.describe("with reduced motion preferred", () => {
     test.use({ reducedMotion: "reduce" });
+
+    test("a print appears in its place as its photo loads, without settling", async ({ page }) => {
+      const { justLoaded, shadow } = await settling(page);
+
+      expect(shadow.unloaded).toEqual(shadow.settled);
+      expect(justLoaded.moving).toBe(false);
+    });
 
     test("lifting and putting back happen without animation", async ({ page }) => {
       await openTable(page);
@@ -2377,6 +2571,15 @@ test.describe("table page on a desktop", () => {
     await drag(page, { x: 640, y: 400 }, { x: -100, y: 0 });
 
     await expect(hint).toBeHidden();
+  });
+
+  test("the hint is pencilled in Carrels Hand on a scrap of paper, like the gallery notes", async ({ page }) => {
+    await openTable(page);
+    const hint = table(page).getByText("Drag to explore");
+
+    await expect(hint).toHaveCSS("font-family", /^"Carrels Hand"/);
+    await expect(hint).toHaveCSS("color", "rgb(46, 45, 43)");
+    expect(await hint.evaluate((element) => getComputedStyle(element, "::before").backgroundColor)).toBe("rgb(251, 250, 244)");
   });
 
   test("the hint does not show over a lifted print", async ({ page }) => {
@@ -2525,6 +2728,30 @@ test.describe("table page on a phone", () => {
   test("a tapped print and its caption lie clear of the header, centred in the view below it", async ({ page }) => {
     await openTable(page);
     await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y));
+  });
+
+  test("on a narrow phone, a tapped print with a long title lies clear of the header with its caption on two lines", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    // This seed starts with an upright print with a long title in view.
+    await openTable(page, { seed: 7 });
+    await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y), (photo) => photo.title.length > 40);
+    const caption = liftedPrint(page).locator("figcaption");
+    // Two lines at least as tall as its text, as a line is.
+    const fontSize = await caption.evaluate((caption) => parseFloat(getComputedStyle(caption).fontSize));
+    expect((await caption.boundingBox())!.height).toBeGreaterThanOrEqual(2 * fontSize);
+  });
+
+  test("on a narrow phone, the hint lies on one line, in full view", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openTable(page);
+    const hint = table(page).getByText("Drag to explore");
+    // Its height untilted, in lines of its text.
+    const lines = await hint.evaluate((hint) => hint.offsetHeight / parseFloat(getComputedStyle(hint).fontSize));
+    expect(lines).toBeLessThan(1.75);
+
+    const box = (await hint.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width).toBeLessThanOrEqual(320 - 8);
   });
 
   test("tapping a print lifts it to about the width of the screen", async ({ page }) => {
@@ -2913,6 +3140,7 @@ test.describe("zooming the table on a desktop", () => {
     const zoom = zoomBetween(before, await printCentres(page));
     expect(zoom).toBeLessThan(0.8);
     const onTable = (await printCentres(page)).get(src)!;
+    await printsSettled(page);
     await page.mouse.click(onTable.x, onTable.y);
     const start = await liftedPrint(page).evaluate((figure) => {
       const keyframes = figure
