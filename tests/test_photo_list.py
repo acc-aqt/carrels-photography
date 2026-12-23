@@ -79,6 +79,34 @@ class ReorderTest(PhotoListTestCase):
             )
         self.assertEqual(self.list_file.read_bytes(), before)
 
+    def test_saves_trimmed_titles_with_their_photos_and_clears_empty_ones(self) -> None:
+        photo_list.reorder(
+            "munich", ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG"],
+            titles={"L1000213_med.jpg": "  Tram 19, März ", "DSC0042_med.JPG": " ", "L1009_med.jpg": "Isar"},
+            site_root=self.site,
+        )
+
+        self.assertEqual(
+            self.saved_photos(),
+            [{**RIVER, "title": "Isar"}, {**TRAM, "title": "Tram 19, März"}, {**GARDEN, "title": ""}],
+        )
+
+    def test_rejects_titles_that_do_not_cover_exactly_the_listed_photos_and_leaves_the_file_unchanged(self) -> None:
+        before = self.list_file.read_bytes()
+        complete = {"L1000213_med.jpg": "Tram", "DSC0042_med.JPG": "", "L1009_med.jpg": "Isar"}
+        cases = {
+            "missing": ({"L1000213_med.jpg": "Tram", "DSC0042_med.JPG": ""}, "missing L1009_med.jpg"),
+            "unknown": ({**complete, "NEW_med.jpg": "New"}, "unknown NEW_med.jpg"),
+        }
+        for case, (titles, message) in cases.items():
+            with self.subTest(case):
+                with self.assertRaisesRegex(photo_list.PhotoListError, message):
+                    photo_list.reorder(
+                        "munich", ["L1000213_med.jpg", "DSC0042_med.JPG", "L1009_med.jpg"], titles=titles,
+                        site_root=self.site,
+                    )
+                self.assertEqual(self.list_file.read_bytes(), before)
+
     def test_a_no_op_reorder_leaves_the_file_byte_identical(self) -> None:
         before = self.list_file.read_bytes()
 

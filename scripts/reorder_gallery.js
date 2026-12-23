@@ -18,6 +18,9 @@
     '<button type="button" class="reorder-save">Save</button>' +
     '<span class="reorder-status" role="status"></span>';
   document.body.appendChild(toolbar);
+  const titleSuggestions = document.createElement("datalist");
+  titleSuggestions.id = "reorder-title-suggestions";
+  document.body.appendChild(titleSuggestions);
   const saveButton = toolbar.querySelector(".reorder-save");
   const status = toolbar.querySelector(".reorder-status");
   const columnButtons = [...toolbar.querySelectorAll(".reorder-columns button")];
@@ -25,6 +28,11 @@
   function showStatus(text, isError) {
     status.textContent = text;
     status.classList.toggle("reorder-error", Boolean(isError));
+  }
+
+  function markUnsaved() {
+    unsaved = true;
+    showStatus("Unsaved changes");
   }
 
   function currentItems() {
@@ -66,32 +74,80 @@
     } else {
       target.before(item);
     }
-    unsaved = true;
     updateBadges();
     relayout();
-    showStatus("Unsaved changes");
+    markUnsaved();
+  }
+
+  function titleField(item) {
+    return item.querySelector(".reorder-photo-title");
+  }
+
+  function updateTitleSuggestions() {
+    const titles = new Set(currentItems().map((item) => titleField(item).value.trim()).filter(Boolean));
+    titleSuggestions.replaceChildren(...[...titles].sort().map((title) => new Option(title, title)));
+  }
+
+  function editNeighbourTitle(item, step) {
+    const order = currentItems();
+    const neighbour = order[order.indexOf(item) + step];
+    if (!neighbour) return;
+    titleField(neighbour).focus();
+    titleField(neighbour).select();
+  }
+
+  function addTitleField(item) {
+    const field = document.createElement("input");
+    field.type = "text";
+    field.className = "reorder-photo-title";
+    field.value = config.titles[item.dataset.full];
+    field.placeholder = "No title";
+    field.autocomplete = "off";
+    field.setAttribute("list", titleSuggestions.id);
+    field.setAttribute("aria-label", `Title of ${item.dataset.full}`);
+    field.addEventListener("input", markUnsaved);
+    field.addEventListener("change", updateTitleSuggestions);
+    field.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      editNeighbourTitle(item, event.shiftKey ? -1 : 1);
+    });
+    item.appendChild(field);
+    // A draggable photo would be dragged instead of text being selected in its title field.
+    item.addEventListener("pointerdown", (event) => {
+      item.draggable = event.target !== field;
+    });
   }
 
   function saveBody(order) {
     return {
       order: order.map((item) => item.dataset.full),
       offTable: order.filter((item) => !item.querySelector(".reorder-table input").checked).map((item) => item.dataset.full),
+      titles: Object.fromEntries(order.map((item) => [item.dataset.full, titleField(item).value])),
     };
   }
 
   async function save() {
     saveButton.disabled = true;
+    const body = JSON.stringify(saveBody(currentItems()));
+    const hadUnsaved = unsaved;
+    let saved = false;
+    unsaved = false;
     showStatus("Saving and rebuilding ...");
     try {
       const response = await fetch(config.saveUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Reorder-Token": config.token },
-        body: JSON.stringify(saveBody(currentItems())),
+        body,
       });
       const result = await response.json();
-      if (result.saved) unsaved = false;
+      saved = Boolean(result.saved);
       if (response.ok) {
-        showStatus(`Saved ${result.saved} photos. Reload to see the rebuilt page.`);
+        showStatus(
+          unsaved
+            ? `Saved ${result.saved} photos. Changes made since are unsaved.`
+            : `Saved ${result.saved} photos. Reload to see the rebuilt page.`,
+        );
       } else if (result.saved) {
         showStatus(`Saved ${result.saved} photos, but the page was not rebuilt. ${result.error}`, true);
       } else {
@@ -100,6 +156,7 @@
     } catch (error) {
       showStatus(`Not saved: ${error.message}`, true);
     } finally {
+      if (!saved && hadUnsaved) unsaved = true;
       saveButton.disabled = false;
     }
   }
@@ -119,13 +176,17 @@
     checkbox.checked = !config.offTable.includes(item.dataset.full);
     checkbox.addEventListener("change", () => {
       item.classList.toggle("reorder-off-table", !checkbox.checked);
-      unsaved = true;
-      showStatus("Unsaved changes");
+      markUnsaved();
     });
     item.classList.toggle("reorder-off-table", !checkbox.checked);
     item.appendChild(tableLabel);
+    addTitleField(item);
 
     item.addEventListener("dragstart", (event) => {
+      if (event.target !== item) {
+        event.preventDefault();
+        return;
+      }
       dragged = item;
       item.classList.add("reorder-dragging");
       event.dataTransfer.effectAllowed = "move";
@@ -163,6 +224,7 @@
   document.body.classList.add("reorder-mode");
   items.forEach(prepareItem);
   updateBadges();
+  updateTitleSuggestions();
   loadAllImages();
   saveButton.addEventListener("click", save);
   columnButtons.forEach((button) => {

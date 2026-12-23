@@ -47,9 +47,17 @@ def photo_list_path(gallery: str, site_root: Path = REPO_ROOT) -> Path:
 
 
 def reorder(
-    gallery: str, ordered_full_names: list[str], off_table: list[str] | None = None, site_root: Path = REPO_ROOT
+    gallery: str,
+    ordered_full_names: list[str],
+    off_table: list[str] | None = None,
+    titles: dict[str, str] | None = None,
+    site_root: Path = REPO_ROOT,
 ) -> list[dict]:
-    """Save the photos in the given order; with off_table, mark exactly those photos "table": false."""
+    """Save the photos in the given order.
+
+    With off_table, mark exactly those photos "table": false. With titles, a
+    title for every photo by its full image name, save those titles trimmed.
+    """
     path = photo_list_path(gallery, site_root)
     photos = load(path)
     require_permutation(photos, ordered_full_names)
@@ -57,6 +65,8 @@ def reorder(
     reordered = [dict(by_full[name]) for name in ordered_full_names]
     if off_table is not None:
         set_table_marks(reordered, off_table)
+    if titles is not None:
+        set_titles(reordered, titles)
     save(path, photos, reordered)
     return reordered
 
@@ -74,6 +84,21 @@ def set_table_marks(photos: list[dict], off_table: list[str]) -> None:
             photo[TABLE_KEY] = False
         else:
             photo.pop(TABLE_KEY, None)
+
+
+def set_titles(photos: list[dict], titles: dict[str, str]) -> None:
+    listed = {photo["full"] for photo in photos}
+    missing = sorted(listed - set(titles))
+    unknown = sorted(set(titles) - listed)
+    problems = []
+    if missing:
+        problems.append("missing " + ", ".join(missing))
+    if unknown:
+        problems.append("unknown " + ", ".join(unknown))
+    if problems:
+        raise PhotoListError("There must be a title, possibly empty, for every photo: " + "; ".join(problems))
+    for photo in photos:
+        photo["title"] = titles[photo["full"]].strip()
 
 
 def add(gallery: str, new_photos: list[dict], site_root: Path = REPO_ROOT) -> AddResult:
