@@ -9,7 +9,6 @@ const NOTE_TEAR_SEED = 83;
 const NOTE_PENCIL_SEED = 89;
 const FORMAT_SEED = 76;
 const NEGATIVE_SEED = 97;
-const MARK_SEED = 101;
 const DECKLE_SEED = 127;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
@@ -63,17 +62,6 @@ const TEAR_AT_EACH_CORNER = 0.25;
 const PIN_SHARE = 1 / 6;
 const PIN_COLOURS = ["red", "white", "black", "yellow"];
 const PIN_SPOTS = ["top", "top-left", "top-right"];
-const MARK_SHARE = 1 / 12;
-/** The marks drawn by css/table.css: circles round part of the photo, and ticks and stars in a corner. */
-const MARK_CIRCLES = 2;
-const MARK_CORNER_SHAPES = ["tick", "star"];
-const MARK_CORNERS = ["top-right", "bottom-right", "bottom-left"];
-/** The chance that a mark is in red grease pencil; the rest are white on the photo, black in a corner. */
-const MARK_RED_SHARE = 0.75;
-const MAX_MARK_TILT = 25;
-/** A circle's width, as a share of its print's, and its greatest height, as a share of its print's; it is 4:3 (css/table.css). */
-const MARK_CIRCLE_WIDTH = 0.4;
-const MARK_CIRCLE_MAX_HEIGHT = 0.6;
 const INSTANT_SHARE = 1 / 6;
 const NEGATIVE_SHARE = 1 / 3;
 const DECKLE_SHARE = 1 / 7;
@@ -148,35 +136,6 @@ function paperFor(random, tearRandom) {
 function pencilFor(random) {
   const underline = random() < NOTE_UNDERLINE_SHARE ? 1 + Math.floor(random() * NOTE_UNDERLINES) : null;
   return { underline, hand: 1 + Math.floor(random() * NOTE_HANDS) };
-}
-
-/**
- * About one print in twelve is marked in grease pencil: a loose circle round part of its photo, never on a hero print,
- * whose photo it would spoil, or a tick or star in one of its corners; mostly red, at a slant. A circle is sized by the
- * print's shorter side, as a share of its width (`size`), so it stays within a panorama too.
- */
-function markFor(random, role, photo) {
-  if (random() >= MARK_SHARE) return null;
-  const circle = role !== "hero" && random() < 0.5;
-  const red = random() < MARK_RED_SHARE;
-  const tilt = between(random, -MAX_MARK_TILT, MAX_MARK_TILT);
-  if (circle) {
-    return {
-      shape: `circle-${1 + Math.floor(random() * MARK_CIRCLES)}`,
-      colour: red ? "red" : "white",
-      x: between(random, 0.35, 0.65),
-      y: between(random, 0.35, 0.65),
-      // By the photo's shape: on a wide print, whose frame adds more to its height than to its width, it is safely smaller.
-      size: Math.min(MARK_CIRCLE_WIDTH, (MARK_CIRCLE_MAX_HEIGHT * (4 / 3) * photo.height) / photo.width),
-      tilt,
-    };
-  }
-  return {
-    shape: MARK_CORNER_SHAPES[Math.floor(random() * MARK_CORNER_SHAPES.length)],
-    colour: red ? "red" : "black",
-    corner: MARK_CORNERS[Math.floor(random() * MARK_CORNERS.length)],
-    tilt,
-  };
 }
 
 function pinFor(random, tape) {
@@ -526,12 +485,9 @@ function tiltedHeight(width, height, tilt) {
  * Its tear is null or where a piece is torn out of it,
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
- * Its mark, from a sequence of its own, chosen by its role, is null or the grease-pencil mark drawn on it: a circle round the point x, y
- * of the print, as shares of its width and height, as wide as `size` of its width, or a tick or star in one of its
- * corners; in a colour, at a tilt.
  * Its format, "paper", "deckle", "instant" or "negative", is its print format, from a seeded sequence of its own,
  * so it changes nothing above but how far an instant or deckle-edge hero print lies from its note, and a negative's size;
- * a negative has no tape, tear, pin or mark, and a deckle-edge print no tape or tear. Its width and height are its
+ * a negative has no tape, tear or pin, and a deckle-edge print no tape or tear. Its width and height are its
  * photo area's: the photo's, or a negative's frame, true to scale beside the prints.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
  * from a fourth seeded sequence.
@@ -549,7 +505,6 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const notePencilRandom = createRandom(NOTE_PENCIL_SEED);
   const formatRandom = createRandom(FORMAT_SEED);
   const negativeRandom = createRandom(NEGATIVE_SEED);
-  const markRandom = createRandom(MARK_SEED);
   const deckleRandom = createRandom(DECKLE_SEED);
   const galleries = shuffled(galleriesOf(photos), random).sort((a, b) => a.tier - b.tier);
   const columns = Math.ceil(Math.sqrt(photos.length + NOTE_CELLS * galleries.length));
@@ -620,7 +575,6 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     const tear = tearFor(wearAndPinRandom);
     const pin = pinFor(wearAndPinRandom, tape);
     const format = formatFor(formatRandom, negativeRandom, deckleRandom, occupant.photo, occupant.role);
-    const mark = markFor(markRandom, occupant.role, occupant.photo);
     const placed = placeInCell(occupant, column, row, format);
     // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.
     const isNegative = format === "negative";
@@ -637,7 +591,6 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       // A deckle cutter's wavy edge leaves no straight edge to tear along.
       tear: isNegative || format === "deckle" ? null : tear,
       pin: isNegative ? null : pin,
-      mark: isNegative ? null : mark,
       format,
     });
   });

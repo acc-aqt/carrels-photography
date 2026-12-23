@@ -37,7 +37,7 @@ A square region of the table that appears or disappears as a unit as the visitor
 _Avoid_: Block, cell, region
 
 **Print**:
-One photo on the table, with the border of its print format, tilt and height above the table (`elevation` in code), which decides what it lies on top of and how long and soft its shadow is; about one print in ten is held down by tape and about one in six of the others by a pin, some show wear, and a few carry a mark.
+One photo on the table, with the border of its print format, tilt and height above the table (`elevation` in code), which decides what it lies on top of and how long and soft its shadow is; about one print in ten is held down by tape and about one in six of the others by a pin, and some show wear.
 _Avoid_: Card, tile, thumbnail
 
 **Print format**:
@@ -57,7 +57,7 @@ A print format like instant film: the whole photo, uncropped, in a brighter, coo
 _Avoid_: Polaroid, Instax
 
 **Negative**:
-The print format of about one analog photo in three, and no other: a single cut frame of film without paper, true to scale beside the prints, so much smaller than them, inverted with the base of its film's process (orange on colour film, clear grey on black and white), with the film's rebate and edge print around it and the table showing through its sprocket holes. Never a hero print, and never taped, pinned, worn or marked. Lifted, it fades to a positive inside its film, as if held up to the lamp.
+The print format of about one analog photo in three, and no other: a single cut frame of film without paper, true to scale beside the prints, so much smaller than them, inverted with the base of its film's process (orange on colour film, clear grey on black and white), with the film's rebate and edge print around it and the table showing through its sprocket holes. Never a hero print, and never taped, pinned or worn. Lifted, it fades to a positive inside its film, as if held up to the lamp.
 _Avoid_: Film-border print, negative print, film print, contact print
 
 **Tape**:
@@ -75,10 +75,6 @@ _Avoid_: Damage, distress, aging
 **Tear**:
 A small piece torn away from one corner or edge of a print, so the table shows through.
 _Avoid_: Cut, hole, rip
-
-**Mark**:
-A grease-pencil mark drawn on about one print in twelve, as a photographer marks prints: a loose circle round part of the photo, never on a hero print, or a tick or star in a corner; mostly red. Drawn on the print itself, it stays with it when lifted. Never on a negative.
-_Avoid_: Annotation, scribble, sticker, doodle
 
 **Lift**:
 Bringing one print forward, straight and enlarged, for a closer look; **put back** returns it to the table.

@@ -3,7 +3,7 @@
 import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
 import { createFilm, sizeFilm } from "./film.js";
-import { createDecoration, createMark, fitPrint, sizePrint } from "./print.js";
+import { createDecoration, fitPrint, sizePrint } from "./print.js";
 import { addWear, tearAway } from "./wear.js";
 import { viewBelowHeader } from "./view.js";
 
@@ -35,12 +35,11 @@ function createCaption(photo) {
   return caption;
 }
 
-/** The same tear and grease-pencil mark as the print on the table, in a layer laid over the lifted photo. Pins and tape stay behind. */
+/** The same tear as the print on the table, in a layer laid over the lifted photo. Pins and tape stay behind. */
 function createWear(placement) {
   const layer = document.createElement("div");
   layer.className = "lifted-wear";
   addWear(layer, placement);
-  if (placement.mark) layer.append(createMark(placement.mark));
   return layer;
 }
 
