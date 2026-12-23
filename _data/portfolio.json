@@ -51,6 +51,7 @@
     },
     {
       "slug": "eastern_adriatic",
+      "table_tier": 1,
       "name": "Eastern Adriatic '25",
       "doodle": "sailboat",
       "menu": true,
