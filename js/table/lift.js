@@ -14,13 +14,13 @@ function unscaledShadow(boxShadow, scale) {
 
 function createCaption(photo) {
   const caption = document.createElement("figcaption");
-  if (photo.title) {
-    const title = document.createElement("span");
-    title.textContent = photo.title;
+  if (photo.caption) {
+    const text = document.createElement("span");
+    text.textContent = photo.caption;
     const separator = document.createElement("span");
-    separator.textContent = " · ";
+    separator.textContent = " | ";
     separator.setAttribute("aria-hidden", "true");
-    caption.append(title, separator);
+    caption.append(text, separator);
   }
   const link = document.createElement("a");
   link.href = photo.gallery.url;
@@ -89,7 +89,7 @@ function createLiftedPrint(source) {
   return { figure, image, wear, film, negative, placement };
 }
 
-/** The height `caption` takes below its print, as wrapped: a long title runs to two lines or more on a phone. */
+/** The height `caption` takes below its print, as wrapped: a long one runs to two lines or more on a phone. */
 function captionHeight(caption) {
   return caption.offsetHeight + parseFloat(getComputedStyle(caption).marginTop);
 }

@@ -11,6 +11,7 @@ export type Photo = {
   width: number;
   height: number;
   title: string;
+  date?: string;
   alt: string;
   film?: string;
   format?: string;
@@ -25,6 +26,22 @@ export const photoLists: Record<string, Photo[]> = Object.fromEntries(
     .filter((file) => file.endsWith(".json"))
     .map((file) => [basename(file, ".json"), JSON.parse(readFileSync(join(photoListsDir, file), "utf8"))]),
 );
+
+/** A photo's caption: its title, date and film, whichever it has. */
+export function captionOf(photo: Photo) {
+  const film = photo.film && `${photo.film} (${photo.format ?? "35mm"})`;
+  return [photo.title, photo.date && writtenDate(photo.date), film].filter(Boolean).join(" | ");
+}
+
+function writtenDate(date: string) {
+  const [, month, day] = date.split("-");
+  return new Date(`${date}T00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    year: "numeric",
+    month: month && "long",
+    day: day && "numeric",
+  } as Intl.DateTimeFormatOptions);
+}
 
 /** The `layout` in a gallery's front matter (`<slug>/index.html`). */
 export function galleryLayout(slug: string) {

@@ -31,6 +31,19 @@ class PhotoListTestCase(unittest.TestCase):
         return json.loads(self.list_file.read_text(encoding="utf-8"))
 
 
+class ParseDateTest(unittest.TestCase):
+    def test_accepts_a_year_a_month_or_a_day_trimmed(self) -> None:
+        for text, date in {"2026": "2026", "2025-12": "2025-12", " 2024-02-29 ": "2024-02-29"}.items():
+            with self.subTest(text):
+                self.assertEqual(photo_list.parse_date(text), date)
+
+    def test_rejects_anything_else(self) -> None:
+        for text in ("", "26", "02/2026", "2026-2", "2026-13", "2026-00", "2026-02-30", "2026-08-12 ca.", "20260812", "0000", "２０２６"):
+            with self.subTest(text):
+                with self.assertRaisesRegex(photo_list.PhotoListError, "2026-08-12"):
+                    photo_list.parse_date(text)
+
+
 class ReorderTest(PhotoListTestCase):
     def test_saves_a_permutation_with_every_field_travelling_with_its_photo(self) -> None:
         result = photo_list.reorder("munich", ["L1009_med.jpg", "L1000213_med.jpg", "DSC0042_med.JPG"], site_root=self.site)
@@ -90,6 +103,30 @@ class ReorderTest(PhotoListTestCase):
             self.saved_photos(),
             [{**RIVER, "title": "Isar"}, {**TRAM, "title": "Tram 19, März"}, {**GARDEN, "title": ""}],
         )
+
+    def test_saves_dates_right_after_their_titles_and_removes_empty_ones(self) -> None:
+        self.write_photos([dict(TRAM, date="2025"), GARDEN, RIVER])
+
+        photo_list.reorder(
+            "munich", ["L1000213_med.jpg", "DSC0042_med.JPG", "L1009_med.jpg"],
+            dates={"L1000213_med.jpg": " ", "DSC0042_med.JPG": " 2026-08 ", "L1009_med.jpg": ""}, site_root=self.site,
+        )
+
+        self.assertEqual(self.saved_photos(), [TRAM, dict(GARDEN, date="2026-08"), RIVER])
+        self.assertEqual(list(self.saved_photos()[1]), ["full", "grid", "width", "height", "title", "date", "alt"])
+
+    def test_rejects_an_invalid_or_missing_date_naming_the_photo_and_leaves_the_file_unchanged(self) -> None:
+        before = self.list_file.read_bytes()
+        valid = {"L1000213_med.jpg": "2025", "DSC0042_med.JPG": "", "L1009_med.jpg": ""}
+        cases = {
+            "invalid": dict(valid, **{"L1009_med.jpg": "August 2026"}),
+            "missing": {name: date for name, date in valid.items() if name != "L1009_med.jpg"},
+        }
+        for case, dates in cases.items():
+            with self.subTest(case):
+                with self.assertRaisesRegex(photo_list.PhotoListError, "L1009_med.jpg"):
+                    photo_list.reorder("munich", list(valid), dates=dates, site_root=self.site)
+                self.assertEqual(self.list_file.read_bytes(), before)
 
     def test_rejects_titles_that_do_not_cover_exactly_the_listed_photos_and_leaves_the_file_unchanged(self) -> None:
         before = self.list_file.read_bytes()
@@ -342,6 +379,19 @@ class AddTest(PhotoListTestCase):
             [("full", "A1_med.jpg"), ("grid", "A1_med_q80.jpg"), ("width", 1733), ("height", 1153),
              ("title", ""), ("alt", ""), ("film", "Kodak Portra 160"), ("format", "120")],
         )
+
+    def test_writes_a_date_right_after_the_title_and_none_when_blank(self) -> None:
+        photo = {"grid": "A_q80.jpg", "width": 1, "height": 1}
+
+        photo_list.add(
+            "munich", [dict(photo, full="A1_med.jpg", date=" 2026-08 "), dict(photo, full="A2_med.jpg", date=" ")],
+            site_root=self.site,
+        )
+
+        dated, undated = self.saved_photos()[:2]
+        self.assertEqual(dated["date"], "2026-08")
+        self.assertEqual(list(dated), ["full", "grid", "width", "height", "title", "date", "alt"])
+        self.assertNotIn("date", undated)
 
     def test_writes_thumb_right_after_grid(self) -> None:
         new = [{"full": "A1_med.jpg", "grid": "A1_med_q80.jpg", "thumb": "A1_thumb.jpg", "width": 1733,
