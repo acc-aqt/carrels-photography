@@ -2007,7 +2007,8 @@ test.describe("table page on a desktop", () => {
   });
 
   test("an untitled print's caption shows only the link to its gallery", async ({ page }) => {
-    await openTable(page);
+    // This seed starts with an untitled print in view.
+    await openTable(page, { seed: 15 });
     const { point, photo } = await printPoint(page, (photo) => photo.title === "");
 
     await page.mouse.click(point.x, point.y);
