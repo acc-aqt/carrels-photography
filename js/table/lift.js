@@ -29,8 +29,7 @@ function createCaption({ photo, writing }) {
   const caption = document.createElement("figcaption");
   if (writing) {
     caption.append(...captionPart(photo.title, { unseen: true }));
-    const rest = photo.caption.slice(`${photo.title} | `.length);
-    if (rest) caption.append(...captionPart(rest));
+    if (photo.untitledCaption) caption.append(...captionPart(photo.untitledCaption));
   } else if (photo.caption) {
     caption.append(...captionPart(photo.caption));
   }

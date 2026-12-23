@@ -1,4 +1,4 @@
-import { extraHeight, negativeArea, photoArea } from "./print.js";
+import { FRAMES, extraHeight, negativeArea, paperAspect, photoArea } from "./print.js";
 import { fitTitle } from "./title.js";
 
 const TILE_SEED = 35;
@@ -13,8 +13,9 @@ const NEGATIVE_SEED = 88;
 const TITLE_SEED = 117;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
+const AVERAGE_LONG_EDGE = (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE) / 2;
 /** The pixels to a millimetre that make the average print a 6×4 in one, 152 mm long, for negatives true to scale beside it. */
-const PIXELS_PER_MM = (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE) / 2 / 152;
+const PIXELS_PER_MM = AVERAGE_LONG_EDGE / 152;
 const CELL_SIZE = 230;
 const JITTER = 0.3;
 const MAX_TILT = 6;
@@ -57,6 +58,9 @@ const TEAR_SHARE = 1 / 8;
 /** The share of prints once creased: their draws stay in the wear sequence, so every print keeps its tear and pin. */
 const FORMER_CREASE_SHARE = 1 / 6;
 const TEAR_SHAPES = 3;
+/** A tear's length as a share of its print's width, and at most of its print's left or right edge, as css/table.css draws it. */
+const TEAR_LENGTH = 0.4;
+const LONGEST_SIDE_TEAR = 0.6;
 const TEAR_EDGES = ["top", "bottom", "left", "right"];
 /** The chance that a tear takes the corner at each end of its edge, rather than a stretch of the edge between them. */
 const TEAR_AT_EACH_CORNER = 0.25;
@@ -170,7 +174,7 @@ function writtenTitles(photos, random) {
   for (const photo of shuffled(photos, random)) {
     const tilt = between(random, -MAX_WRITING_TILT, MAX_WRITING_TILT);
     if (!photo.title || photo.format) continue;
-    const averageWidth = photoArea((SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE) / 2, photo).width;
+    const averageWidth = photoArea(AVERAGE_LONG_EDGE, photo).width;
     const fitted = fitTitle(photo.title, SMALLEST_WRITING / averageWidth);
     const key = `${photo.gallery.slug}/${photo.title}`;
     const times = timesWritten.get(key) ?? 0;
@@ -196,10 +200,15 @@ function isTapeAtBottom(tape) {
   return tape !== null && tape.spot.startsWith("bottom");
 }
 
-/** Whether `tear` reaches the bottom edge of its print: also from the lower half of its left or right edge. */
-function isTearAtBottom(tear) {
+/** Whether `tear` reaches the frame below the photo of an instant print of `photo`: also from its left or right edge. */
+function isTearAtBottom(tear, photo) {
   if (!tear || tear.edge === "top") return false;
-  return tear.edge === "bottom" || tear.along > 0.5;
+  if (tear.edge === "bottom") return true;
+  const aspect = paperAspect(photo.width, photo.height, { format: "instant", photo });
+  const lowestPoint = tear.along + Math.min(TEAR_LENGTH * aspect, LONGEST_SIDE_TEAR) / 2;
+  const { side, bottom } = FRAMES.instant;
+  const bottomFrame = (bottom / (1 + 2 * side)) * aspect;
+  return lowestPoint > 1 - bottomFrame;
 }
 
 /** Sizes of 3 to 5, chosen by `random`, that `count` negatives split into; fewer than 3 lie as one group. */
@@ -690,7 +699,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
         elevation,
         tone,
         tape: isNegative || (writing && isTapeAtBottom(tape)) ? null : tape,
-        tear: isNegative || (writing && isTearAtBottom(tear)) ? null : tear,
+        tear: isNegative || (writing && isTearAtBottom(tear, photo)) ? null : tear,
         pin: isNegative ? null : pin,
         format,
         writing,
@@ -735,7 +744,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       };
     }
     if (role === "hero") {
-      const paper = areaOf(((HERO_SCALE * (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE)) / 2) * scale);
+      const paper = areaOf(HERO_SCALE * AVERAGE_LONG_EDGE * scale);
       const tilt = between(random, -MAX_TILT, MAX_TILT);
       const x = (column + 0.5) * cellSize;
       if (noteSide === 0) return { x, y: (row + 0.5) * cellSize, ...paper, tilt };

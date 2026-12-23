@@ -599,8 +599,7 @@ async function allLoad(page: Page, selector: string) {
 type Placed = { x: number; y: number };
 /** A centre with the size of the outline it takes on screen, tilt included. */
 type Bounded = Placed & { bounds: { width: number; height: number } };
-/** A print's centre, its gallery, its paper's size, untilted, and its photo's long edge, without its frame, as well as its outline on screen. */
-/** A print, with the size of its paper and, inside its frame, of its photo. */
+/** A print's centre, its gallery, the untilted sizes of its paper and of the photo inside its frame, and its outline on screen. */
 type PlacedPrint = Bounded & {
   src: string;
   gallery: string;
@@ -1559,7 +1558,7 @@ test.describe("table page on a desktop", () => {
     expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
   });
 
-  test("a titled photo is an instant print with its title written below the photo, up to 3 with the same title in a gallery; the rest, analog photos and too long titles are not", async ({
+  test("a titled photo is an instant print with its title written below the photo, on up to 3 prints of a gallery with the same title; analog photos and very long titles are never written on", async ({
     page,
   }) => {
     await openTable(page);
@@ -2868,6 +2867,18 @@ test.describe("table page on a phone", () => {
   test("a tapped print and its caption lie clear of the header, centred in the view below it", async ({ page }) => {
     await openTable(page);
     await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y));
+  });
+
+  test("the same photos have their title written on their print as on a desktop", async ({ page }) => {
+    await openTable(page);
+    const onPhone = await renderedTitles(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.reload();
+    const onDesktop = new Map((await acrossTheTile(page, renderedTitles)).map((print) => [print.src, print.title]));
+
+    const onBoth = onPhone.filter((print) => onDesktop.has(print.src));
+    expect(onBoth.filter((print) => print.title).length).toBeGreaterThan(5);
+    for (const { src, title } of onBoth) expect(title, src).toBe(onDesktop.get(src));
   });
 
   test("on a narrow phone, a tapped print with a long caption lies clear of the header with its caption on two lines", async ({ page }) => {

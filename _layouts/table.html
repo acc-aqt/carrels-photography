@@ -64,7 +64,8 @@ module_scripts:
       {%- endif %}
       {%- endcapture %}
       {%- capture caption %}{% include photo-caption.html photo=photo %}{% endcapture %}
-      {{ photo_separator }}{"thumb": {{ photo.thumb | default: photo.grid | uri_escape | jsonify }}, "grid": {{ photo.grid | uri_escape | jsonify }}, "width": {{ photo.width }}, "height": {{ photo.height }}, "title": {{ photo.title | jsonify }}, "caption": {{ caption | jsonify }}, "alt": {{ photo.alt | jsonify }}{{ film_fields }}}
+      {%- capture untitled_caption %}{% include photo-caption.html photo=photo without_title=true %}{% endcapture %}
+      {{ photo_separator }}{"thumb": {{ photo.thumb | default: photo.grid | uri_escape | jsonify }}, "grid": {{ photo.grid | uri_escape | jsonify }}, "width": {{ photo.width }}, "height": {{ photo.height }}, "title": {{ photo.title | jsonify }}, "caption": {{ caption | jsonify }}, "untitledCaption": {{ untitled_caption | jsonify }}, "alt": {{ photo.alt | jsonify }}{{ film_fields }}}
       {%- assign photo_separator = "," %}
       {%- endfor %}
     ]}

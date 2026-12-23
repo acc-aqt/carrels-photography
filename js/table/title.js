@@ -1,4 +1,4 @@
-// A photo's title, handwritten in pen on the thick bottom edge of its instant print.
+// A written title: a photo's title in felt-tip pen on the thick bottom edge of its instant print.
 
 import { FRAMES } from "./print.js";
 

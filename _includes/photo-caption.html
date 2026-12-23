@@ -1,6 +1,6 @@
-{%- comment %} A photo's caption, unescaped: its title, date and film, whichever it has, joined by pipes. {% endcomment -%}
+{%- comment %} A photo's caption, unescaped: its title, date and film, whichever it has, joined by pipes; `without_title` leaves the title out. {% endcomment -%}
 {%- assign caption_parts = "" | split: "" -%}
-{%- if include.photo.title and include.photo.title != "" -%}
+{%- if include.photo.title and include.photo.title != "" and include.without_title != true -%}
   {%- assign caption_parts = caption_parts | push: include.photo.title -%}
 {%- endif -%}
 {%- if include.photo.date -%}
