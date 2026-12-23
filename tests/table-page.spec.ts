@@ -2196,7 +2196,9 @@ test.describe("table page on a desktop", () => {
       await putBack(page);
 
       await expect(liftedPrint(page)).toBeHidden();
-      expect((await printsInView(page)).map((print) => print.src)).toContain(`/${photo.slug}/images/${photo.thumb}`);
+      // Back on the table and shown, wherever the wheel or arrow keys panned it, even out of view.
+      expect(await printWithSource(page, `/${photo.slug}/images/${photo.thumb}`)).toBeDefined();
+      await expect(table(page).locator(".is-lifted")).toHaveCount(0);
     });
   }
 
