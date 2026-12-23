@@ -1,0 +1,22 @@
+{%- comment %} A photo's caption, unescaped: its title, date and film, whichever it has, joined by pipes. {% endcomment -%}
+{%- assign caption_parts = "" | split: "" -%}
+{%- if include.photo.title and include.photo.title != "" -%}
+  {%- assign caption_parts = caption_parts | push: include.photo.title -%}
+{%- endif -%}
+{%- if include.photo.date -%}
+  {%- case include.photo.date.size -%}
+    {%- when 4 -%}
+      {%- assign caption_date = include.photo.date -%}
+    {%- when 7 -%}
+      {%- assign caption_date = include.photo.date | append: "-01" | date: "%B %Y" -%}
+    {%- else -%}
+      {%- assign caption_date = include.photo.date | date: "%B %-d, %Y" -%}
+  {%- endcase -%}
+  {%- assign caption_parts = caption_parts | push: caption_date -%}
+{%- endif -%}
+{%- if include.photo.film -%}
+  {%- assign caption_format = include.photo.format | default: "35mm" -%}
+  {%- assign caption_film = include.photo.film | append: " (" | append: caption_format | append: ")" -%}
+  {%- assign caption_parts = caption_parts | push: caption_film -%}
+{%- endif -%}
+{{- caption_parts | join: " | " -}}

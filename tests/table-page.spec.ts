@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import portfolio from "../_data/portfolio.json";
-import { expectSharedHeader, photoLists } from "./site";
+import { captionOf, expectSharedHeader, photoLists } from "./site";
 
 const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
 
@@ -154,7 +154,7 @@ function photoOf(src: string) {
   const slug = src.split("/")[1];
   const photo = photoLists[slug].find((candidate) => `/${slug}/images/${candidate.thumb}` === src)!;
   const gallery = portfolio.galleries.find((candidate) => candidate.slug === slug)!;
-  return { ...photo, slug, galleryName: gallery.name, grid: `/${slug}/images/${photo.grid}` };
+  return { ...photo, slug, galleryName: gallery.name, grid: `/${slug}/images/${photo.grid}`, caption: captionOf(photo) };
 }
 
 /** A point in the view where the topmost print shows a photo matching `wanted`, and that photo. */
@@ -2023,22 +2023,22 @@ test.describe("table page on a desktop", () => {
 
   test("clicking a print lifts it with its grid image and a caption linking to its gallery", async ({ page }) => {
     await openTable(page);
-    const { point, photo } = await printPoint(page, (photo) => photo.title !== "");
+    const { point, photo } = await printPoint(page, (photo) => photo.caption !== "");
 
     await page.mouse.click(point.x, point.y);
 
     const lifted = liftedPrint(page);
     await expect(lifted).toBeVisible();
     await expect.poll(() => imagePath(lifted.getByRole("img"))).toBe(photo.grid);
-    await expect(lifted.locator("figcaption")).toHaveText(`${photo.title} · ${photo.galleryName} →`);
+    await expect(lifted.locator("figcaption")).toHaveText(`${photo.caption} | ${photo.galleryName} →`);
     await expect(lifted.getByRole("link")).toHaveAccessibleName(photo.galleryName);
     await expect(lifted.getByRole("link")).toHaveAttribute("href", `/${photo.slug}/`);
   });
 
-  test("an untitled print's caption shows only the link to its gallery", async ({ page }) => {
-    // This seed starts with an untitled print in view.
+  test("a print without title, date and film shows only the link to its gallery", async ({ page }) => {
+    // This seed starts with such a print in view.
     await openTable(page, { seed: 15 });
-    const { point, photo } = await printPoint(page, (photo) => photo.title === "");
+    const { point, photo } = await printPoint(page, (photo) => photo.caption === "");
 
     await page.mouse.click(point.x, point.y);
 
@@ -2181,7 +2181,7 @@ test.describe("table page on a desktop", () => {
     const { point, photo } = await printPoint(page, () => true);
 
     await drag(page, point, { x: 4, y: 0 });
-    await expect(liftedPrint(page).getByRole("img")).toHaveAttribute("alt", photo.alt || photo.title || /./);
+    await expect(liftedPrint(page).getByRole("img")).toHaveAttribute("alt", photo.alt || photo.title || `Photo from ${photo.galleryName}`);
     await page.keyboard.press("Escape");
     await expect(liftedPrint(page)).toBeHidden();
 
@@ -2192,7 +2192,7 @@ test.describe("table page on a desktop", () => {
 
   test("clicking another print while one is lifted swaps to it", async ({ page }) => {
     await openTable(page);
-    const first = await printPoint(page, (photo) => photo.title !== "");
+    const first = await printPoint(page, (photo) => photo.caption !== "");
     await page.mouse.click(first.point.x, first.point.y);
     await liftFinished(page);
     const second = await printPoint(page, (photo) => photo.thumb !== first.photo.thumb);
@@ -2730,11 +2730,11 @@ test.describe("table page on a phone", () => {
     await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y));
   });
 
-  test("on a narrow phone, a tapped print with a long title lies clear of the header with its caption on two lines", async ({ page }) => {
+  test("on a narrow phone, a tapped print with a long caption lies clear of the header with its caption on two lines", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    // This seed starts with an upright print with a long title in view.
+    // This seed starts with an upright print with a long caption in view.
     await openTable(page, { seed: 7 });
-    await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y), (photo) => photo.title.length > 40);
+    await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y), (photo) => photo.caption.length > 40);
     const caption = liftedPrint(page).locator("figcaption");
     // Two lines at least as tall as its text, as a line is.
     const fontSize = await caption.evaluate((caption) => parseFloat(getComputedStyle(caption).fontSize));

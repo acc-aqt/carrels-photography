@@ -42,7 +42,7 @@ test.describe("home page as served (JavaScript disabled)", () => {
     expect(headings).toEqual([
       "Analog",
       "Peru '25",
-      "Eastern Adriatic '25",
+      "Eastern Adriatic",
       "Lisbon '25",
       "Nepal '24",
       "New York '24",

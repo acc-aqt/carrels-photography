@@ -1,4 +1,5 @@
-<a class="venobox{% if include.class %} {{ include.class }}{% endif %}" href="{{ include.photo.full | uri_escape | prepend: include.image_folder }}"{% if include.photo.title and include.photo.title != "" %} data-title="{{ include.photo.title | escape }}"{% endif %}{% if include.describedby and include.describedby != "" %} aria-describedby="{{ include.describedby }}"{% endif %}>
+{%- capture caption %}{% include photo-caption.html photo=include.photo %}{% endcapture -%}
+<a class="venobox{% if include.class %} {{ include.class }}{% endif %}" href="{{ include.photo.full | uri_escape | prepend: include.image_folder }}"{% if caption != "" %} data-title="{{ caption | escape }}"{% endif %}{% if include.describedby and include.describedby != "" %} aria-describedby="{{ include.describedby }}"{% endif %}>
         <img
           class="lazy"
           src="{{ '/logos/white_square.png' | relative_url }}"

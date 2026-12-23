@@ -9,10 +9,10 @@ Without photo paths, a Finder picker opens (starting in --from if given).
 Each new photo is resized with resize-images into <gallery>/images/ as
 <stem>_med (2 MP, quality 100), <stem>_med_q80 (2 MP, quality 80) and
 <stem>_thumb (0.24 MP, quality 75) and put at the top of
-_data/photos/<gallery>.json. If you choose to set captions, each new photo
-opens in Quick Look while you type its caption; an empty answer leaves it
-without one. An optional film stock (and whether it was 120 film) is
-saved on every new photo; Enter skips it for digital photos. Photos already in
+_data/photos/<gallery>.json. If you choose to set titles, each new photo
+opens in Quick Look while you type its title; an empty answer leaves it
+without one. An optional film stock (and whether it was 120 film) and an
+optional date are saved on every new photo; Enter skips them. Photos already in
 the list are skipped. The originals are never changed and nothing is committed
 to git.
 """
@@ -152,11 +152,22 @@ def ask_film() -> dict:
     return {"film": film, "format": "120" if is_120 else "35mm"}
 
 
-def wants_captions() -> bool:
-    return input("Set captions for the new photos? [y/N] ").strip().lower() in ("y", "yes")
+def ask_date() -> dict:
+    while True:
+        answer = input("Date for these photos, e.g. 2026, 2026-08 or 2026-08-12 (Enter for none): ").strip()
+        if not answer:
+            return {}
+        try:
+            return {"date": photo_list.parse_date(answer)}
+        except photo_list.PhotoListError as error:
+            print(error)
 
 
-def ask_caption(image: Path) -> str:
+def wants_titles() -> bool:
+    return input("Set titles for the new photos? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def ask_title(image: Path) -> str:
     try:
         preview = subprocess.Popen(
             ["qlmanage", "-p", str(image)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -164,15 +175,15 @@ def ask_caption(image: Path) -> str:
     except FileNotFoundError:
         raise macos_tool_missing("qlmanage") from None
     try:
-        return input(f"Caption for {image.name} (Enter for none): ")
+        return input(f"Title for {image.name} (Enter for none): ")
     finally:
         preview.terminate()
         preview.wait()
 
 
-def add_captions(photos: list[dict], images_folder: Path) -> None:
+def add_titles(photos: list[dict], images_folder: Path) -> None:
     for photo in sorted(photos, key=lambda photo: photo["full"]):
-        photo["title"] = ask_caption(images_folder / photo["full"])
+        photo["title"] = ask_title(images_folder / photo["full"])
 
 
 def add_images(gallery: str, originals: list[Path]) -> None:
@@ -184,11 +195,11 @@ def add_images(gallery: str, originals: list[Path]) -> None:
     new = {variant_name(path, FULL_SUFFIX): path for path, reason in zip(originals, reasons) if reason is None}
     if not new:
         return
-    film = ask_film()
+    batch_fields = {**ask_film(), **ask_date()}
     resize(list(new.values()), images_folder)
-    photos = [dict(new_photo(path, images_folder), **film) for path in new.values()]
-    if wants_captions():
-        add_captions(photos, images_folder)
+    photos = [dict(new_photo(path, images_folder), **batch_fields) for path in new.values()]
+    if wants_titles():
+        add_titles(photos, images_folder)
     result = photo_list.add(gallery, photos)
     for skipped in result.skipped:
         print(f"skipped  {new[skipped.full].name}: {skipped.reason}")

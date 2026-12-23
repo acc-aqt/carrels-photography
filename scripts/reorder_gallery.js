@@ -18,12 +18,18 @@
     '<button type="button" class="reorder-save">Save</button>' +
     '<span class="reorder-status" role="status"></span>';
   document.body.appendChild(toolbar);
-  const titleSuggestions = document.createElement("datalist");
-  titleSuggestions.id = "reorder-title-suggestions";
-  document.body.appendChild(titleSuggestions);
+  const titleSuggestions = addSuggestions("reorder-title-suggestions");
+  const dateSuggestions = addSuggestions("reorder-date-suggestions");
   const saveButton = toolbar.querySelector(".reorder-save");
   const status = toolbar.querySelector(".reorder-status");
   const columnButtons = [...toolbar.querySelectorAll(".reorder-columns button")];
+
+  function addSuggestions(id) {
+    const suggestions = document.createElement("datalist");
+    suggestions.id = id;
+    document.body.appendChild(suggestions);
+    return suggestions;
+  }
 
   function showStatus(text, isError) {
     status.textContent = text;
@@ -83,40 +89,77 @@
     return item.querySelector(".reorder-photo-title");
   }
 
-  function updateTitleSuggestions() {
-    const titles = new Set(currentItems().map((item) => titleField(item).value.trim()).filter(Boolean));
-    titleSuggestions.replaceChildren(...[...titles].sort().map((title) => new Option(title, title)));
+  function dateField(item) {
+    return item.querySelector(".reorder-photo-date");
   }
 
-  function editNeighbourTitle(item, step) {
+  function updateSuggestions(suggestions, fieldOf) {
+    const texts = new Set(currentItems().map((item) => fieldOf(item).value.trim()).filter(Boolean));
+    suggestions.replaceChildren(...[...texts].sort().map((text) => new Option(text, text)));
+  }
+
+  function editNeighbour(item, step, fieldOf) {
     const order = currentItems();
     const neighbour = order[order.indexOf(item) + step];
     if (!neighbour) return;
-    titleField(neighbour).focus();
-    titleField(neighbour).select();
+    fieldOf(neighbour).focus();
+    fieldOf(neighbour).select();
   }
 
-  function addTitleField(item) {
+  function addField(item, { className, value, placeholder, label, suggestions, fieldOf }) {
     const field = document.createElement("input");
     field.type = "text";
-    field.className = "reorder-photo-title";
-    field.value = config.titles[item.dataset.full];
-    field.placeholder = "No title";
+    field.className = `reorder-photo-field ${className}`;
+    field.value = value;
+    field.placeholder = placeholder;
     field.autocomplete = "off";
-    field.setAttribute("list", titleSuggestions.id);
-    field.setAttribute("aria-label", `Title of ${item.dataset.full}`);
+    field.setAttribute("list", suggestions.id);
+    field.setAttribute("aria-label", `${label} of ${item.dataset.full}`);
     field.addEventListener("input", markUnsaved);
-    field.addEventListener("change", updateTitleSuggestions);
+    field.addEventListener("change", () => updateSuggestions(suggestions, fieldOf));
     field.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || event.isComposing) return;
       event.preventDefault();
-      editNeighbourTitle(item, event.shiftKey ? -1 : 1);
+      editNeighbour(item, event.shiftKey ? -1 : 1, fieldOf);
     });
     item.appendChild(field);
-    // A draggable photo would be dragged instead of text being selected in its title field.
-    item.addEventListener("pointerdown", (event) => {
-      item.draggable = event.target !== field;
+    return field;
+  }
+
+  function addTitleField(item) {
+    addField(item, {
+      className: "reorder-photo-title",
+      value: config.titles[item.dataset.full],
+      placeholder: "No title",
+      label: "Title",
+      suggestions: titleSuggestions,
+      fieldOf: titleField,
     });
+  }
+
+  function addDateField(item) {
+    const field = addField(item, {
+      className: "reorder-photo-date",
+      value: config.dates[item.dataset.full],
+      placeholder: "No date (2026, 2026-08 or 2026-08-12)",
+      label: "Date",
+      suggestions: dateSuggestions,
+      fieldOf: dateField,
+    });
+    field.addEventListener("input", () => markDateValidity(field));
+    markDateValidity(field);
+  }
+
+  function markDateValidity(field) {
+    const text = field.value.trim();
+    field.setAttribute("aria-invalid", String(text !== "" && !isDate(text)));
+  }
+
+  /** Whether `text` is a real year, month or day in ISO form; Save checks it again in photo_list.py. */
+  function isDate(text) {
+    if (!/^\d{4}(-\d{2}){0,2}$/.test(text)) return false;
+    const date = new Date(`${text}T00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
   }
 
   function saveBody(order) {
@@ -124,10 +167,18 @@
       order: order.map((item) => item.dataset.full),
       offTable: order.filter((item) => !item.querySelector(".reorder-table input").checked).map((item) => item.dataset.full),
       titles: Object.fromEntries(order.map((item) => [item.dataset.full, titleField(item).value])),
+      dates: Object.fromEntries(order.map((item) => [item.dataset.full, dateField(item).value])),
     };
   }
 
   async function save() {
+    const invalid = currentItems().find((item) => dateField(item).getAttribute("aria-invalid") === "true");
+    if (invalid) {
+      const field = dateField(invalid);
+      showStatus(`Not saved: "${field.value}" is not a date like 2026, 2026-08 or 2026-08-12 (${invalid.dataset.full})`, true);
+      field.focus();
+      return;
+    }
     saveButton.disabled = true;
     const body = JSON.stringify(saveBody(currentItems()));
     const hadUnsaved = unsaved;
@@ -181,6 +232,11 @@
     item.classList.toggle("reorder-off-table", !checkbox.checked);
     item.appendChild(tableLabel);
     addTitleField(item);
+    addDateField(item);
+    // A draggable photo would be dragged instead of text being selected in its title or date field.
+    item.addEventListener("pointerdown", (event) => {
+      item.draggable = !event.target.matches(".reorder-photo-field");
+    });
 
     item.addEventListener("dragstart", (event) => {
       if (event.target !== item) {
@@ -224,7 +280,8 @@
   document.body.classList.add("reorder-mode");
   items.forEach(prepareItem);
   updateBadges();
-  updateTitleSuggestions();
+  updateSuggestions(titleSuggestions, titleField);
+  updateSuggestions(dateSuggestions, dateField);
   loadAllImages();
   saveButton.addEventListener("click", save);
   columnButtons.forEach((button) => {

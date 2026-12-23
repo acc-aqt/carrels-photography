@@ -121,7 +121,7 @@ body[data-reorder-columns="2"] .main-section {
 
 .reorder-table {
   position: absolute;
-  bottom: 46px;
+  bottom: 82px;
   left: 10px;
   display: flex;
   align-items: center;
@@ -135,10 +135,9 @@ body[data-reorder-columns="2"] .main-section {
   cursor: pointer;
 }
 
-.reorder-photo-title {
+.reorder-photo-field {
   position: absolute;
   right: 10px;
-  bottom: 10px;
   left: 10px;
   box-sizing: border-box;
   width: calc(100% - 20px);
@@ -154,11 +153,24 @@ body[data-reorder-columns="2"] .main-section {
   scroll-margin: 100px 0;
 }
 
-.reorder-photo-title::placeholder {
+.reorder-photo-title {
+  bottom: 46px;
+}
+
+.reorder-photo-date {
+  bottom: 10px;
+}
+
+.reorder-photo-date[aria-invalid="true"] {
+  border-color: #ff8a80;
+  color: #ff8a80;
+}
+
+.reorder-photo-field::placeholder {
   color: rgba(255, 255, 255, 0.6);
 }
 
-.reorder-photo-title:focus {
+.reorder-photo-field:focus {
   outline: 2px solid #fff;
   background: #111;
 }

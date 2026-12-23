@@ -7,15 +7,18 @@ memory and saves it through save(), which refuses to drop any photo.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FILM_KEYS = ("film", "format")
 IMAGE_KEYS = ("full", "grid", "thumb")
 TABLE_KEY = "table"
-PHOTO_KEYS = IMAGE_KEYS + ("width", "height", "title", "alt") + FILM_KEYS + (TABLE_KEY,)
+DATE_KEY = "date"
+PHOTO_KEYS = IMAGE_KEYS + ("width", "height", "title", DATE_KEY, "alt") + FILM_KEYS + (TABLE_KEY,)
 
 
 class PhotoListError(Exception):
@@ -51,12 +54,14 @@ def reorder(
     ordered_full_names: list[str],
     off_table: list[str] | None = None,
     titles: dict[str, str] | None = None,
+    dates: dict[str, str] | None = None,
     site_root: Path = REPO_ROOT,
 ) -> list[dict]:
     """Save the photos in the given order.
 
     With off_table, mark exactly those photos "table": false. With titles, a
     title for every photo by its full image name, save those titles trimmed.
+    With dates, given the same way, save those dates; an empty one is removed.
     """
     path = photo_list_path(gallery, site_root)
     photos = load(path)
@@ -67,6 +72,8 @@ def reorder(
         set_table_marks(reordered, off_table)
     if titles is not None:
         set_titles(reordered, titles)
+    if dates is not None:
+        set_dates(reordered, dates)
     save(path, photos, reordered)
     return reordered
 
@@ -87,18 +94,48 @@ def set_table_marks(photos: list[dict], off_table: list[str]) -> None:
 
 
 def set_titles(photos: list[dict], titles: dict[str, str]) -> None:
+    require_one_each("title", photos, titles)
+    for photo in photos:
+        photo["title"] = titles[photo["full"]].strip()
+
+
+def set_dates(photos: list[dict], dates: dict[str, str]) -> None:
+    require_one_each("date", photos, dates)
+    for photo in photos:
+        text = dates[photo["full"]].strip()
+        if not text:
+            photo.pop(DATE_KEY, None)
+            continue
+        try:
+            photo[DATE_KEY] = parse_date(text)
+        except PhotoListError as error:
+            raise PhotoListError(f"{photo['full']}: {error}") from None
+
+
+def require_one_each(field: str, photos: list[dict], values: dict[str, str]) -> None:
     listed = {photo["full"] for photo in photos}
-    missing = sorted(listed - set(titles))
-    unknown = sorted(set(titles) - listed)
+    missing = sorted(listed - set(values))
+    unknown = sorted(set(values) - listed)
     problems = []
     if missing:
         problems.append("missing " + ", ".join(missing))
     if unknown:
         problems.append("unknown " + ", ".join(unknown))
     if problems:
-        raise PhotoListError("There must be a title, possibly empty, for every photo: " + "; ".join(problems))
-    for photo in photos:
-        photo["title"] = titles[photo["full"]].strip()
+        raise PhotoListError(f"There must be a {field}, possibly empty, for every photo: " + "; ".join(problems))
+
+
+def parse_date(text: str) -> str:
+    """The date trimmed, if it is a real year, month or day in ISO form."""
+    trimmed = text.strip()
+    try:
+        if not re.fullmatch(r"[0-9]{4}(-[0-9]{2}){0,2}", trimmed):
+            raise ValueError
+        first_day = {4: "-01-01", 7: "-01", 10: ""}[len(trimmed)]
+        date.fromisoformat(trimmed + first_day)
+    except ValueError:
+        raise PhotoListError(f"{text!r} is not a date like 2026, 2026-08 or 2026-08-12") from None
+    return trimmed
 
 
 def add(gallery: str, new_photos: list[dict], site_root: Path = REPO_ROOT) -> AddResult:
@@ -147,6 +184,8 @@ def photo_entry(photo: dict) -> dict:
         "title": (photo.get("title") or "").strip(),
         "alt": "",
     }
+    if (photo.get(DATE_KEY) or "").strip():
+        entry[DATE_KEY] = parse_date(photo[DATE_KEY])
     if photo.get("thumb"):
         entry["thumb"] = photo["thumb"]
     for key in FILM_KEYS:
