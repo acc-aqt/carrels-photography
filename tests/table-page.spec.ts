@@ -467,6 +467,44 @@ async function renderedFrames(page: Page) {
   return prints.map(({ padded, paper, ...print }) => ({ ...print, frame: frameOf(padded), paper: rgbOf(paper) }));
 }
 
+type WrittenTitle = { src: string; instant: boolean; title: string | null; hidden: boolean; clear: boolean; fontSize: number };
+
+/** Every print in the page with the title written on it, if any, and whether that lies whole within the frame below its photo. */
+async function renderedTitles(page: Page): Promise<WrittenTitle[]> {
+  return table(page)
+    .getByRole("img")
+    .evaluateAll((images) =>
+      images.map((image) => {
+        const print = image.closest(".print") as HTMLElement;
+        const title = print.querySelector(".print-title") as HTMLElement | null;
+        const lines = [...(title?.children ?? [])] as HTMLElement[];
+        const photoBottom = print.offsetHeight - parseFloat(getComputedStyle(image).paddingBottom);
+        // Tilted a little, a line reaches slightly past its own box, so each is checked by that box within its title's.
+        const clear = lines.every(
+          (line) =>
+            title!.offsetTop >= photoBottom - 1 &&
+            title!.offsetTop + title!.offsetHeight <= print.offsetHeight + 1 &&
+            line.offsetTop >= 0 &&
+            line.offsetTop + line.offsetHeight <= title!.offsetHeight &&
+            line.scrollWidth <= title!.clientWidth,
+        );
+        return {
+          src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+          instant: print.classList.contains("print-instant"),
+          title: title && lines.map((line) => line.textContent).join(" "),
+          hidden: title?.getAttribute("aria-hidden") === "true",
+          clear,
+          fontSize: title ? parseFloat(getComputedStyle(title).fontSize) : 0,
+        };
+      }),
+    );
+}
+
+/** How many photos of a photo's gallery that could have their title written on them share its title. */
+function sharingTitle({ slug, title }: ReturnType<typeof photoOf>) {
+  return photoLists[slug].filter((photo) => photo.table !== false && !photo.format && photo.title === title).length;
+}
+
 /** Every print in the page, whether it is a negative, the shape of its photo area and what fills that area around the photo. */
 async function renderedNegatives(page: Page) {
   return table(page)
@@ -562,7 +600,16 @@ type Placed = { x: number; y: number };
 /** A centre with the size of the outline it takes on screen, tilt included. */
 type Bounded = Placed & { bounds: { width: number; height: number } };
 /** A print's centre, its gallery, its paper's size, untilted, and its photo's long edge, without its frame, as well as its outline on screen. */
-type PlacedPrint = Bounded & { src: string; gallery: string; width: number; height: number; photoLongEdge: number; negative: boolean };
+/** A print, with the size of its paper and, inside its frame, of its photo. */
+type PlacedPrint = Bounded & {
+  src: string;
+  gallery: string;
+  width: number;
+  height: number;
+  photo: { width: number; height: number };
+  negative: boolean;
+};
+
 /**
  * A gallery note, with its paper's printed pattern, its torn edges (the edge and
  * the image of the fibrous paper along it), the images masked out of its paper, whether it has a pencilled arrow, its name's
@@ -603,12 +650,12 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
       const src = decodeURI(new URL((image as HTMLImageElement).src).pathname);
       const { offsetWidth: width, offsetHeight: height } = image as HTMLElement;
       const style = getComputedStyle(image);
-      const photoLongEdge = Math.max(
-        width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-        height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
-      );
+      const photo = {
+        width: width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        height: height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+      };
       const negative = image.closest(".print")!.classList.contains("print-negative");
-      return { ...centre(image), src, gallery: src.split("/")[1], width, height, photoLongEdge, negative };
+      return { ...centre(image), src, gallery: src.split("/")[1], width, height, photo, negative };
     });
     const rotation = (element: Element | null) => {
       if (!element) return NaN;
@@ -743,12 +790,15 @@ function distanceOnTile(from: Placed, to: Placed, size: number) {
   return Math.hypot(x, y);
 }
 
-/** How much of the smaller of two prints' paper, untilted, the other one covers, from 0 to 1. */
+/**
+ * How much of the smaller of two prints' photos, untilted, the other's covers, from 0 to 1. Their frames don't count, so a
+ * new title, which changes a print's frame but not where it lies, never changes it.
+ */
 function overlapOnTile(a: PlacedPrint, b: PlacedPrint, size: number) {
   const offset = offsetOnTile(a, b, size);
-  const across = Math.max(0, (a.width + b.width) / 2 - Math.abs(offset.x));
-  const down = Math.max(0, (a.height + b.height) / 2 - Math.abs(offset.y));
-  return (across * down) / Math.min(a.width * a.height, b.width * b.height);
+  const across = Math.max(0, (a.photo.width + b.photo.width) / 2 - Math.abs(offset.x));
+  const down = Math.max(0, (a.photo.height + b.photo.height) / 2 - Math.abs(offset.y));
+  return (across * down) / Math.min(a.photo.width * a.photo.height, b.photo.width * b.photo.height);
 }
 
 /** Whether the outlines on screen of two things on the table overlap. */
@@ -760,7 +810,7 @@ function outlinesOverlap(a: Bounded, b: Bounded, size: number) {
 }
 
 function longEdge(print: PlacedPrint) {
-  return print.photoLongEdge;
+  return Math.max(print.photo.width, print.photo.height);
 }
 
 function mean(values: number[]) {
@@ -1509,19 +1559,82 @@ test.describe("table page on a desktop", () => {
     expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
   });
 
-  test("about 1 print in 6, never an analog photo, is an instant print: narrow at the sides and top, thick at the bottom, on brighter, cooler paper", async ({
+  test("a titled photo is an instant print with its title written below the photo, up to 3 with the same title in a gallery; the rest, analog photos and too long titles are not", async ({
+    page,
+  }) => {
+    await openTable(page);
+    await page.evaluate(() => document.fonts.ready);
+    const prints = (await acrossTheTile(page, renderedTitles)).map((print) => ({ ...print, photo: photoOf(print.src) }));
+    const written = prints.filter((print) => print.title !== null);
+
+    expect(prints.length).toBeGreaterThan(300);
+    expect(written.length).toBeGreaterThan(40);
+    for (const { src, title, photo, instant, hidden, clear } of written) {
+      expect(title, src).toBe(photo.title);
+      expect(instant, src).toBe(true);
+      expect(hidden, src).toBe(true);
+      expect(clear, src).toBe(true);
+    }
+    expect(prints.filter((print) => print.photo.format && print.title)).toEqual([]);
+    expect(prints.filter((print) => print.photo.title && print.instant && !print.title).map((print) => print.src)).toEqual([]);
+
+    const timesWritten = new Map<string, number>();
+    for (const { photo } of written) {
+      const key = `${photo.slug}: ${photo.title}`;
+      timesWritten.set(key, (timesWritten.get(key) ?? 0) + 1);
+    }
+    expect(Math.max(...timesWritten.values())).toBe(3);
+    const rareAndShort = prints.filter(
+      ({ photo }) => photo.title && !photo.format && photo.title.length <= 20 && sharingTitle(photo) <= 3,
+    );
+    expect(rareAndShort.length).toBeGreaterThan(10);
+    expect(rareAndShort.filter((print) => !print.title).map((print) => print.src)).toEqual([]);
+    expect(written.filter((print) => print.title!.length > 80)).toEqual([]);
+    expect(Math.min(...written.map((print) => print.fontSize))).toBeGreaterThan(13);
+  });
+
+  test("a written title is never torn or taped over", async ({ page }) => {
+    await openTable(page);
+    const parts = await acrossTheTile(page, (page) =>
+      table(page)
+        .getByRole("img")
+        .evaluateAll((images) =>
+          images.map((image) => {
+            const print = image.closest(".print") as HTMLElement;
+            const title = print.querySelector(".print-title") as HTMLElement | null;
+            const tear = print.querySelector(".tear") as HTMLElement | null;
+            return {
+              src: decodeURI(new URL((image as HTMLImageElement).src).pathname),
+              written: title !== null,
+              worn: print.querySelector(".tear, .tape") !== null,
+              taped: print.querySelector(".tape-bottom-left, .tape-bottom-right") !== null,
+              torn: title !== null && tear !== null && tear.offsetTop + tear.offsetHeight > title.offsetTop + 1,
+            };
+          }),
+        ),
+    );
+    const written = parts.filter((print) => print.written);
+
+    expect(written.length).toBeGreaterThan(40);
+    expect(written.filter((print) => print.worn).length, "worn or taped elsewhere").toBeGreaterThan(0);
+    expect(written.filter((print) => print.taped || print.torn).map((print) => print.src)).toEqual([]);
+  });
+
+  test("about 1 untitled print in 6, never an analog photo, is an instant print: narrow at the sides and top, thick at the bottom, on brighter, cooler paper", async ({
     page,
   }) => {
     await openTable(page);
     const prints = await acrossTheTile(page, renderedFrames);
     const instant = prints.filter((print) => isInstant(print.frame));
     const notAnalog = prints.filter((print) => !photoOf(print.src).format);
+    const isUntitled = (print: (typeof prints)[number]) => !photoOf(print.src).title;
+    const untitled = notAnalog.filter(isUntitled);
     const paperPrints = notAnalog.filter((print) => !isInstant(print.frame));
 
     expect(prints.length).toBeGreaterThan(300);
     expect(instant.filter((print) => photoOf(print.src).format).map((print) => print.src)).toEqual([]);
-    expect(instant.length / notAnalog.length).toBeGreaterThan(0.11);
-    expect(instant.length / notAnalog.length).toBeLessThan(0.22);
+    expect(instant.filter(isUntitled).length / untitled.length).toBeGreaterThan(0.11);
+    expect(instant.filter(isUntitled).length / untitled.length).toBeLessThan(0.22);
     for (const { src, frame } of instant) {
       for (const side of [frame.top, frame.right, frame.left]) expect(side, src).toBeCloseTo(0.06, 1.7);
       expect(frame.bottom, src).toBeCloseTo(0.22, 1.7);
@@ -1981,6 +2094,33 @@ test.describe("table page on a desktop", () => {
 
     await page.keyboard.press("Escape");
     await expect(header).toHaveCSS("background-color", /^rgba\(255, 255, 255, 0\.\d+\)$/);
+  });
+
+  test("a lifted print keeps its written title, larger, and its caption shows only the rest, but still tells a screen reader the title", async ({
+    page,
+  }) => {
+    await openTable(page);
+    const { point, src } = await searchTable(page, "print with a written title", atCentreOf(".print:has(.print-title)"));
+    const onTable = (await renderedTitles(page)).find((print) => print.src === src)!;
+    const photo = photoOf(src);
+
+    await page.mouse.click(point.x, point.y);
+    await liftFinished(page);
+
+    const title = liftedPrint(page).locator(".print-title");
+    expect((await title.locator("> *").allTextContents()).join(" ")).toBe(photo.title);
+    expect(await title.evaluate((title) => parseFloat(getComputedStyle(title).fontSize))).toBeGreaterThan(1.5 * onTable.fontSize);
+    const [paper, writing] = [await liftedPrint(page).getByRole("img").boundingBox(), await title.boundingBox()];
+    // Its box is a little taller than the frame it lies in, as it is tilted.
+    expect(writing!.y + writing!.height / 2).toBeLessThan(paper!.y + paper!.height);
+    expect(writing!.y + writing!.height).toBeLessThan(paper!.y + paper!.height + 0.03 * paper!.width);
+    const caption = liftedPrint(page).locator("figcaption");
+    await expect(caption).toHaveText(`${photo.caption} | ${photo.galleryName} →`);
+    const shown = await caption.evaluate((caption) =>
+      [...caption.children].filter((part) => (part as HTMLElement).offsetWidth > 1).map((part) => part.textContent).join(""),
+    );
+    const rest = photo.caption.slice(photo.title.length + " | ".length);
+    expect(shown).toBe(`${rest && `${rest} | `}${photo.galleryName} →`);
   });
 
   test("a lifted instant print keeps its tear", async ({ page }) => {
@@ -2732,6 +2872,11 @@ test.describe("table page on a phone", () => {
 
   test("on a narrow phone, a tapped print with a long caption lies clear of the header with its caption on two lines", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
+    // Without titles none is written on a print, which would leave it out of the caption: every caption shows whole.
+    await page.route("/table/", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace(/"title": "(?:[^"\\]|\\.)*"/g, '"title": ""') });
+    });
     // This seed starts with an upright print with a long caption in view.
     await openTable(page, { seed: 7 });
     await expectLiftedPrintClearOfHeader(page, (point) => page.touchscreen.tap(point.x, point.y), (photo) => photo.caption.length > 40);

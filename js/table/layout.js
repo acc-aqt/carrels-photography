@@ -1,4 +1,5 @@
 import { extraHeight, negativeArea, photoArea } from "./print.js";
+import { fitTitle } from "./title.js";
 
 const TILE_SEED = 35;
 const DEPTH_SEED = 64;
@@ -9,6 +10,7 @@ const NOTE_TEAR_SEED = 83;
 const NOTE_PENCIL_SEED = 89;
 const FORMAT_SEED = 76;
 const NEGATIVE_SEED = 88;
+const TITLE_SEED = 117;
 const SHORTEST_LONG_EDGE = 220;
 const LONGEST_LONG_EDGE = 300;
 /** The pixels to a millimetre that make the average print a 6×4 in one, 152 mm long, for negatives true to scale beside it. */
@@ -63,6 +65,11 @@ const PIN_COLOURS = ["red", "white", "black", "yellow"];
 const PIN_SPOTS = ["top", "top-left", "top-right"];
 const INSTANT_SHARE = 1 / 6;
 const NEGATIVE_SHARE = 1 / 3;
+/** How many of a gallery's prints at most have the same title written on them. */
+const MOST_WITH_SAME_TITLE = 3;
+/** The smallest writing of a title, in pixels on an average print at its usual size: a title that needs smaller is not written. */
+const SMALLEST_WRITING = 17;
+const MAX_WRITING_TILT = 1.5;
 /** How many of an area's negatives lie together in one cell, scattered loosely as if dropped there. */
 const SMALLEST_NEGATIVE_GROUP = 3;
 const LARGEST_NEGATIVE_GROUP = 5;
@@ -153,13 +160,46 @@ function pinFor(random, tape) {
 }
 
 /**
- * Of the photos that are not analog, about one in six is an instant print and the rest paper prints; an analog photo
- * that is not a negative is a paper print. Every print takes a number from `random`, so which photos are analog
- * never changes another print's format.
+ * The writing of the titles written on prints, by photo: its lines, its size as a share of the photo's width, and its tilt
+ * in degrees. A title is written if its photo is not analog and it fits, on no more than a few of the gallery's prints
+ * with the same title, chosen by `random`.
  */
-function formatFor(random, photo) {
+function writtenTitles(photos, random) {
+  const writings = new Map();
+  const timesWritten = new Map();
+  for (const photo of shuffled(photos, random)) {
+    const tilt = between(random, -MAX_WRITING_TILT, MAX_WRITING_TILT);
+    if (!photo.title || photo.format) continue;
+    const averageWidth = photoArea((SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE) / 2, photo).width;
+    const fitted = fitTitle(photo.title, SMALLEST_WRITING / averageWidth);
+    const key = `${photo.gallery.slug}/${photo.title}`;
+    const times = timesWritten.get(key) ?? 0;
+    if (!fitted || times === MOST_WITH_SAME_TITLE) continue;
+    timesWritten.set(key, times + 1);
+    writings.set(photo, { ...fitted, tilt });
+  }
+  return writings;
+}
+
+/**
+ * A photo whose title is `written` on its print is an instant print, and so is about one in six of the untitled photos
+ * that are not analog; the rest are paper prints, as is an analog photo that is not a negative. Every print takes a number
+ * from `random`, so which photos are analog or titled never changes another print's format.
+ */
+function formatFor(random, photo, written) {
   const instant = random() < INSTANT_SHARE;
-  return instant && !photo.format ? "instant" : "paper";
+  return written || (instant && !photo.format && !photo.title) ? "instant" : "paper";
+}
+
+/** Whether `tape` lies on the bottom edge of its print, where a title is written. */
+function isTapeAtBottom(tape) {
+  return tape !== null && tape.spot.startsWith("bottom");
+}
+
+/** Whether `tear` reaches the bottom edge of its print: also from the lower half of its left or right edge. */
+function isTearAtBottom(tear) {
+  if (!tear || tear.edge === "top") return false;
+  return tear.edge === "bottom" || tear.along > 0.5;
 }
 
 /** Sizes of 3 to 5, chosen by `random`, that `count` negatives split into; fewer than 3 lie as one group. */
@@ -530,6 +570,8 @@ function tiltedHeight(width, height, tilt) {
  * Its format, "paper", "instant" or "negative", is its print format. Which photos are negatives, and how they group,
  * come from a seeded sequence of their own; whether a print is instant from another,
  * which changes nothing above but how far an instant hero print lies from its note.
+ * Its writing, from a sequence of its own, is null or how its title is written on it (`writtenTitles`); such a print is
+ * an instant print without the tape or tear that would lie on its writing.
  * A negative has no tape, tear or pin. Its width and height are its photo area's: the photo's,
  * or a negative's frame, true to scale beside the prints.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
@@ -548,6 +590,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const notePencilRandom = createRandom(NOTE_PENCIL_SEED);
   const formatRandom = createRandom(FORMAT_SEED);
   const negativeRandom = createRandom(NEGATIVE_SEED);
+  const writings = writtenTitles(photos, createRandom(TITLE_SEED));
   const galleries = shuffled(galleriesOf(photos, negativeRandom), random).sort((a, b) => a.tier - b.tier);
   const cellsNeeded = galleries.reduce((sum, { prints, negativeGroups }) => sum + prints.length + negativeGroups.length + NOTE_CELLS, 0);
   const columns = Math.ceil(Math.sqrt(cellsNeeded));
@@ -632,7 +675,8 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       if (wearAndPinRandom() < FORMER_CREASE_SHARE) wearAndPinRandom();
       const tear = tearFor(wearAndPinRandom);
       const pin = pinFor(wearAndPinRandom, tape);
-      const paperFormat = formatFor(formatRandom, photo);
+      const writing = writings.get(photo) ?? null;
+      const paperFormat = formatFor(formatRandom, photo, writing !== null);
       // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.
       const isNegative = Boolean(group);
       const format = isNegative ? "negative" : paperFormat;
@@ -645,10 +689,11 @@ export function layoutTile(photos, { scale = 1 } = {}) {
         y: modulo(placed.y, size),
         elevation,
         tone,
-        tape: isNegative ? null : tape,
-        tear: isNegative ? null : tear,
+        tape: isNegative || (writing && isTapeAtBottom(tape)) ? null : tape,
+        tear: isNegative || (writing && isTearAtBottom(tear)) ? null : tear,
         pin: isNegative ? null : pin,
         format,
+        writing,
       });
     }
   });
