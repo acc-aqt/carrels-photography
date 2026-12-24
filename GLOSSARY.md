@@ -1,6 +1,6 @@
 # carrels.photography
 
-The photography portfolio of Alexander Carrels: public galleries of photos, a table that shows them all at once (for now on the hidden page `/table/`, while the home page keeps its carousel), and private client galleries.
+The photography portfolio of Alexander Carrels: public galleries of photos, a table that shows them all at once (on the page `/table/`, which the header menu and the home page's carousel link to), and private client galleries.
 
 ## Table page
 

@@ -21,7 +21,7 @@ test.describe("home page as served (JavaScript disabled)", () => {
     const galleryLinks = await page.getByRole("link", { name: "view gallery" }).evaluateAll((links) =>
       links.map((link) => new URL((link as HTMLAnchorElement).href).pathname),
     );
-    const covers = await page.locator("body > :not(header) img").evaluateAll((images) =>
+    const covers = await page.locator(".swiper-slide:has(.image-info) img").evaluateAll((images) =>
       images.map((image) => decodeURI(new URL((image as HTMLImageElement).src).pathname)),
     );
     const slides = galleryLinks.map((gallery, i) => ({ gallery, cover: covers[i] }));
@@ -49,6 +49,17 @@ test.describe("home page as served (JavaScript disabled)", () => {
       "Skitouring Norway\n'23 & '24",
       "Jordan '22",
     ]);
+  });
+
+  test("the carousel's last slide links to the table page, over prints that say nothing to assistive technology", async ({ page }) => {
+    await page.goto("/");
+    const lastSlide = page.locator(".swiper-slide").last();
+    const tableLink = lastSlide.getByRole("link", { name: "All photos on one table", exact: true });
+
+    expect(new URL((await tableLink.getAttribute("href"))!, page.url()).pathname).toBe("/table/");
+    const prints = lastSlide.locator("img");
+    await expect(prints).toHaveCount(4);
+    for (const print of await prints.all()) await expect(print).toHaveAttribute("alt", "");
   });
 
   test("has the shared header and no footer", async ({ page }) => {
@@ -105,5 +116,14 @@ test.describe("home page on a phone", () => {
 
     await lastGallery.scrollIntoViewIfNeeded();
     await expect(lastGallery).toBeInViewport();
+  });
+
+  test("the note on the table slide fits inside it", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    const slide = (await page.locator(".table-slide").boundingBox())!;
+    const note = (await page.locator(".table-slide-note").boundingBox())!;
+
+    expect(note.x).toBeGreaterThanOrEqual(slide.x);
+    expect(note.x + note.width).toBeLessThanOrEqual(slide.x + slide.width);
   });
 });

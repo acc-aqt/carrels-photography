@@ -68,7 +68,7 @@ export const galleryPages = Object.keys(photoLists).map((slug) => `/${slug}/`);
 
 export const clientPages = ["/clients/", "/client-gallery/"];
 
-/** Every page the site serves; /table/ is among them but no page links to it. */
+/** Every page the site serves. */
 export const publicPages = ["/", "/table/", "/impressum.html", ...clientPages, ...galleryPages];
 
 function sourceFile(path: string) {
@@ -97,7 +97,7 @@ export async function openPage(page: Page, path: string, options?: Parameters<Pa
 const menuGalleries = portfolio.galleries.filter((gallery) => gallery.menu);
 
 /**
- * Checks the shared header: the portfolio menu in data-file order, a single Clients link and a
+ * Checks the shared header: the portfolio menu in data-file order, a single Table link, a single Clients link and a
  * single Impressum link (the legal notice must be reachable from every page), and that the page
  * has no footer.
  */
@@ -113,6 +113,10 @@ export async function expectSharedHeader(page: Page) {
   const clientsLink = header.getByRole("link", { name: "Clients", exact: true, includeHidden: true });
   await expect(clientsLink).toHaveCount(1);
   expect(new URL((await clientsLink.getAttribute("href"))!, page.url()).pathname).toBe("/clients/");
+
+  const tableLink = header.getByRole("link", { name: "Table", exact: true, includeHidden: true });
+  await expect(tableLink).toHaveCount(1);
+  expect(new URL((await tableLink.getAttribute("href"))!, page.url()).pathname).toBe("/table/");
 
   const impressumLinks = page.getByRole("link", { name: "Impressum", exact: true, includeHidden: true });
   await expect(impressumLinks).toHaveCount(1);

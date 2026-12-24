@@ -118,18 +118,16 @@ test("Swiper, AOS and the carousel load only on /, and the table only on /table/
   });
 });
 
-test("only /table/ and the client pages tell search engines not to index them, /table/ with noindex alone", async ({ request }) => {
+test("only the client pages tell search engines not to index them", async ({ request }) => {
   const robots: Record<string, string | null> = {};
   for (const path of publicPages) {
     const html = await (await request.get(path)).text();
     robots[path] = html.match(/<meta name="robots" content="([^"]*)"/)?.[1] ?? null;
   }
 
-  const noindexPages: Record<string, string> = {
-    "/table/": "noindex",
-    ...Object.fromEntries(clientPages.map((path) => [path, "noindex,nofollow"])),
-  };
-  expect(robots).toEqual(Object.fromEntries(publicPages.map((path) => [path, noindexPages[path] ?? null])));
+  expect(robots).toEqual(
+    Object.fromEntries(publicPages.map((path) => [path, clientPages.includes(path) ? "noindex,nofollow" : null])),
+  );
 });
 
 test("only /table/ runs under the status bar and home indicator (viewport-fit=cover)", async ({ request }) => {
@@ -143,18 +141,6 @@ test("only /table/ runs under the status bar and home indicator (viewport-fit=co
   expect(viewports).toEqual(
     Object.fromEntries(publicPages.map((path) => [path, path === "/table/" ? `${plain}, viewport-fit=cover` : plain])),
   );
-});
-
-test("no page links to the hidden /table/ page", async ({ page }) => {
-  const links: string[] = [];
-  for (const path of publicPages.filter((path) => path !== "/table/")) {
-    await openPage(page, path, { waitUntil: "load" });
-    for (const url of await internalResourceUrls(page)) {
-      const linkedPath = new URL(url).pathname;
-      if (linkedPath.startsWith("/table")) links.push(`${path} -> ${linkedPath}`);
-    }
-  }
-  expect(links).toEqual([]);
 });
 
 for (const width of [1024, 1280, 1440]) {
