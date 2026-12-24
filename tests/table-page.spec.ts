@@ -1676,7 +1676,7 @@ test.describe("table page on a desktop", () => {
     expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
   });
 
-  test("a titled photo is an instant print with its title written below the photo, on up to 3 prints of a gallery with the same title; analog photos and very long titles are never written on", async ({
+  test("a titled photo is an instant print with its title written below the photo, on only one print of a gallery with the same title; analog photos and very long titles are never written on", async ({
     page,
   }) => {
     await openTable(page);
@@ -1700,9 +1700,9 @@ test.describe("table page on a desktop", () => {
       const key = `${photo.slug}: ${photo.title}`;
       timesWritten.set(key, (timesWritten.get(key) ?? 0) + 1);
     }
-    expect(Math.max(...timesWritten.values())).toBe(3);
+    expect(Math.max(...timesWritten.values())).toBe(1);
     const rareAndShort = prints.filter(
-      ({ photo }) => photo.title && !photo.format && photo.title.length <= 20 && sharingTitle(photo) <= 3,
+      ({ photo }) => photo.title && !photo.format && photo.title.length <= 20 && sharingTitle(photo) === 1,
     );
     expect(rareAndShort.length).toBeGreaterThan(10);
     expect(rareAndShort.filter((print) => !print.title).map((print) => print.src)).toEqual([]);

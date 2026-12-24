@@ -80,7 +80,7 @@ const PIN_SPOTS = ["top", "top-left", "top-right"];
 const INSTANT_SHARE = 1 / 6;
 const NEGATIVE_SHARE = 1 / 3;
 /** How many of a gallery's prints at most have the same title written on them. */
-const MOST_WITH_SAME_TITLE = 3;
+const MOST_WITH_SAME_TITLE = 1;
 /** The smallest writing of a title, in pixels on an average print at its usual size: a title that needs smaller is not written. */
 const SMALLEST_WRITING = 17;
 const MAX_WRITING_TILT = 1.5;
@@ -175,7 +175,7 @@ function pinFor(random, tape) {
 
 /**
  * The writing of the titles written on prints, by photo: its lines, its size as a share of the photo's width, and its tilt
- * in degrees. A title is written if its photo is not analog and it fits, on no more than a few of the gallery's prints
+ * in degrees. A title is written if its photo is not analog and it fits, on only one of the gallery's prints
  * with the same title, chosen by `random`.
  */
 function writtenTitles(photos, random) {

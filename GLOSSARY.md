@@ -57,7 +57,7 @@ A print format like instant film: the whole photo, uncropped, in a brighter, coo
 _Avoid_: Polaroid, Instax
 
 **Written title**:
-A photo's title in felt-tip pen on the thick bottom edge of its instant print, on one line or two. At most three prints of a gallery have the same title written on them, and a title too long to be legible is not written; those photos are paper prints, whose title shows only in the caption when lifted. No tape or tear lies over it. Lifted, it stays on the print, and the caption leaves it out.
+A photo's title in felt-tip pen on the thick bottom edge of its instant print, on one line or two. Only one print of a gallery has a given title written on it, and a title too long to be legible is not written; those photos are paper prints, whose title shows only in the caption when lifted. No tape or tear lies over it. Lifted, it stays on the print, and the caption leaves it out.
 _Avoid_: Label, caption, handwriting
 
 **Negative**:
