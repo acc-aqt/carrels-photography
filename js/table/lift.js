@@ -4,6 +4,7 @@ import { photoOf, placementOf, printContaining } from "./chunks.js";
 import { phone, reducedMotion } from "./media.js";
 import { createFilm, sizeFilm } from "./film.js";
 import { createDecoration, fitPrint, sizePrint } from "./print.js";
+import { createTitle, sizeTitle } from "./title.js";
 import { addWear, tearAway } from "./wear.js";
 import { viewBelowHeader } from "./view.js";
 
@@ -12,15 +13,25 @@ function unscaledShadow(boxShadow, scale) {
   return boxShadow.replace(/(-?[\d.]+)px/g, (_, length) => `${Number(length) / scale}px`);
 }
 
-function createCaption(photo) {
+/** `text` and the pipe that parts it from what follows in a caption; `unseen`, for screen readers only. */
+function captionPart(text, { unseen = false } = {}) {
+  const part = document.createElement("span");
+  part.textContent = text;
+  const separator = document.createElement("span");
+  separator.textContent = " | ";
+  separator.setAttribute("aria-hidden", "true");
+  if (unseen) for (const span of [part, separator]) span.className = "sr-only";
+  return [part, separator];
+}
+
+/** The caption below a lifted print. A title written on the print is not shown again, only told to screen readers. */
+function createCaption({ photo, writing }) {
   const caption = document.createElement("figcaption");
-  if (photo.caption) {
-    const text = document.createElement("span");
-    text.textContent = photo.caption;
-    const separator = document.createElement("span");
-    separator.textContent = " | ";
-    separator.setAttribute("aria-hidden", "true");
-    caption.append(text, separator);
+  if (writing) {
+    caption.append(...captionPart(photo.title, { unseen: true }));
+    if (photo.untitledCaption) caption.append(...captionPart(photo.untitledCaption));
+  } else if (photo.caption) {
+    caption.append(...captionPart(photo.caption));
   }
   const link = document.createElement("a");
   link.href = photo.gallery.url;
@@ -83,10 +94,13 @@ function createLiftedPrint(source) {
   paper.className = "lifted-paper";
   const wear = createWear(placement);
   if (film) wear.prepend(film);
+  // A written title lies in the wear's layer too, beneath any tear.
+  const title = placement.writing ? createTitle(placement) : null;
+  if (title) wear.prepend(title);
   paper.append(image, wear);
   if (negative) paper.append(negative.layer);
-  figure.append(paper, createCaption(placement.photo));
-  return { figure, image, wear, film, negative, placement };
+  figure.append(paper, createCaption(placement));
+  return { figure, image, wear, film, title, negative, placement };
 }
 
 /** The height `caption` takes below its print, as wrapped: a long one runs to two lines or more on a phone. */
@@ -112,6 +126,7 @@ export function createLift(table, { zoom }) {
     );
     sizePrint(lifted.image, width, height, placement);
     if (lifted.film) sizeFilm(lifted.film, width, height);
+    if (lifted.title) sizeTitle(lifted.title, placement, width);
     if (lifted.negative) {
       sizePrint(lifted.negative.image, width, height, placement);
       sizeFilm(lifted.negative.film, width, height);

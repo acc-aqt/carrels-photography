@@ -49,8 +49,12 @@ The usual print format: the whole photo inside an even off-white paper border, w
 _Avoid_: Normal print, standard print, default print
 
 **Instant print**:
-A print format like instant film: the whole photo, uncropped, in a brighter, cooler white frame, narrow at the sides and top and thick at the bottom. About one print in six is instant, never an analog photo.
+A print format like instant film: the whole photo, uncropped, in a brighter, cooler white frame, narrow at the sides and top and thick at the bottom. A print with a written title is always instant, and so is about one untitled print in six, its bottom blank; an analog photo never is, nor a titled one whose title isn't written.
 _Avoid_: Polaroid, Instax
+
+**Written title**:
+A photo's title in felt-tip pen on the thick bottom edge of its instant print, on one line or two. At most three prints of a gallery have the same title written on them, and a title too long to be legible is not written; those photos are paper prints, whose title shows only in the caption when lifted. No tape or tear lies over it. Lifted, it stays on the print, and the caption leaves it out.
+_Avoid_: Label, caption, handwriting
 
 **Negative**:
 The print format of about one analog photo in three, and no other: a single cut frame of film without paper, true to scale beside the prints, so much smaller than them, inverted with the base of its film's process (orange on colour film, clear grey on black and white), with the film's rebate and edge print around it and the table showing through its sprocket holes. Negatives lie 3 to 5 together, loosely scattered where one print would lie. Never a hero print, and never taped, pinned or worn. Lifted, it fades to a positive inside its film, as if held up to the lamp.

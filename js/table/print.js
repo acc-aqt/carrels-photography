@@ -2,7 +2,7 @@
  * The frame around the photo of a paper or instant print, on each side, as a share of the photo's width:
  * an even paper border, or an instant print's narrow sides and top and thick bottom.
  */
-const FRAMES = {
+export const FRAMES = {
   paper: { top: 0.04, side: 0.04, bottom: 0.04 },
   instant: { top: 0.06, side: 0.06, bottom: 0.22 },
 };

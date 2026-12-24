@@ -340,6 +340,24 @@ body:has(.lift-layer.is-active) header {
   --paper: color-mix(in srgb, var(--instant-white), rgb(250 246 236) calc(100% * pow(var(--tone), 4)));
 }
 
+/* A photo's title in felt-tip pen on the thick bottom edge of its instant print, sized and broken into lines by js/table/title.js. */
+.print-title {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #23283a;
+  font-family: "Carrels Hand", "Bradley Hand", cursive;
+  /* As on the gallery notes: js/table/title.js counts on letters this wide. */
+  font-size-adjust: 0.37;
+  line-height: 0.95;
+  white-space: nowrap;
+  transform: rotate(var(--title-tilt));
+  pointer-events: none;
+}
+
 /* A negative is a single frame of film lying on the table, without paper: its photo lies whole in its frame's
    shape, on black where it is cropped, as on the Analog page, and it and the film are turned negative by the filter
    of its film's process (_layouts/table.html). */
