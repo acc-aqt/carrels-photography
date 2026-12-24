@@ -432,9 +432,9 @@ type NotePlacement = {
   touchesNegativeZone: boolean;
 };
 
-/** Where each handwritten note lies against its own frame's strip, after scrolling it into view. */
+/** Where each handwritten note that shows lies against its own frame's strip, after scrolling it into view. */
 async function notePlacements(page: Page): Promise<NotePlacement[]> {
-  const notes = await page.locator(".film-note").all();
+  const notes = await page.locator(".film-note").filter({ visible: true }).all();
   const placements: NotePlacement[] = [];
   for (const note of notes) {
     await note.evaluate((element) => element.scrollIntoView({ block: "center", inline: "center" }));
@@ -488,7 +488,9 @@ function frameLink(page: Page, alt: string): Locator {
 const white = [255, 255, 255];
 const filmBase = [0x17, 0x13, 0x0f];
 const blackAndWhiteFilmBase = [0x14, 0x14, 0x14];
-const thin120RebateSpots = { depth: 4, along: 100 };
+const thin120RebateSpots = { depth: 18, along: 100 };
+/** How much larger a 120 frame, 56 mm across, is than a 35mm one, 24 mm across its short side. */
+const MEDIUM_FORMAT_SCALE = 56 / 24;
 
 /** The colour on screen at a point in the viewport. */
 async function pixelAt(page: Page, x: number, y: number) {
@@ -507,8 +509,8 @@ async function pixelAt(page: Page, x: number, y: number) {
 
 /**
  * The colours where three sprocket holes of a 35mm strip would sit along its top or left edge, clear of the negative zone:
- * `depth` into the film from that edge and from `along` down the strip. A thin 120 rebate is sampled closer to its edge
- * and further along, clear of the photo and the edge print.
+ * `depth` into the film from that edge and from `along` down the strip. A thin 120 rebate is sampled between
+ * its edge print and the photo.
  */
 async function sprocketRow(page: Page, roll: Locator, { depth = 24, along = 30 } = {}) {
   const spots = await roll.evaluate(
@@ -526,6 +528,14 @@ async function sprocketRow(page: Page, roll: Locator, { depth = 24, along = 30 }
   const colours = [];
   for (const { x, y } of spots) colours.push(await pixelAt(page, x, y));
   return colours;
+}
+
+/** The font size of a roll's edge print, in pixels. */
+async function edgePrintSize(roll: Locator) {
+  return roll
+    .locator(".film-edge-stock")
+    .first()
+    .evaluate((edge) => parseFloat(getComputedStyle(edge).fontSize));
 }
 
 async function rollShape(roll: Locator) {
@@ -621,7 +631,7 @@ async function frameFit(link: Locator) {
 }
 
 test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
-  test("the HP5+ photos form their own 120 roll with square frames the size of 35mm ones, a true-scale rebate, a wider gap between frames and no sprocket holes", async ({
+  test("the HP5+ photos form their own 120 roll with square frames true to scale beside 35mm ones, a true-scale rebate, a wider gap between frames and no sprocket holes", async ({
     page,
   }) => {
     await page.goto("/analog/", { waitUntil: "load" });
@@ -650,8 +660,12 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
     expect(roll120.rebate).toBeLessThan(roll35.rebate);
     for (const frame of roll120.frames) {
       expect(frame.width / frame.height).toBeCloseTo(1, 2);
-      expect(frame.height).toBeCloseTo(roll35.frames[0].height, 0);
+      expect(frame.height / roll35.frames[0].height).toBeCloseTo(MEDIUM_FORMAT_SCALE, 2);
     }
+    // 35mm film is 35 mm wide, 120 film 61.5 mm.
+    const stripHeight = ({ frames, rebate }: typeof roll35) => frames[0].height + 2 * rebate;
+    expect(stripHeight(roll35)).toBeCloseTo(260, 0);
+    expect(stripHeight(roll120) / stripHeight(roll35)).toBeCloseTo(61.5 / 35, 1);
     // The edge print fits the thin rebate: the stock above the frame, its number below it.
     const frame = mediumFormat.locator(".film-frame").first();
     const frameBox = (await frame.boundingBox())!;
@@ -659,6 +673,12 @@ test.describe("120 film and crops that aren't 3:2 on a desktop", () => {
     const numberBox = (await frame.locator(".film-edge-number").boundingBox())!;
     expect(stockBox.y + stockBox.height).toBeLessThanOrEqual(frameBox.y);
     expect(numberBox.y).toBeGreaterThanOrEqual(frameBox.y + frameBox.height);
+  });
+
+  test("the edge print is as large on 120 film as on 35mm", async ({ page }) => {
+    await page.goto("/analog/", { waitUntil: "load" });
+    expect(await edgePrintSize(page.getByRole("group", { name: "Ilford HP5+, 120 film" }))).toBeCloseTo(10, 1);
+    expect(await edgePrintSize(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }))).toBeCloseTo(10, 1);
   });
 
   test("crops on 35mm that aren't 3:2, square and wider ones among them, sit whole inside a 3:2 cell on black", async ({ page }) => {
@@ -716,7 +736,7 @@ test.describe("/analog/ on a phone", () => {
     expect(clock).toBeLessThan(data);
   });
 
-  test("rolls run vertically, 35mm ones about three fifths of the screen wide to leave room for notes beside them and 120 ones slimmer, stacked down the page", async ({ page }) => {
+  test("rolls run vertically, 35mm ones about three fifths of the screen wide to leave room for notes beside them and 120 ones nearly the whole screen, stacked down the page", async ({ page }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const rolls = await page.getByRole("group").evaluateAll((groups) =>
       groups.map((roll) => {
@@ -726,8 +746,8 @@ test.describe("/analog/ on a phone", () => {
       }),
     );
 
-    // How much of the screen's width a roll takes: a 35mm one about three fifths, a 120 one, with its thinner rebate, less.
-    const phoneRollWidth = { "35mm": [0.55, 0.65], "120": [0.35, 0.45] };
+    // How much of the screen's width a roll takes: a 35mm one about three fifths, a 120 one, true to scale beside it, nearly all.
+    const phoneRollWidth = { "35mm": [0.55, 0.65], "120": [0.9, 1] };
     expect(rolls).toHaveLength(analogRolls.length);
     for (const [index, roll] of rolls.entries()) {
       const [least, most] = phoneRollWidth[roll.format as keyof typeof phoneRollWidth];
@@ -741,12 +761,12 @@ test.describe("/analog/ on a phone", () => {
   });
 
   for (const path of ["/film-strip-fixture/", "/analog/"]) {
-    test(`on ${path}, each handwritten note sits left or right of the strip by its own frame, in plain view on the screen`, async ({
+    test(`on ${path}, each handwritten note sits left or right of a 35mm strip by its own frame, in plain view on the screen`, async ({
       page,
     }) => {
       await page.goto(path, { waitUntil: "load" });
       const notes = await notePlacements(page);
-      if (path === "/film-strip-fixture/") expect(notes.map((note) => note.side)).toEqual(["left", "right", "right"]);
+      if (path === "/film-strip-fixture/") expect(notes.map((note) => note.side)).toEqual(["left", "right"]);
       else expect(notes.length).toBeGreaterThan(0);
       for (const note of notes) {
         expect(["left", "right"], note.text).toContain(note.side);
@@ -757,6 +777,12 @@ test.describe("/analog/ on a phone", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     });
   }
+
+  test("notes on 120 film, which leaves no room beside it, don't show but still describe their frame", async ({ page }) => {
+    await page.goto("/film-strip-fixture/", { waitUntil: "load" });
+    await expect(page.getByRole("group", { name: "Ilford HP5+, 120 film" }).locator(".film-note")).toBeHidden();
+    await expect(frameLink(page, "Landscape on 120")).toHaveAccessibleDescription("square one");
+  });
 
   test("while a roll fills the lower part of the screen, its negative zone covers the lower 22.5% of the screen across the roll", async ({
     page,
@@ -976,14 +1002,13 @@ test.describe("/analog/ on a phone", () => {
     await expect.poll(() => requestedImages).toContain(lastFrame);
   });
 
-  test("the 120 roll also runs vertically with square frames as wide as 35mm ones, so a slimmer strip, a true-scale rebate, a wider gap between frames, no sprocket holes and upright photos", async ({
+  test("the 120 roll also runs vertically with square frames true to scale beside 35mm ones, a true-scale rebate, a wider gap between frames, no sprocket holes and upright photos", async ({
     page,
   }) => {
     await page.goto("/analog/", { waitUntil: "load" });
     const mediumFormat = page.getByRole("group", { name: "Ilford HP5+, 120 film" });
     const roll120 = await rollShape(mediumFormat);
     const roll35 = await rollShape(page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }));
-    const rollWidth = (await mediumFormat.boundingBox())!.width;
 
     expect(roll120.vertical).toBe(true);
     expect(await sprocketRow(page, mediumFormat, thin120RebateSpots)).toEqual([blackAndWhiteFilmBase, blackAndWhiteFilmBase, blackAndWhiteFilmBase]);
@@ -993,13 +1018,13 @@ test.describe("/analog/ on a phone", () => {
       white,
     ]);
     // On phones the film keeps its desktop sizes while the frames grow or shrink with the screen, on 35mm as on 120:
-    // a 9px rebate beside 35mm's 40px, and 22px between frames beside 35mm's 10px.
-    expect(roll120.sideRebate).toBeCloseTo((roll35.sideRebate * 9) / 40, 0);
-    expect(roll120.gap).toBeCloseTo((roll35.gap * 22) / 10, 0);
-    expect(rollWidth).toBeLessThan((await page.getByRole("group", { name: "Kodak Portra 160, 35mm film" }).boundingBox())!.width);
+    // 9 and 22 film units of rebate and gap, 56/24 px each, beside 35mm's 40px and 10px.
+    expect(roll120.sideRebate).toBeCloseTo(21, 0);
+    expect(roll35.sideRebate).toBeCloseTo(40, 0);
+    expect(roll120.gap).toBeCloseTo(51.3, 0);
     for (const frame of roll120.frames) {
       expect(frame.width / frame.height).toBeCloseTo(1, 2);
-      expect(frame.width).toBeCloseTo(roll35.frames[0].width, 0);
+      expect(frame.width / roll35.frames[0].width).toBeCloseTo(MEDIUM_FORMAT_SCALE, 2);
     }
     for (const link of await mediumFormat.getByRole("link").all()) {
       const fit = await frameFit(link);
@@ -1046,6 +1071,25 @@ test.describe("/analog/ on a phone", () => {
     await page.locator(".vbox-next").click();
     await expect.poll(shownPhoto).toBe(`/analog/images/${secondRoll[0].full}`);
   });
+});
+
+test.describe("120 film on phones of every width", () => {
+  for (const width of [320, 390, 440, 600, 767]) {
+    test(`at ${width}px, a 120 roll fits the screen, true to scale beside 35mm`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/analog/", { waitUntil: "load" });
+      const mediumFormat = page.getByRole("group", { name: "Ilford HP5+, 120 film" });
+      const roll35 = page.getByRole("group", { name: "Kodak Portra 160, 35mm film" });
+      const [frame120, frame35] = [(await rollShape(mediumFormat)).frames[0], (await rollShape(roll35)).frames[0]];
+      expect(frame120.width / frame35.width).toBeCloseTo(MEDIUM_FORMAT_SCALE, 2);
+
+      const box = (await mediumFormat.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(-0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+      // An ordinary phone's 35mm rolls stay 56% of the screen wide: only wider screens shrink them for 120 to fit.
+      if (width <= 440) expect((await roll35.boundingBox())!.width / width).toBeCloseTo(0.56, 2);
+    });
+  }
 });
 
 test.describe("/analog/ with a mouse", () => {

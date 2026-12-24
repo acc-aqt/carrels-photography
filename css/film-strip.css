@@ -1,7 +1,8 @@
 /* css/film-strip.css */
 
 .film-sheet {
-    --frame-h: 180px;
+    --frame-h-35mm: 180px;
+    --frame-h: var(--frame-h-35mm);
     --frame-w: calc(var(--frame-h) * 1.5);
     --negative-zone: 0.3;
     --negative-edge: 20px;
@@ -125,9 +126,12 @@
     --film-edge-print: #d0d0d0;
 }
 
-/* 120 rolls: square frames, a thinner rebate, a wider gap between frames (css/film.css) and no sprocket holes */
+/* 120 rolls: true to scale beside 35mm, a 56 mm frame to its 24 mm, square, with a thinner rebate, a wider gap between
+   frames (css/film.css) and no sprocket holes */
 
 .film-roll[data-format="120"] {
+    --film-unit: calc(1px * var(--medium-format-scale));
+    --frame-h: calc(var(--frame-h-35mm) * var(--medium-format-scale));
     --frame-w: var(--frame-h);
 }
 
@@ -211,13 +215,13 @@
 }
 
 /* Phones: each roll turns and runs down the page. --frame-h stays the frame's short side, now across the strip: sized so a
-   35mm strip is 56vw wide, and inherited as it is by 120, whose thinner rebate makes its strip slimmer. */
+   35mm strip is 56vw wide, or less on the widest screens, so that a 120 strip, its 56 mm frame and 18 film units of rebate
+   across, still fits the sheet, which runs out over the page's side padding to the screen's edges. */
 @media only screen and (max-width: 767px) {
     .film-sheet {
-        --frame-h: calc(56vw - 2 * var(--rebate));
-    }
-
-    .film-sheet {
+        width: auto;
+        margin-inline: calc(-1 * var(--page-x));
+        --frame-h-35mm: min(56vw - 2 * var(--rebate), 100cqi / var(--medium-format-scale) - 18px);
         --negative-zone: 0.225;
         /* How far the zone runs past the bottom of the viewport: iOS Safari draws the page under its floating toolbar, below 100lvh */
         --negative-overshoot: 120px;
@@ -344,6 +348,11 @@
 
     .film-note[data-side="right"] .film-note-arrow {
         transform: rotate(-150deg);
+    }
+
+    /* A 120 strip leaves no room beside it for notes: they show on wider screens only, though still describe their frame. */
+    .film-roll[data-format="120"] .film-note {
+        display: none;
     }
 }
 

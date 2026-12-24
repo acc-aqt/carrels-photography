@@ -1,10 +1,14 @@
 /* css/film.css: the look of film, shared by the Analog page's rolls (css/film-strip.css) and the table's negatives
-   (css/table.css). Every length is in film units, --film-unit each: 1px on the Analog page, where a frame is 180 units high,
-   and on the table whatever makes a negative's frame 180 units across its short side. */
+   (css/table.css). Every length is in film units, --film-unit each: 1px on the Analog page's 35mm rolls, whose frames are
+   180 units high, 56/24 of that on its 120 rolls, and on the table whatever makes a negative's frame 180 units across its
+   short side. The edge print is in units of its own, --edge-unit, the same real size on every film: 35mm's film unit. */
 
 .film-sheet,
 .print-film {
     --film-unit: 1px;
+    --edge-unit: var(--film-unit);
+    /* How much larger a 120 frame, 56 mm across, is than a 35mm one, 24 mm across its short side. */
+    --medium-format-scale: calc(56 / 24);
     --film-base: #17130f;
     --film-edge-print: #f2a33a;
     --film-hole: #fff;
@@ -34,24 +38,24 @@
 
 .film-edge {
     position: absolute;
-    left: calc(4 * var(--film-unit));
+    left: calc(4 * var(--edge-unit));
     color: var(--film-edge-print);
     font-family: "Courier New", monospace;
-    font-size: calc(10 * var(--film-unit));
+    font-size: calc(10 * var(--edge-unit));
     font-weight: 700;
-    letter-spacing: var(--film-unit);
-    line-height: calc(14 * var(--film-unit));
+    letter-spacing: var(--edge-unit);
+    line-height: calc(14 * var(--edge-unit));
     white-space: nowrap;
     pointer-events: none;
 }
 
 .film-edge-stock {
-    top: calc(2 * var(--film-unit) - var(--rebate));
+    top: calc(2 * var(--edge-unit) - var(--rebate));
 }
 
 .film-edge-number {
-    right: calc(4 * var(--film-unit));
-    bottom: calc(2 * var(--film-unit) - var(--rebate));
+    right: calc(4 * var(--edge-unit));
+    bottom: calc(2 * var(--edge-unit) - var(--rebate));
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -106,13 +110,7 @@
 
 .film-roll[data-format="120"],
 .print-film[data-format="120"] {
+    --edge-unit: calc(var(--film-unit) / var(--medium-format-scale));
     --rebate: calc(9 * var(--film-unit));
     --frame-gap: calc(22 * var(--film-unit));
-}
-
-/* Small enough to fit inside the thin rebate. */
-:is(.film-roll, .print-film)[data-format="120"] .film-edge {
-    font-size: calc(6 * var(--film-unit));
-    line-height: calc(7 * var(--film-unit));
-    letter-spacing: 0;
 }
