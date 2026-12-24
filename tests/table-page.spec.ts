@@ -1676,7 +1676,7 @@ test.describe("table page on a desktop", () => {
     expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
   });
 
-  test("a titled photo is an instant print with its title written below the photo, on up to 3 prints of a gallery with the same title; analog photos and very long titles are never written on", async ({
+  test("a titled photo is an instant print with its title written below the photo, on only one print of a gallery with the same title; analog photos and very long titles are never written on", async ({
     page,
   }) => {
     await openTable(page);
@@ -1700,12 +1700,18 @@ test.describe("table page on a desktop", () => {
       const key = `${photo.slug}: ${photo.title}`;
       timesWritten.set(key, (timesWritten.get(key) ?? 0) + 1);
     }
-    expect(Math.max(...timesWritten.values())).toBe(3);
-    const rareAndShort = prints.filter(
-      ({ photo }) => photo.title && !photo.format && photo.title.length <= 20 && sharingTitle(photo) <= 3,
+    expect(Math.max(...timesWritten.values())).toBe(1);
+    // The sweep misses part of the tile, so only a title whose every photo was met must have been seen written.
+    const titled = prints.filter(({ photo }) => photo.title && !photo.format);
+    const allMet = titled.filter(
+      ({ photo }) =>
+        photo.title.length <= 20 &&
+        titled.filter((print) => print.photo.slug === photo.slug && print.photo.title === photo.title).length ===
+          sharingTitle(photo),
     );
-    expect(rareAndShort.length).toBeGreaterThan(10);
-    expect(rareAndShort.filter((print) => !print.title).map((print) => print.src)).toEqual([]);
+    const titlesMet = (prints: typeof allMet) => [...new Set(prints.map(({ photo }) => `${photo.slug}: ${photo.title}`))];
+    expect(titlesMet(allMet.filter(({ photo }) => sharingTitle(photo) > 1)).length).toBeGreaterThan(5);
+    expect(titlesMet(allMet).filter((key) => !timesWritten.has(key))).toEqual([]);
     expect(written.filter((print) => print.title!.length > 80)).toEqual([]);
     expect(Math.min(...written.map((print) => print.fontSize))).toBeGreaterThan(13);
   });
