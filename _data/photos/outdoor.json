@@ -168,7 +168,8 @@
     "thumb": "DSC8646-Bearbeitet_thumb.jpg",
     "width": 1732,
     "height": 1155,
-    "title": "",
+    "title": "Baily Lighthouse, Ireland",
+    "date": "2022",
     "alt": ""
   },
   {
@@ -177,7 +178,8 @@
     "thumb": "DSC8648-2_thumb.jpg",
     "width": 1155,
     "height": 1732,
-    "title": "",
+    "title": "Baily Lighthouse, Ireland",
+    "date": "2022",
     "alt": ""
   },
   {
@@ -186,7 +188,8 @@
     "thumb": "DSC6935_thumb.jpg",
     "width": 1155,
     "height": 1732,
-    "title": "",
+    "title": "Kreidefelsen, Rügen",
+    "date": "2021",
     "alt": ""
   },
   {
@@ -195,7 +198,8 @@
     "thumb": "DSC7955-2_thumb.jpg",
     "width": 1732,
     "height": 1155,
-    "title": "",
+    "title": "Foggy Lago di Garda",
+    "date": "2021",
     "alt": ""
   },
   {
@@ -204,7 +208,8 @@
     "thumb": "DSC7868-Bearbeitet-4_ew_retusche_thumb.jpg",
     "width": 1732,
     "height": 1155,
-    "title": "",
+    "title": "Foggy Lago di Garda",
+    "date": "2021",
     "alt": ""
   },
   {
@@ -213,7 +218,8 @@
     "thumb": "DSC7858-Bearbeitet-3_thumb.jpg",
     "width": 1155,
     "height": 1732,
-    "title": "",
+    "title": "Foggy Lago di Garda",
+    "date": "2021",
     "alt": ""
   },
   {
@@ -222,7 +228,8 @@
     "thumb": "DSC8586-Bearbeitet-2_thumb.jpg",
     "width": 1155,
     "height": 1732,
-    "title": "",
+    "title": "Howth Cliff Walk, Ireland",
+    "date": "2022",
     "alt": ""
   },
   {
@@ -278,7 +285,8 @@
     "width": 1886,
     "height": 1061,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   },
   {
     "full": "18_Startrails2_med.jpg",
@@ -286,7 +294,8 @@
     "thumb": "18_Startrails2_thumb.jpg",
     "width": 1155,
     "height": 1732,
-    "title": "",
+    "title": "40 minutes of earth's rotations",
+    "date": "2018",
     "alt": ""
   },
   {
@@ -295,7 +304,8 @@
     "thumb": "17_XT207647-1_thumb.jpg",
     "width": 1155,
     "height": 1732,
-    "title": "",
+    "title": "First attempts in astrophotography ;)",
+    "date": "2018",
     "alt": ""
   },
   {
@@ -345,6 +355,7 @@
     "width": 1732,
     "height": 1155,
     "title": "",
-    "alt": ""
+    "alt": "",
+    "table": false
   }
 ]
