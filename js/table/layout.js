@@ -79,8 +79,8 @@ const PIN_COLOURS = ["red", "white", "black", "yellow"];
 const PIN_SPOTS = ["top", "top-left", "top-right"];
 const INSTANT_SHARE = 1 / 6;
 const NEGATIVE_SHARE = 1 / 3;
-/** How many of a gallery's prints at most have the same title written on them. */
-const MOST_WITH_SAME_TITLE = 1;
+/** How many of a gallery's photos with the same title at most are instant prints; the title is written on only one. */
+const MOST_INSTANT_WITH_SAME_TITLE = 3;
 /** The smallest writing of a title, in pixels on an average print at its usual size: a title that needs smaller is not written. */
 const SMALLEST_WRITING = 17;
 const MAX_WRITING_TILT = 1.5;
@@ -174,35 +174,35 @@ function pinFor(random, tape) {
 }
 
 /**
- * The writing of the titles written on prints, by photo: its lines, its size as a share of the photo's width, and its tilt
- * in degrees. A title is written if its photo is not analog and it fits, on only one of the gallery's prints
- * with the same title, chosen by `random`.
+ * The titled photos that are instant prints, each with the writing of its title: its lines, its size as a share of the
+ * photo's width, and its tilt in degrees. They are not analog and their title fits, a few at most of a gallery's photos
+ * with the same title, chosen by `random`. Only the first has it written; the writing of the others is null.
  */
-function writtenTitles(photos, random) {
+function titledInstantPrints(photos, random) {
   const writings = new Map();
-  const timesWritten = new Map();
+  const timesChosen = new Map();
   for (const photo of shuffled(photos, random)) {
     const tilt = between(random, -MAX_WRITING_TILT, MAX_WRITING_TILT);
     if (!photo.title || photo.format) continue;
     const averageWidth = photoArea(AVERAGE_LONG_EDGE, photo).width;
     const fitted = fitTitle(photo.title, SMALLEST_WRITING / averageWidth);
     const key = `${photo.gallery.slug}/${photo.title}`;
-    const times = timesWritten.get(key) ?? 0;
-    if (!fitted || times === MOST_WITH_SAME_TITLE) continue;
-    timesWritten.set(key, times + 1);
-    writings.set(photo, { ...fitted, tilt });
+    const times = timesChosen.get(key) ?? 0;
+    if (!fitted || times === MOST_INSTANT_WITH_SAME_TITLE) continue;
+    timesChosen.set(key, times + 1);
+    writings.set(photo, times === 0 ? { ...fitted, tilt } : null);
   }
   return writings;
 }
 
 /**
- * A photo whose title is `written` on its print is an instant print, and so is about one in six of the untitled photos
+ * A photo among the `titledInstantPrints` is an instant print, and so is about one in six of the untitled photos
  * that are not analog; the rest are paper prints, as is an analog photo that is not a negative. Every print takes a number
  * from `random`, so which photos are analog or titled never changes another print's format.
  */
-function formatFor(random, photo, written) {
+function formatFor(random, photo, isTitledInstant) {
   const instant = random() < INSTANT_SHARE;
-  return written || (instant && !photo.format && !photo.title) ? "instant" : "paper";
+  return isTitledInstant || (instant && !photo.format && !photo.title) ? "instant" : "paper";
 }
 
 /** Whether `tape` lies on the bottom edge of its print, where a title is written. */
@@ -660,7 +660,7 @@ function tiltedHeight(width, height, tilt) {
  * Its format, "paper", "instant" or "negative", is its print format. Which photos are negatives, and how they group,
  * come from a seeded sequence of their own; whether a print is instant from another,
  * which changes nothing above but how far an instant hero print lies from its note.
- * Its writing, from a sequence of its own, is null or how its title is written on it (`writtenTitles`); such a print is
+ * Its writing, from a sequence of its own, is null or how its title is written on it (`titledInstantPrints`); such a print is
  * an instant print without the tape or tear that would lie on its writing.
  * A negative has no tape, tear or pin. Its width and height are its photo area's: the photo's,
  * or a negative's frame, true to scale beside the prints.
@@ -680,7 +680,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const notePencilRandom = createRandom(NOTE_PENCIL_SEED);
   const formatRandom = createRandom(FORMAT_SEED);
   const negativeRandom = createRandom(NEGATIVE_SEED);
-  const writings = writtenTitles(photos, createRandom(TITLE_SEED));
+  const writings = titledInstantPrints(photos, createRandom(TITLE_SEED));
   const ranks = ranksOf(photos);
   const galleries = shuffled(galleriesOf(photos, negativeRandom), random).sort((a, b) => a.tier - b.tier);
   const cellsNeeded = galleries.reduce((sum, { prints, negativeGroups }) => sum + prints.length + negativeGroups.length + NOTE_CELLS, 0);
@@ -770,7 +770,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       const tear = tearFor(wearAndPinRandom);
       const pin = pinFor(wearAndPinRandom, tape);
       const writing = writings.get(photo) ?? null;
-      const paperFormat = formatFor(formatRandom, photo, writing !== null);
+      const paperFormat = formatFor(formatRandom, photo, writings.has(photo));
       // Film is neither taped, pinned nor torn; it still takes its numbers, so the other prints keep theirs.
       const isNegative = Boolean(group);
       const format = isNegative ? "negative" : paperFormat;

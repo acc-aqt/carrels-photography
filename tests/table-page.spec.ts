@@ -1676,7 +1676,7 @@ test.describe("table page on a desktop", () => {
     expect(new Set(papers.map((paper) => paper.tone.join())).size).toBeGreaterThan(papers.length / 2);
   });
 
-  test("a titled photo is an instant print with its title written below the photo, on only one print of a gallery with the same title; analog photos and very long titles are never written on", async ({
+  test("a titled photo is an instant print with its title written below the photo, on only one print of a gallery with the same title, up to 2 others being blank instant prints; analog photos and very long titles are never written on", async ({
     page,
   }) => {
     await openTable(page);
@@ -1693,7 +1693,6 @@ test.describe("table page on a desktop", () => {
       expect(clear, src).toBe(true);
     }
     expect(prints.filter((print) => print.photo.format && print.title)).toEqual([]);
-    expect(prints.filter((print) => print.photo.title && print.instant && !print.title).map((print) => print.src)).toEqual([]);
 
     const timesWritten = new Map<string, number>();
     for (const { photo } of written) {
@@ -1712,6 +1711,10 @@ test.describe("table page on a desktop", () => {
     const titlesMet = (prints: typeof allMet) => [...new Set(prints.map(({ photo }) => `${photo.slug}: ${photo.title}`))];
     expect(titlesMet(allMet.filter(({ photo }) => sharingTitle(photo) > 1)).length).toBeGreaterThan(5);
     expect(titlesMet(allMet).filter((key) => !timesWritten.has(key))).toEqual([]);
+    for (const { photo } of allMet) {
+      const instant = allMet.filter((print) => print.photo.slug === photo.slug && print.photo.title === photo.title && print.instant);
+      expect(instant.length, `${photo.slug}: ${photo.title}`).toBe(Math.min(3, sharingTitle(photo)));
+    }
     expect(written.filter((print) => print.title!.length > 80)).toEqual([]);
     expect(Math.min(...written.map((print) => print.fontSize))).toBeGreaterThan(13);
   });
