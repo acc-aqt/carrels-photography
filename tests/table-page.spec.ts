@@ -157,6 +157,26 @@ function photoOf(src: string) {
   return { ...photo, slug, galleryName: gallery.name, grid: `/${slug}/images/${photo.grid}`, caption: captionOf(photo) };
 }
 
+/**
+ * How far down its gallery the photo at `src` stands, among its photos on the table: 0 for the first, the photographer's
+ * favorite, to 1 for the last. Analog's order is by film, not by favor, so its photos have no rank: null.
+ */
+function rankOf(src: string) {
+  const slug = src.split("/")[1];
+  if (slug === "analog") return null;
+  const onTable = photoLists[slug].filter((photo) => photo.table !== false);
+  return onTable.findIndex((photo) => `/${slug}/images/${photo.thumb}` === src) / (onTable.length - 1);
+}
+
+/** The prints of every gallery whose order ranks its photos, each with its rank, by gallery. */
+function rankedPrints(prints: PlacedPrint[]) {
+  const ranked = prints.flatMap((print) => {
+    const rank = rankOf(print.src);
+    return rank === null ? [] : [{ ...print, rank }];
+  });
+  return Map.groupBy(ranked, (print) => print.gallery);
+}
+
 /** A point in the view where the topmost print shows a photo matching `wanted`, and that photo. */
 async function printPoint(page: Page, wanted: (photo: ReturnType<typeof photoOf>) => boolean) {
   for (const print of await printsInView(page)) {
@@ -607,6 +627,8 @@ type PlacedPrint = Bounded & {
   height: number;
   photo: { width: number; height: number };
   negative: boolean;
+  /** How it stacks: a print lies on top of those with a lower one. */
+  stack: number;
 };
 
 /**
@@ -653,8 +675,10 @@ async function renderedPrintsAndNotes(page: Page, offset: Placed) {
         width: width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
         height: height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
       };
-      const negative = image.closest(".print")!.classList.contains("print-negative");
-      return { ...centre(image), src, gallery: src.split("/")[1], width, height, photo, negative };
+      const print = image.closest(".print")!;
+      const negative = print.classList.contains("print-negative");
+      const stack = Number(getComputedStyle(print).zIndex);
+      return { ...centre(image), src, gallery: src.split("/")[1], width, height, photo, negative, stack };
     });
     const rotation = (element: Element | null) => {
       if (!element) return NaN;
@@ -1369,6 +1393,99 @@ test.describe("table page on a desktop", () => {
     }
   });
 
+  test("the hero print of each gallery but Analog is its first photo", async ({ page }) => {
+    await openTable(page);
+    const { prints } = await mapTheTile(page);
+
+    const galleries = rankedPrints(prints);
+    expect(galleries.size).toBeGreaterThan(10);
+    for (const [gallery, galleryPrints] of galleries) {
+      const hero = galleryPrints.reduce((largest, print) => (longEdge(print) > longEdge(largest) ? print : largest));
+      expect(hero.rank, gallery).toBe(0);
+    }
+  });
+
+  test("the pile of each gallery but Analog holds none of its better half, the best of them on top", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    for (const [gallery, galleryPrints] of rankedPrints(prints)) {
+      const pile = overlappingGroupsOf(galleryPrints, size).find((group) => group.length > 2)!;
+      const topmostFirst = pile.sort((a, b) => b.stack - a.stack).map((print) => rankOf(print.src)!);
+      expect(Math.min(...topmostFirst), gallery).toBeGreaterThanOrEqual(0.5);
+      expect(topmostFirst[0], gallery).toBe(Math.min(...topmostFirst));
+    }
+  });
+
+  test("prints near a gallery's note are mostly, but not only, from its better half, Analog's aside", async ({ page }) => {
+    await openTable(page);
+    const { size, prints, notes } = await mapTheTile(page);
+
+    const nearNotes = [...rankedPrints(prints)].flatMap(([gallery, galleryPrints]) => {
+      const note = notes.find((candidate) => candidate.path === `/${gallery}/`)!;
+      const nearestFirst = galleryPrints.sort((a, b) => distanceOnTile(note, a, size) - distanceOnTile(note, b, size));
+      return nearestFirst.slice(0, Math.round(nearestFirst.length / 4));
+    });
+    const betterHalf = nearNotes.filter((print) => print.rank < 0.5).length / nearNotes.length;
+    expect(betterHalf).toBeGreaterThan(0.68);
+    expect(betterHalf).toBeLessThan(0.85);
+  });
+
+  test("better-ranked prints are gradually larger: the first tenth about 285 px on the long edge, the middle 260 px, the last 235 px", async ({ page }) => {
+    await openTable(page);
+    const { prints } = await mapTheTile(page);
+
+    const ranked = [...rankedPrints(prints).values()].flat().filter((print) => print.rank > 0);
+    const sizes = (wanted: (rank: number) => boolean) => ranked.filter((print) => wanted(print.rank)).map(longEdge);
+    expect(Math.abs(mean(sizes((rank) => rank < 0.1)) - 283)).toBeLessThan(6);
+    expect(Math.abs(mean(sizes((rank) => rank > 0.45 && rank < 0.55)) - 260)).toBeLessThan(6);
+    expect(Math.abs(mean(sizes((rank) => rank > 0.9)) - 237)).toBeLessThan(6);
+    expect(Math.min(...ranked.map(longEdge))).toBeGreaterThanOrEqual(219);
+    expect(Math.max(...ranked.map(longEdge))).toBeLessThanOrEqual(301);
+  });
+
+  test("Analog's photos, listed by film, are not ranked: its earlier prints are no larger than its later ones", async ({ page }) => {
+    await openTable(page);
+    const { prints } = await mapTheTile(page);
+
+    const inOrder = photoLists.analog.flatMap((photo) => prints.filter((print) => print.src === `/analog/images/${photo.thumb}`));
+    const sizes = inOrder.filter((print) => !print.negative).map(longEdge).filter((size) => size <= 301);
+    const half = Math.floor(sizes.length / 2);
+    // Were they ranked, the earlier half would be about 25 px larger.
+    expect(Math.abs(mean(sizes.slice(0, half)) - mean(sizes.slice(half)))).toBeLessThan(15);
+  });
+
+  test("where two prints of a gallery overlap, the better-ranked one lies on top about four times in five", async ({ page }) => {
+    await openTable(page);
+    const { size, prints } = await mapTheTile(page);
+
+    let overlaps = 0;
+    let betterOnTop = 0;
+    for (const galleryPrints of rankedPrints(prints).values()) {
+      galleryPrints.forEach((print, index) => {
+        for (const other of galleryPrints.slice(index + 1)) {
+          if (print.stack === other.stack || overlapOnTile(print, other, size) === 0) continue;
+          overlaps++;
+          if (print.rank < other.rank === print.stack > other.stack) betterOnTop++;
+        }
+      });
+    }
+    expect(overlaps).toBeGreaterThan(200);
+    expect(betterOnTop / overlaps).toBeGreaterThan(0.73);
+    expect(betterOnTop / overlaps).toBeLessThan(0.87);
+  });
+
+  test("no print of a gallery's best quarter is torn, Analog's aside, but some of the next quarter are", async ({ page }) => {
+    await openTable(page);
+    const wear = await wearAndPinsAcrossTheTile(page);
+
+    const best = wear.filter((print) => (rankOf(print.src) ?? 1) < 0.25);
+    expect(best.length).toBeGreaterThan(50);
+    expect(best.filter((print) => print.tear).map((print) => print.src)).toEqual([]);
+    const nextQuarter = wear.filter((print) => (rankOf(print.src) ?? 1) >= 0.25 && rankOf(print.src)! < 0.5);
+    expect(nextQuarter.filter((print) => print.tear).length).toBeGreaterThan(2);
+  });
+
   test("each gallery note lies on a scrap of lined or blank paper, never checkered, with no arrow", async ({ page }) => {
     await openTable(page);
     const { notes } = await mapTheTile(page);
@@ -1847,13 +1964,13 @@ test.describe("table page on a desktop", () => {
     expect(loads.failed).toBe(0);
   });
 
-  test("about 1 print in 8 is torn, on every edge and in different shapes, never deeper than a tenth of its width, with the table showing through", async ({ page }) => {
+  test("about 1 print in 12 is torn, on every edge and in different shapes, never deeper than a tenth of its width, with the table showing through", async ({ page }) => {
     await openTable(page);
     const wear = await wearAndPinsAcrossTheTile(page);
 
     const torn = wear.filter((print) => print.tear);
-    expect(torn.length / wear.length).toBeGreaterThan(0.085);
-    expect(torn.length / wear.length).toBeLessThan(0.165);
+    expect(torn.length / wear.length).toBeGreaterThan(0.055);
+    expect(torn.length / wear.length).toBeLessThan(0.135);
     expect(new Set(torn.map((print) => print.tornEdge))).toEqual(new Set(["top", "bottom", "left", "right"]));
     expect(Math.max(...torn.map((print) => print.tornDepth!))).toBeLessThan(0.105);
     expect(new Set(torn.map((print) => print.tear!.src)).size).toBeGreaterThanOrEqual(10);
@@ -2451,6 +2568,7 @@ test.describe("table page on a desktop", () => {
       }, headerBottom);
     await page.keyboard.press("Tab"); // Keyboard focus, which the table pans to, rather than a click's.
 
+    await page.mouse.move(640, 400); // Over the table, so the wheel pans it.
     let found = await focusPrintUnderHeader();
     for (let steps = 0; steps < 60 && !found; steps++) {
       await page.mouse.wheel(0, 20);
@@ -2970,13 +3088,10 @@ test.describe("table page on a phone", () => {
   test("prints are about half their desktop size, all by the same factor, hero prints too", async ({ page, browser }) => {
     const { onPhone, onDesktop } = await sizesOnPhoneAndDesktop(page, browser);
 
-    const scales = Object.keys(onPhone.prints)
-      .filter((src) => src in onDesktop.prints)
-      .map((src) => onPhone.prints[src] / onDesktop.prints[src]);
-    expect(scales.length).toBeGreaterThan(5);
-    for (const scale of scales) expect(scale).toBeCloseTo(0.5, 1);
-    // Widths are whole pixels, so a print's scale may stray by a pixel's share of it.
-    expect(Math.max(...scales) - Math.min(...scales)).toBeLessThan(0.02);
+    const onBoth = Object.keys(onPhone.prints).filter((src) => src in onDesktop.prints);
+    expect(onBoth.length).toBeGreaterThan(5);
+    // Widths are whole pixels, and so are the frames within them, so a print may stray from half its size by 2 px.
+    for (const src of onBoth) expect(Math.abs(onPhone.prints[src] - onDesktop.prints[src] / 2), src).toBeLessThanOrEqual(2);
   });
 
   test("gallery notes are scaled down along with the prints", async ({ page, browser }) => {

@@ -20,12 +20,16 @@ _Avoid_: Island, region, zone, cluster
 How near the start of a visit a gallery's area lies on the table, set per gallery in the portfolio as `table_tier`: tier 1 areas fill the middle of the tile, where every visit starts, beside one of their gallery notes; tier 3 areas lie farthest out, round the tile's corner; tier 2, the default, lies between.
 _Avoid_: Priority, ring, rank
 
+**Rank**:
+How far down its gallery's photo list a photo stands among those on the table, the first being the photographer's favorite. Better-ranked prints mostly lie nearer the gallery note, larger and on top of others, though chance has a say, and the best quarter are never torn. Analog's photos, listed by film rather than favor, have no rank and lie as chance has it.
+_Avoid_: Priority, score, rating, tier
+
 **Pile**:
-The 4–6 prints of an area lying heaped on top of each other in one spot; every area has exactly one.
+The 4–6 prints of an area lying heaped on top of each other in one spot; every area has exactly one. Its prints come from its gallery's lesser-ranked half, the best of them on top.
 _Avoid_: Stack, heap, cluster
 
 **Hero print**:
-The one print of each area, chosen by seed, lying larger than the others (about 1.4 times) next to its gallery note.
+The one print of each area, its gallery's first-ranked photo (on Analog one chosen by seed), lying larger than the others (about 1.4 times) next to its gallery note.
 _Avoid_: Feature, highlight, cover
 
 **Gallery note**:

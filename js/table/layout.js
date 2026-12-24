@@ -1,9 +1,9 @@
 import { FRAMES, extraHeight, negativeArea, paperAspect, photoArea } from "./print.js";
 import { fitTitle } from "./title.js";
 
-const TILE_SEED = 35;
+const TILE_SEED = 180;
 const DEPTH_SEED = 64;
-const WEAR_AND_PIN_SEED = 66;
+const WEAR_AND_PIN_SEED = 225;
 const NOTE_SEED = 69;
 const NOTE_PAPER_SEED = 79;
 const NOTE_TEAR_SEED = 83;
@@ -16,6 +16,16 @@ const LONGEST_LONG_EDGE = 300;
 const AVERAGE_LONG_EDGE = (SHORTEST_LONG_EDGE + LONGEST_LONG_EDGE) / 2;
 /** The pixels to a millimetre that make the average print a 6×4 in one, 152 mm long, for negatives true to scale beside it. */
 const PIXELS_PER_MM = AVERAGE_LONG_EDGE / 152;
+/** The average long edge of the best- and the last-ranked prints, and how far a print's may differ from its rank's average. */
+const BEST_LONG_EDGE = 285;
+const LAST_LONG_EDGE = 235;
+const RANKED_LONG_EDGE_SPREAD = 15;
+/** How far chance may move a ranked print, in ranks from 0 to 1, among those lying outwards from its area's note. */
+const MAX_PLACE_SHIFT = 0.95;
+/** How much of a ranked print's elevation chance decides, from 0 to 1; its rank decides the rest. */
+const ELEVATION_CHANCE_WEIGHT = 0.45;
+/** The best-ranked share of a gallery, whose prints are never torn. */
+const UNTORN_SHARE = 0.25;
 const CELL_SIZE = 230;
 const JITTER = 0.3;
 const MAX_TILT = 6;
@@ -209,6 +219,33 @@ function isTearAtBottom(tear, photo) {
   const { side, bottom } = FRAMES.instant;
   const bottomFrame = (bottom / (1 + 2 * side)) * aspect;
   return lowestPoint > 1 - bottomFrame;
+}
+
+/**
+ * How far down its gallery each of `photos` stands, 0 for the first, the photographer's favorite, to 1 for the last.
+ * Analog photos are in the order of their films, not of favor, so they have no rank.
+ */
+function ranksOf(photos) {
+  const ranks = new Map();
+  const ranked = photos.filter((photo) => !photo.format);
+  for (const slug of new Set(ranked.map((photo) => photo.gallery.slug))) {
+    const inGallery = ranked.filter((photo) => photo.gallery.slug === slug);
+    inGallery.forEach((photo, index) => ranks.set(photo, index / Math.max(1, inGallery.length - 1)));
+  }
+  return ranks;
+}
+
+/** The long edge of a print other than a hero print: larger the better its `rank`, or by chance alone without one. */
+function longEdgeFor(random, rank) {
+  if (rank === undefined) return between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE);
+  const average = BEST_LONG_EDGE + rank * (LAST_LONG_EDGE - BEST_LONG_EDGE);
+  return average + between(random, -RANKED_LONG_EDGE_SPREAD, RANKED_LONG_EDGE_SPREAD);
+}
+
+/** How high a print lies above the table, from 0 to 1: mostly higher the better its `rank`, or by chance alone without one. */
+function elevationFor(random, rank) {
+  const chance = random();
+  return rank === undefined ? chance : ELEVATION_CHANCE_WEIGHT * chance + (1 - ELEVATION_CHANCE_WEIGHT) * (1 - rank);
 }
 
 /** Sizes of 3 to 5, chosen by `random`, that `count` negatives split into; fewer than 3 lie as one group. */
@@ -484,6 +521,11 @@ function cellDistance(from, to) {
   return Math.hypot(from.column - to.column, from.row - to.row);
 }
 
+/** How far `cell` lies from the nearest of `noteCells`. */
+function distanceToNote(cell, noteCells) {
+  return Math.min(...noteCells.map((noteCell) => cellDistance(cell, noteCell)));
+}
+
 /**
  * Of an area's `printCells`, the one its hero print lies in, chosen by `random` among those right above or below
  * its note, or else the one nearest the note; with `side`, -1 above the note, 1 below it or 0 elsewhere.
@@ -496,7 +538,7 @@ function heroCellOf(printCells, noteCells, random) {
     const cell = aboveOrBelow[Math.floor(random() * aboveOrBelow.length)];
     return { cell, side: Math.sign(cell.row - noteCells[0].row) };
   }
-  const toNote = (cell) => Math.min(...noteCells.map((noteCell) => cellDistance(cell, noteCell)));
+  const toNote = (cell) => distanceToNote(cell, noteCells);
   return { cell: printCells.reduce((best, cell) => (toNote(cell) < toNote(best) ? cell : best)), side: 0 };
 }
 
@@ -521,6 +563,43 @@ function pileCellsOf(printCells, noteCells, random) {
         isNextToNote(a, noteCells) - isNextToNote(b, noteCells) || cellDistance(a, middle) - cellDistance(b, middle),
     );
   return [middle, ...others.slice(0, size - 1)];
+}
+
+/** `count` of `prints`, best-ranked first, chosen by `random` from their lesser half, or the last ones if it has too few. */
+function pilePrintsOf(prints, count, random) {
+  const lesserHalf = prints.slice(Math.ceil(prints.length / 2));
+  return lesserHalf.length < count ? prints.slice(-count) : shuffled(lesserHalf, random).slice(0, count);
+}
+
+/**
+ * An area's `prints`, best-ranked first, by the cell each lies in: the first is the hero print, in `heroCell`, some of the
+ * lesser half lie in the pile, in `pileCells`, and the rest take the other `cells`, better-ranked ones mostly nearer the note.
+ */
+function printsByRank(prints, { ranks, cells, noteCells, heroCell, pileCells, random }) {
+  const pilePrints = pilePrintsOf(prints, pileCells.length, random);
+  const others = prints
+    .slice(1)
+    .filter((photo) => !pilePrints.includes(photo))
+    .map((photo) => ({ photo, place: ranks.get(photo) + between(random, -MAX_PLACE_SHIFT, MAX_PLACE_SHIFT) }))
+    .sort((a, b) => a.place - b.place);
+  const otherCells = cells
+    .filter((cell) => cell !== heroCell && !pileCells.includes(cell))
+    .sort((a, b) => distanceToNote(a, noteCells) - distanceToNote(b, noteCells));
+  return new Map([
+    [heroCell, prints[0]],
+    ...pilePrints.map((photo, index) => [pileCells[index], photo]),
+    ...others.map(({ photo }, index) => [otherCells[index], photo]),
+  ]);
+}
+
+/** Restacks each pile of ranked prints among `placements` on the same heights above the table, better-ranked ones higher. */
+function stackPilesByRank(placements, piles, ranks) {
+  for (const pile of piles) {
+    const inPile = placements.filter(({ photo }) => pile.has(photo) && ranks.has(photo));
+    const elevations = inPile.map(({ elevation }) => elevation).sort((a, b) => b - a);
+    inPile.sort((a, b) => ranks.get(a.photo) - ranks.get(b.photo));
+    inPile.forEach((placement, index) => (placement.elevation = elevations[index]));
+  }
 }
 
 function modulo(value, divisor) {
@@ -568,11 +647,13 @@ function tiltedHeight(width, height, tilt) {
  * left bare here and there within it. Where two areas meet, some prints swap with their
  * neighbour across the boundary, and prints lie back from the other area, so bare table runs between areas.
  * Each area gathers 4 to 6 of its prints in one pile away from its note, and lays one hero print, larger than the others,
- * right above or below its note, clear of it. `scale` shrinks prints and cells alike (smaller on phones).
+ * right above or below its note, clear of it. The order of a gallery's photos ranks them, but for analog ones: the first is
+ * the hero print, the pile comes from the lesser half, best on top, and better-ranked prints lie mostly nearer the note,
+ * larger and higher above the table, the best quarter never torn. `scale` shrinks prints and cells alike (smaller on phones).
  * Each placement's x and y are the print's centre in tile coordinates; tilt is in degrees.
  * Its elevation, from 0 to 1, is how high it lies above the table, its tone, from 0 to 1, how warm its paper is,
- * and its tape is null or the strip of tape stuck on it. They come from their own seeded sequence,
- * so they never change the positions, sizes and tilts.
+ * and its tape is null or the strip of tape stuck on it. They come from their own seeded sequence, the elevation from
+ * the photo's rank too, so they never change the positions, sizes and tilts.
  * Its tear is null or where a piece is torn out of it,
  * and its pin null or the pin holding it down (never with tape).
  * They come from a third seeded sequence, so they never change anything above.
@@ -600,6 +681,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const formatRandom = createRandom(FORMAT_SEED);
   const negativeRandom = createRandom(NEGATIVE_SEED);
   const writings = writtenTitles(photos, createRandom(TITLE_SEED));
+  const ranks = ranksOf(photos);
   const galleries = shuffled(galleriesOf(photos, negativeRandom), random).sort((a, b) => a.tier - b.tier);
   const cellsNeeded = galleries.reduce((sum, { prints, negativeGroups }) => sum + prints.length + negativeGroups.length + NOTE_CELLS, 0);
   const columns = Math.ceil(Math.sqrt(cellsNeeded));
@@ -609,6 +691,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
   const grid = new Array(columns * columns).fill(null);
   const cellAreas = new Array(columns * columns);
   const notes = [];
+  const piles = [];
   const sizes = areaSizes(galleries, path.length);
 
   let next = 0;
@@ -653,14 +736,15 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     });
     const paperCells = printCells.filter((cell) => !negativeCells.includes(cell));
     const hero = heroCellOf(paperCells, noteCells, random);
-    const [pileMiddle, ...pileCells] = pileCellsOf(paperCells.filter((cell) => cell !== hero.cell), noteCells, random);
-    const roles = new Map([
-      [hero.cell, { role: "hero", note, noteSide: hero.side }],
-      [pileMiddle, { role: "pile", pileMiddle }],
-    ]);
+    const pileCells = pileCellsOf(paperCells.filter((cell) => cell !== hero.cell), noteCells, random);
+    const [pileMiddle] = pileCells;
+    const roles = new Map([[hero.cell, { role: "hero", note, noteSide: hero.side }]]);
     for (const cell of pileCells) roles.set(cell, { role: "pile", pileMiddle });
-    shuffled(prints, random).forEach((photo, index) => {
-      const cell = paperCells[index];
+    const photoIn = prints.every((photo) => ranks.has(photo))
+      ? printsByRank(prints, { ranks, cells: paperCells, noteCells, heroCell: hero.cell, pileCells, random })
+      : new Map(shuffled(prints, random).map((photo, index) => [paperCells[index], photo]));
+    piles.push(new Set(pileCells.map((cell) => photoIn.get(cell))));
+    photoIn.forEach((photo, cell) => {
       grid[cellIndex(cell.column, cell.row)] = { area, photo, ...roles.get(cell) };
     });
   });
@@ -678,7 +762,8 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     const row = Math.floor(index / columns);
     const group = occupant.negatives && groupMiddle(column, row);
     for (const photo of occupant.negatives ?? [occupant.photo]) {
-      const elevation = depthRandom();
+      const rank = ranks.get(photo);
+      const elevation = elevationFor(depthRandom, rank);
       const tone = depthRandom();
       const tape = tapeFor(depthRandom);
       if (wearAndPinRandom() < FORMER_CREASE_SHARE) wearAndPinRandom();
@@ -699,13 +784,15 @@ export function layoutTile(photos, { scale = 1 } = {}) {
         elevation,
         tone,
         tape: isNegative || (writing && isTapeAtBottom(tape)) ? null : tape,
-        tear: isNegative || (writing && isTearAtBottom(tear, photo)) ? null : tear,
+        tear: isNegative || rank < UNTORN_SHARE || (writing && isTearAtBottom(tear, photo)) ? null : tear,
         pin: isNegative ? null : pin,
         format,
         writing,
       });
     }
   });
+
+  stackPilesByRank(placements, piles, ranks);
 
   // A note round the corner past the tile's edge lies at the same point of the next tile, as a print does.
   for (const note of notes) Object.assign(note, { x: modulo(note.x, size), y: modulo(note.y, size) });
@@ -739,7 +826,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       return {
         x: (pileMiddle.column + 0.5) * cellSize + between(random, -spread, spread),
         y: (pileMiddle.row + 0.5) * cellSize + between(random, -spread, spread),
-        ...areaOf(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
+        ...areaOf(longEdgeFor(random, ranks.get(photo)) * scale),
         tilt: between(random, -MAX_PILE_TILT, MAX_PILE_TILT),
       };
     }
@@ -757,7 +844,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
     return {
       x: (column + 0.5) * cellSize + gap.x + between(random, ...jitterRange(keepsClear(column - 1, row), keepsClear(column + 1, row), jitter)),
       y: (row + 0.5) * cellSize + gap.y + between(random, ...jitterRange(keepsClear(column, row - 1), keepsClear(column, row + 1), jitter)),
-      ...areaOf(between(random, SHORTEST_LONG_EDGE, LONGEST_LONG_EDGE) * scale),
+      ...areaOf(longEdgeFor(random, ranks.get(photo)) * scale),
       tilt: between(random, -MAX_TILT, MAX_TILT),
     };
   }
