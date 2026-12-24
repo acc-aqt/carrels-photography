@@ -99,5 +99,5 @@ The band of film around the frames on a film, holding its sprocket holes (35mm o
 _Avoid_: Border, margin, film edge
 
 **Edge print**:
-The writing along a film's rebate: the film stock and frame numbers, and on 35mm a DX barcode.
+The writing along a film's rebate: the film stock and frame numbers, and on 35mm a DX barcode; its lettering is as large on 120 as on 35mm.
 _Avoid_: Edge markings, label, caption

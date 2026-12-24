@@ -576,6 +576,7 @@ async function renderedFilm(page: Page) {
           paper: getComputedStyle(print).backgroundColor,
           cutOut: style?.maskImage ?? "none",
           edgePrint: edge ? getComputedStyle(edge).color : null,
+          edgeSize: edge ? parseFloat(getComputedStyle(edge).fontSize) : null,
           dx: film?.querySelector(".film-dx") !== null && film?.querySelector(".film-dx") !== undefined,
           stock: film?.querySelector(".film-edge-stock")?.textContent ?? null,
           number: film?.querySelector(".film-edge-number > span")?.textContent ?? null,
@@ -1846,6 +1847,8 @@ test.describe("table page on a desktop", () => {
       expect(film.negative!.width, film.src).toBeCloseTo(Math.max(area.width, area.height), -0.5);
       expect(film.negative!.height, film.src).toBeCloseTo(short, -0.5);
       for (const width of [film.band![0], film.band![2]]) expect(width / short, film.src).toBeCloseTo(rebate, 1.5);
+      // The edge print is as large on 120 as on 35mm: 10/180 of a 24 mm frame, 1.33 mm.
+      expect(film.edgeSize! / PIXELS_PER_MM, film.src).toBeCloseTo(1.33, 1);
       for (const width of [film.band![1], film.band![3]]) expect(width / short, film.src).toBeCloseTo(end, 1.5);
       const filter = `url("#negative-${processOf(photoOf(film.src).film)}")`;
       expect(film.filters, film.src).toEqual({ photo: filter, film: filter });
@@ -2151,8 +2154,9 @@ test.describe("table page on a desktop", () => {
     expect(lifted.behindPhoto.clip.split(", ")[0]).toBe("content-box");
     expect(lifted.turn).toBe(onTable.turn);
     const short = Math.min(lifted.area.width, lifted.area.height);
-    expect(lifted.band![0] / short).toBeCloseTo((photoOf(src).format === "120" ? 56 : 40) / 180, 1.7);
-    expect(lifted.band![1] / short).toBeCloseTo(10 / 180, 1.7);
+    const { format } = photoOf(src);
+    expect(lifted.band![0] / short).toBeCloseTo(NEGATIVE_FILM.rebate[format!], 1.7);
+    expect(lifted.band![1] / short).toBeCloseTo(NEGATIVE_FILM.ends[format!], 1.7);
     expect({ stock: lifted.stock, number: lifted.number }).toEqual({ stock: onTable.stock, number: onTable.number });
     expect(lifted.filters).toEqual({ photo: "none", film: "none" });
     expect(lifted.negativeShows).toBe(false);
