@@ -36,6 +36,19 @@ scripts:
           </div>
         </div>
         {%- endfor %}
+        <div class="swiper-slide">
+          <a class="image-wrap table-slide" href="{{ '/table/' | relative_url }}">
+            {%- comment %} A few prints as on the table: the favorite photo of the first ranked tier 1 galleries. {% endcomment %}
+            {%- assign prints = 0 %}
+            {%- for gallery in site.data.portfolio.galleries %}
+            {%- assign photo = site.data.photos[gallery.slug] | first %}
+            {%- if gallery.table_tier != 1 or photo.format or prints == 4 %}{% continue %}{% endif %}
+            {%- assign prints = prints | plus: 1 %}
+            <img class="table-slide-print" src="{{ photo.thumb | uri_escape | prepend: 'images/' | prepend: '/' | prepend: gallery.slug | relative_url }}" width="{{ photo.width }}" height="{{ photo.height }}" alt="" />
+            {%- endfor %}
+            <span class="table-slide-note">All photos on one table</span>
+          </a>
+        </div>
       </div>
       <div class="swiper-button-prev"></div>
       <div class="swiper-button-next"></div>
