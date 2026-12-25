@@ -11,7 +11,7 @@ Each new photo is resized with resize-images into <gallery>/images/ as
 <stem>_thumb (0.24 MP, quality 75) and put at the top of
 _data/photos/<gallery>.json. If you choose to set titles, each new photo
 opens in Quick Look while you type its title; an empty answer leaves it
-without one. An optional film stock (and whether it was 120 film) and an
+without one. An optional film stock from _data/films.json (and whether it was 120 film) and an
 optional date are saved on every new photo; Enter skips them. Photos already in
 the list are skipped. The originals are never changed and nothing is committed
 to git.
@@ -145,11 +145,25 @@ def new_photo(original: Path, images_folder: Path) -> dict:
 
 
 def ask_film() -> dict:
-    film = input("Film stock for these photos, e.g. Kodak Portra 160 (Enter for none): ").strip()
+    stocks = photo_list.film_stocks()
+    print("Film stocks:")
+    for number, stock in enumerate(stocks, start=1):
+        print(f"  {number}  {stock}")
+    film = ask_film_stock(stocks)
     if not film:
         return {}
     is_120 = input("Shot on 120 film? [y/N] ").strip().lower() in ("y", "yes")
     return {"film": film, "format": "120" if is_120 else "35mm"}
+
+
+def ask_film_stock(stocks: list[str]) -> str | None:
+    while True:
+        answer = input(f"Film stock for these photos, 1 to {len(stocks)} (Enter for none): ").strip()
+        if not answer:
+            return None
+        if answer.isdecimal() and 1 <= int(answer) <= len(stocks):
+            return stocks[int(answer) - 1]
+        print(f"{answer!r} is not a film stock in the list; add new ones to _data/films.json")
 
 
 def ask_date() -> dict:

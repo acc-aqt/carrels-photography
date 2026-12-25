@@ -41,6 +41,11 @@ def check_gallery(gallery: str, site_root: Path = REPO_ROOT) -> None:
     photo_list_path(gallery, site_root)
 
 
+def film_stocks(site_root: Path = REPO_ROOT) -> list[str]:
+    """The names a photo's film may have, from _data/films.json."""
+    return [stock["name"] for stock in load(Path(site_root) / "_data" / "films.json")]
+
+
 def photo_list_path(gallery: str, site_root: Path = REPO_ROOT) -> Path:
     photo_lists = Path(site_root) / "_data" / "photos"
     known = {path.stem: path for path in photo_lists.glob("*.json")}

@@ -58,7 +58,8 @@ module_scripts:
           {%- assign earlier_roll = earlier.film | default: "" | append: "|" | append: earlier_format %}
           {%- if earlier_roll == roll %}{% assign frame = frame | plus: 1 %}{% endif %}
         {%- endfor -%}
-        {%- if site.black_and_white_stocks contains photo.film %}{% assign process = "black-and-white" %}{% else %}{% assign process = "colour" %}{% endif -%}
+        {%- assign stock = site.data.films | where: "name", photo.film | first %}
+        {%- assign process = stock.process | default: "colour" -%}
         , "format": {{ photo.format | jsonify }}{% if photo.film %}, "film": {{ photo.film | jsonify }}{% endif %}, "frame": {{ frame }}, "process": {{ process | jsonify }}
       {%- endif %}
       {%- endcapture %}
