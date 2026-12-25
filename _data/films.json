@@ -1,0 +1,8 @@
+[
+  { "name": "Kodak Gold 200", "process": "colour" },
+  { "name": "Kodak Portra 160", "process": "colour" },
+  { "name": "Kodak Portra 400", "process": "colour" },
+  { "name": "CineStill 800T", "process": "colour" },
+  { "name": "Ilford FP4+", "process": "black-and-white" },
+  { "name": "Ilford HP5+", "process": "black-and-white" }
+]

@@ -98,6 +98,10 @@ _Avoid_: Spotlight, overlay, vignette
 
 ## Film
 
+**Film stock**:
+A make of film a photo was shot on, named as printed on its edge, such as Kodak Portra 160, and developed by one process, colour or black and white. A photo's film is one of the listed film stocks.
+_Avoid_: Film type, emulsion, film name
+
 **Rebate**:
 The band of film around the frames on a film, holding its sprocket holes (35mm only) and edge print; narrower on 120, about 2.75 mm, than the 5.5 mm of 35mm.
 _Avoid_: Border, margin, film edge

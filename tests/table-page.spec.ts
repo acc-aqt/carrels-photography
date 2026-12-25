@@ -597,7 +597,7 @@ async function renderedFilm(page: Page) {
     );
 }
 
-/** The process of a film stock, as the Analog page sets it from `black_and_white_stocks` in _config.yml. */
+/** The process of a film stock, as `_data/films.json` gives it. */
 function processOf(film: string | undefined) {
   return film?.startsWith("Ilford") ? "black-and-white" : "colour";
 }
