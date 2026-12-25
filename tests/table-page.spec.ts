@@ -22,6 +22,9 @@ const thumbnailsOnTable = new Set(
 
 type Print = { src: string; alt: string; x: number; y: number; width: number; height: number };
 
+/** The arrangement of the table that the tests' numbers are measured on. */
+const PINNED_ARRANGEMENT = 0;
+
 /** Replaces Math.random with a fixed sequence, so visits with the same seed start the table at the same point. */
 async function stubRandom(page: Page, seed: number) {
   await page.addInitScript((initialSeed) => {
@@ -33,8 +36,15 @@ async function stubRandom(page: Page, seed: number) {
   }, seed);
 }
 
-async function openTable(page: Page, { seed = 42 } = {}) {
+/** Has the table show `arrangement`, as if this tab had shown it before. A refresh still changes it. */
+async function pinArrangement(page: Page, arrangement = PINNED_ARRANGEMENT) {
+  await page.addInitScript((arrangement) => sessionStorage.setItem("table-arrangement", String(arrangement)), arrangement);
+}
+
+/** Opens the table in the pinned arrangement or, with `randomly`, in the one a first visit gets from `seed`. */
+async function openTable(page: Page, { seed = 42, randomly = false } = {}) {
   await stubRandom(page, seed);
+  if (!randomly) await pinArrangement(page);
   await page.goto("/table/");
   await expect(table(page).getByRole("img").first()).toBeVisible();
 }
@@ -286,6 +296,7 @@ async function holdPhotos(page: Page) {
 async function settling(page: Page) {
   const release = await holdPhotos(page);
   await stubRandom(page, 42);
+  await pinArrangement(page);
   await page.goto("/table/", { waitUntil: "domcontentloaded" }); // Not "load", which waits for the photos held back.
   const print = page.locator(".light-table .print").first();
   await expect(print).toBeAttached();
@@ -1091,6 +1102,67 @@ async function tableTexture(page: Page) {
   });
 }
 
+/** Expects each gallery's prints to form one group on the tile. */
+function expectOneGroupPerGallery({ size, prints }: TileMap) {
+  // Two prints are close when their centres are within about two and a half prints' width of each other.
+  const close = 600;
+  for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+    const group = new Set([galleryPrints[0]]);
+    for (const print of group) {
+      for (const other of galleryPrints) if (distanceOnTile(print, other, size) < close) group.add(other);
+    }
+    expect(group.size, gallery).toBe(galleryPrints.length);
+  }
+}
+
+/** Expects every stretch of the tile three prints wide and high to hold at least two. */
+function expectNoThinPatch({ size, prints }: TileMap) {
+  // About three prints wide and high on a desktop, so it holds about nine; a gallery note keeps two of them free,
+  // and the prints around it lie a little away from it.
+  const stretch = 690;
+  let fewest = Infinity;
+  for (let top = 0; top < size; top += stretch / 6) {
+    for (let left = 0; left < size; left += stretch / 6) {
+      const inside = prints.filter((print) => {
+        const x = modulo(print.x - left, size);
+        const y = modulo(print.y - top, size);
+        return x < stretch && y < stretch;
+      });
+      fewest = Math.min(fewest, inside.length);
+    }
+  }
+  expect(fewest).toBeGreaterThanOrEqual(2);
+}
+
+/** Expects each gallery to have one pile of 4 to 6 prints. */
+function expectOnePilePerGallery({ size, prints }: TileMap) {
+  for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+    const piles = overlappingGroupsOf(galleryPrints, size)
+      .filter((group) => group.length > 2)
+      .map((pile) => pile.length);
+    expect(piles.length, gallery).toBe(1);
+    expect(piles[0], gallery).toBeGreaterThanOrEqual(4);
+    expect(piles[0], gallery).toBeLessThanOrEqual(6);
+  }
+}
+
+/** Expects each gallery to have one hero print, by its note but not covering it. */
+function expectHeroByEachNote({ size, prints, notes }: TileMap) {
+  for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
+    // Other prints are 220–300 px on the long edge, so a hero 1.4 times their average stands out from the largest of them.
+    // Negatives, true to scale, are far smaller than any print, and never a hero.
+    const [hero, ...others] = galleryPrints.filter((print) => !print.negative).sort((a, b) => longEdge(b) - longEdge(a));
+    expect(longEdge(hero) / longEdge(others[0]), gallery).toBeGreaterThan(1.15);
+    const scale = longEdge(hero) / mean(others.map(longEdge));
+    expect(scale, gallery).toBeGreaterThan(1.25);
+    expect(scale, gallery).toBeLessThan(1.55);
+
+    const note = notes.find((candidate) => candidate.path === `/${gallery}/`)!;
+    expect(distanceOnTile(hero, note, size), gallery).toBeLessThan(400);
+    expect(outlinesOverlap(hero, note, size), gallery).toBe(false);
+  }
+}
+
 test.describe("table page as served (JavaScript disabled)", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -1187,6 +1259,76 @@ test.describe("table page on a desktop", () => {
     }
   });
 
+  test("a refresh shows the table in a new arrangement; returning from a gallery, or opening the page again in the tab, shows the same one", async ({
+    page,
+  }) => {
+    const placesOfPrints = async () => {
+      await expect(table(page).getByRole("img").first()).toBeVisible();
+      const prints = await acrossTheTile(page, (page) =>
+        table(page)
+          .getByRole("img")
+          .evaluateAll((images) =>
+            images.map((image) => {
+              const { left, top } = (image.closest(".print") as HTMLElement).style;
+              return { src: decodeURI(new URL((image as HTMLImageElement).src).pathname), place: `${left} ${top}` };
+            }),
+          ),
+      );
+      return new Map(prints.map(({ src, place }) => [src, place]));
+    };
+    /** The share of the prints met in both sweeps that lie in the same place in their chunk. */
+    const shareInPlace = (before: Map<string, string>, after: Map<string, string>) => {
+      const met = [...before.keys()].filter((src) => after.has(src));
+      expect(met.length).toBeGreaterThan(100);
+      return met.filter((src) => before.get(src) === after.get(src)).length / met.length;
+    };
+    await page.goto("/table/");
+    const first = await placesOfPrints();
+
+    await page.goto("/munich/");
+    await page.goBack();
+    expect(shareInPlace(first, await placesOfPrints())).toBe(1);
+    await page.goto("/munich/");
+    await page.goto("/table/");
+    expect(shareInPlace(first, await placesOfPrints())).toBe(1);
+
+    await page.reload();
+    const refreshed = await placesOfPrints();
+    expect(shareInPlace(first, refreshed)).toBeLessThan(0.05);
+    await page.goto("/munich/");
+    await page.goBack();
+    expect(shareInPlace(refreshed, await placesOfPrints())).toBe(1);
+  });
+
+  test("the table still shows where the browser blocks storage", async ({ page }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(window, "sessionStorage", {
+        get() {
+          throw new DOMException("Blocked", "SecurityError");
+        },
+      }),
+    );
+    await page.goto("/table/");
+    await expect(table(page).getByRole("img").first()).toBeVisible();
+  });
+
+  for (const seed of [42, 7, 1234, 99999]) {
+    test(`a random arrangement holds every photo, keeps galleries, piles and hero prints as they should lie and has no thin patch (seed ${seed})`, async ({
+      page,
+    }) => {
+      await openTable(page, { seed, randomly: true });
+      const tile = await mapTheTile(page);
+
+      expect(await page.evaluate(() => sessionStorage.getItem("table-arrangement"))).not.toBe(String(PINNED_ARRANGEMENT));
+      const onTable = Object.values(photoLists).flatMap((photos) => photos.filter((photo) => photo.table !== false));
+      expect(tile.prints.length).toBe(onTable.length);
+      expectOneGroupPerGallery(tile);
+      expectNoThinPatch(tile);
+      expectOnePilePerGallery(tile);
+      expectHeroByEachNote(tile);
+    });
+  }
+
   test("each visit starts at a point on the table chosen by Math.random", async ({ page, context }) => {
     await openTable(page, { seed: 42 });
     const otherSeed = await context.newPage();
@@ -1215,6 +1357,7 @@ test.describe("table page on a desktop", () => {
     page,
     context,
   }) => {
+    test.slow(); // It maps the whole tile, then opens six more visits.
     await openTable(page);
     const view = page.viewportSize()!;
     const { size, prints } = await mapTheTile(page);
@@ -1260,38 +1403,12 @@ test.describe("table page on a desktop", () => {
 
   test("no print lies far from the rest of its gallery: each gallery's prints form one group on the tile", async ({ page }) => {
     await openTable(page);
-    const { size, prints } = await mapTheTile(page);
-
-    // Two prints are close when their centres are within about two and a half prints' width of each other.
-    const close = 600;
-    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
-      const group = new Set([galleryPrints[0]]);
-      for (const print of group) {
-        for (const other of galleryPrints) if (distanceOnTile(print, other, size) < close) group.add(other);
-      }
-      expect(group.size, gallery).toBe(galleryPrints.length);
-    }
+    expectOneGroupPerGallery(await mapTheTile(page));
   });
 
   test("the table has no large empty patch: every stretch of it three prints wide and high holds some", async ({ page }) => {
     await openTable(page);
-    const { size, prints } = await mapTheTile(page);
-
-    // About three prints wide and high on a desktop, so it holds about nine; a gallery note keeps two of them free,
-    // and the prints around it lie a little away from it.
-    const stretch = 690;
-    let fewest = Infinity;
-    for (let top = 0; top < size; top += stretch / 6) {
-      for (let left = 0; left < size; left += stretch / 6) {
-        const inside = prints.filter((print) => {
-          const x = modulo(print.x - left, size);
-          const y = modulo(print.y - top, size);
-          return x < stretch && y < stretch;
-        });
-        fewest = Math.min(fewest, inside.length);
-      }
-    }
-    expect(fewest).toBeGreaterThanOrEqual(2);
+    expectNoThinPatch(await mapTheTile(page));
   });
 
   test("each gallery on the table has one handwritten, slightly tilted note per tile, with its menu name, amid its prints and never under one", async ({
@@ -1332,16 +1449,7 @@ test.describe("table page on a desktop", () => {
 
   test("each gallery has one tight pile of 4 to 6 prints, overlapping far more than its other prints do", async ({ page }) => {
     await openTable(page);
-    const { size, prints } = await mapTheTile(page);
-
-    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
-      const piles = overlappingGroupsOf(galleryPrints, size)
-        .filter((group) => group.length > 2)
-        .map((pile) => pile.length);
-      expect(piles.length, gallery).toBe(1);
-      expect(piles[0], gallery).toBeGreaterThanOrEqual(4);
-      expect(piles[0], gallery).toBeLessThanOrEqual(6);
-    }
+    expectOnePilePerGallery(await mapTheTile(page));
   });
 
   test("negatives lie together, 3 to 5 loosely scattered side by side, not one to a print's place", async ({ page }) => {
@@ -1377,21 +1485,7 @@ test.describe("table page on a desktop", () => {
     page,
   }) => {
     await openTable(page);
-    const { size, prints, notes } = await mapTheTile(page);
-
-    for (const [gallery, galleryPrints] of Map.groupBy(prints, (print) => print.gallery)) {
-      // Other prints are 220–300 px on the long edge, so a hero 1.4 times their average stands out from the largest of them.
-      // Negatives, true to scale, are far smaller than any print, and never a hero.
-      const [hero, ...others] = galleryPrints.filter((print) => !print.negative).sort((a, b) => longEdge(b) - longEdge(a));
-      expect(longEdge(hero) / longEdge(others[0]), gallery).toBeGreaterThan(1.15);
-      const scale = longEdge(hero) / mean(others.map(longEdge));
-      expect(scale, gallery).toBeGreaterThan(1.25);
-      expect(scale, gallery).toBeLessThan(1.55);
-
-      const note = notes.find((candidate) => candidate.path === `/${gallery}/`)!;
-      expect(distanceOnTile(hero, note, size), gallery).toBeLessThan(400);
-      expect(outlinesOverlap(hero, note, size), gallery).toBe(false);
-    }
+    expectHeroByEachNote(await mapTheTile(page));
   });
 
   test("the hero print of each gallery but Analog is its first photo", async ({ page }) => {
@@ -3004,7 +3098,8 @@ test.describe("table page on a phone", () => {
     await openTable(page);
     const onPhone = await renderedTitles(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.reload();
+    await page.goto("/");
+    await page.goto("/table/");
     const onDesktop = new Map((await acrossTheTile(page, renderedTitles)).map((print) => [print.src, print.title]));
 
     const onBoth = onPhone.filter((print) => onDesktop.has(print.src));
@@ -3474,7 +3569,8 @@ test.describe("zooming the table on a desktop", () => {
     expect(zoomBetween(before, await printCentres(page))).toBeCloseTo(zoomed, 2);
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.reload();
+    await page.goto("/");
+    await page.goto("/table/");
     await expect(table(page).getByRole("img").first()).toBeVisible();
     expect(await printsInView(page)).toEqual(startView);
   });

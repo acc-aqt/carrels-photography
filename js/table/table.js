@@ -1,4 +1,4 @@
-import { layoutTile } from "./layout.js";
+import { tileForVisit } from "./arrangement.js";
 import { createChunkRenderer, modulo, noteContaining } from "./chunks.js";
 import { createPan } from "./pan.js";
 import { listenForDrags } from "./drag.js";
@@ -72,7 +72,7 @@ function startingPoint({ notes, size, cellSize }, view) {
 
 function createTable(element, photos) {
   const scale = phone.matches ? PHONE_PRINT_SCALE : 1;
-  const tile = layoutTile(photos, { scale });
+  const tile = tileForVisit(photos, { scale });
   const moveGrain = createGrain(element);
   const surface = document.createElement("div");
   surface.className = "table-surface";

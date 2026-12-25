@@ -9,8 +9,12 @@ The table page's whole draggable surface, on which every portfolio photo lies as
 _Avoid_: Canvas, board, wall, carousel
 
 **Tile**:
-One fixed arrangement containing every photo on the table exactly once, grouped into one area per gallery; the table is the tile repeated endlessly in both directions.
+Every photo on the table laid out exactly once, grouped into one area per gallery; the table is the tile repeated endlessly in both directions.
 _Avoid_: Pattern, page, sheet
+
+**Arrangement**:
+One of the countless ways chance can lay out the tile, named by a number. A first visit or a refresh gets a new one; returning from a gallery in the same browser tab shows the same one.
+_Avoid_: Layout, shuffle, version
 
 **Area**:
 The part of the tile where one gallery's prints lie together, sized by how many of its photos are on the table, with wider bare table between areas than between the prints within one. Where two areas meet, their prints mix a little.
