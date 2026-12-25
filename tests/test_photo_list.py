@@ -426,6 +426,16 @@ class AddTest(PhotoListTestCase):
                 self.assertNotIn("film", photo)
                 self.assertNotIn("format", photo)
 
+    def test_refuses_a_format_other_than_35mm_or_120(self) -> None:
+        before = self.saved_photos()
+        new = [{"full": "A1_med.jpg", "grid": "A1_med_q80.jpg", "width": 1, "height": 1,
+                "film": "Kodak Portra 160", "format": "35 mm"}]
+
+        with self.assertRaisesRegex(photo_list.PhotoListError, "A1_med.jpg: '35 mm'"):
+            photo_list.add("munich", new, site_root=self.site)
+
+        self.assertEqual(self.saved_photos(), before)
+
     def test_rejects_galleries_without_a_photo_list(self) -> None:
         (self.site / "clients").mkdir()
         (self.site / "clients" / "index.html").write_text("---\nlayout: client\n---\n", encoding="utf-8")

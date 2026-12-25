@@ -15,6 +15,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FILM_KEYS = ("film", "format")
+FILM_FORMATS = ("35mm", "120")
 IMAGE_KEYS = ("full", "grid", "thumb")
 TABLE_KEY = "table"
 DATE_KEY = "date"
@@ -197,6 +198,8 @@ def photo_entry(photo: dict) -> dict:
         value = (photo.get(key) or "").strip()
         if value:
             entry[key] = value
+    if entry.get("format", FILM_FORMATS[0]) not in FILM_FORMATS:
+        raise PhotoListError(f"{photo['full']}: {entry['format']!r} is not a film format: " + " or ".join(FILM_FORMATS))
     return entry
 
 
