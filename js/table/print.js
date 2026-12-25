@@ -64,7 +64,7 @@ export function sizePrint(element, width, height, print) {
 }
 
 /** The size of `print`'s print, a placement or the format and photo of one, with a `width` × `height` photo area, frame included. */
-function paperSize(width, height, print) {
+export function paperSize(width, height, print) {
   const { top, side, bottom } = frameOf(width, height, print);
   return { width: width + 2 * side, height: height + top + bottom };
 }
@@ -80,12 +80,6 @@ export function fitPrint(width, height, print, maxWidth, maxHeight) {
   const paper = paperSize(width, height, print);
   const scale = Math.min(maxWidth / paper.width, maxHeight / paper.height);
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
-}
-
-/** How much taller than its photo area `print`'s print with a `width` × `height` area is than a paper print of that area. */
-export function extraHeight(width, height, print) {
-  const { top, bottom } = frameOf(width, height, print);
-  return top + bottom - (FRAMES.paper.top + FRAMES.paper.bottom) * width;
 }
 
 /** A decorative image on a print, such as tape: hidden from assistive technology and never dragged. */

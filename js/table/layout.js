@@ -1,4 +1,4 @@
-import { FRAMES, extraHeight, negativeArea, paperAspect, photoArea } from "./print.js";
+import { FRAMES, negativeArea, paperAspect, paperSize, photoArea } from "./print.js";
 import { fitTitle } from "./title.js";
 
 const TILE_SEED = 180;
@@ -662,25 +662,27 @@ function tiltedHeight(width, height, tilt) {
  * which changes nothing above but how far an instant hero print lies from its note.
  * Its writing, from a sequence of its own, is null or how its title is written on it (`titledInstantPrints`); such a print is
  * an instant print without the tape or tear that would lie on its writing.
- * A negative has no tape, tear or pin. Its width and height are its photo area's: the photo's,
+ * Its inPile is whether it lies in its area's pile. A negative has no tape, tear or pin. Its width and height are its photo area's: the photo's,
  * or a negative's frame, true to scale beside the prints.
  * Each note gives its gallery, its centre in tile coordinates (between its two cells) and its tilt in degrees,
  * from a fourth seeded sequence.
  * Its paper, from a fifth, is the ruling of the scrap it is written on and which of the scrap shapes it has,
  * and its doodleSide, from the same, which side of the name its gallery's doodle lies.
  * Its pencil, from a sequence of its own, is whether and how its name is underlined and how its doodle wobbles.
+ * `arrangement`, a whole number, shifts every seed: each gives another tile, and the same one always the same tile.
  */
-export function layoutTile(photos, { scale = 1 } = {}) {
-  const random = createRandom(TILE_SEED);
-  const depthRandom = createRandom(DEPTH_SEED);
-  const wearAndPinRandom = createRandom(WEAR_AND_PIN_SEED);
-  const noteRandom = createRandom(NOTE_SEED);
-  const notePaperRandom = createRandom(NOTE_PAPER_SEED);
-  const noteTearRandom = createRandom(NOTE_TEAR_SEED);
-  const notePencilRandom = createRandom(NOTE_PENCIL_SEED);
-  const formatRandom = createRandom(FORMAT_SEED);
-  const negativeRandom = createRandom(NEGATIVE_SEED);
-  const writings = titledInstantPrints(photos, createRandom(TITLE_SEED));
+export function layoutTile(photos, { scale = 1, arrangement = 0 } = {}) {
+  const seededRandom = (seed) => createRandom(seed + arrangement);
+  const random = seededRandom(TILE_SEED);
+  const depthRandom = seededRandom(DEPTH_SEED);
+  const wearAndPinRandom = seededRandom(WEAR_AND_PIN_SEED);
+  const noteRandom = seededRandom(NOTE_SEED);
+  const notePaperRandom = seededRandom(NOTE_PAPER_SEED);
+  const noteTearRandom = seededRandom(NOTE_TEAR_SEED);
+  const notePencilRandom = seededRandom(NOTE_PENCIL_SEED);
+  const formatRandom = seededRandom(FORMAT_SEED);
+  const negativeRandom = seededRandom(NEGATIVE_SEED);
+  const writings = titledInstantPrints(photos, seededRandom(TITLE_SEED));
   const ranks = ranksOf(photos);
   const galleries = shuffled(galleriesOf(photos, negativeRandom), random).sort((a, b) => a.tier - b.tier);
   const cellsNeeded = galleries.reduce((sum, { prints, negativeGroups }) => sum + prints.length + negativeGroups.length + NOTE_CELLS, 0);
@@ -788,6 +790,7 @@ export function layoutTile(photos, { scale = 1 } = {}) {
         pin: isNegative ? null : pin,
         format,
         writing,
+        inPile: occupant.role === "pile",
       });
     }
   });
@@ -835,7 +838,8 @@ export function layoutTile(photos, { scale = 1 } = {}) {
       const tilt = between(random, -MAX_TILT, MAX_TILT);
       const x = (column + 0.5) * cellSize;
       if (noteSide === 0) return { x, y: (row + 0.5) * cellSize, ...paper, tilt };
-      const outline = tiltedHeight(paper.width, paper.height + extraHeight(paper.width, paper.height, { format, photo }), tilt);
+      const print = paperSize(paper.width, paper.height, { format, photo });
+      const outline = tiltedHeight(print.width, print.height, tilt);
       const clearance = Math.max(cellSize, outline / 2 + NOTE_HALF_HEIGHT * scale);
       return { x, y: note.y + noteSide * clearance, ...paper, tilt };
     }
