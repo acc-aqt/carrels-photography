@@ -78,7 +78,6 @@ scripts:
         {% include photo-link.html photo=photo image_folder=image_folder class="film-frame-link" describedby=note_id %}
         {%- if note_id != "" %}
         <p class="film-note" id="{{ note_id }}" data-side="{{ note_side }}" style="--note-tilt: {{ note_tilts[note_tilt_index] }}deg; --note-shift: {{ note_shifts[note_shift_index] }}px">
-          <svg class="film-note-arrow" aria-hidden="true" viewBox="0 0 30 40"><path d="M6 38C4 27 9 15 20 4M12.5 6.5 20 4l-.5 7.5"/></svg>
           <span class="film-note-text">{{ photo.note | escape | replace: "&lt;3", note_heart }}</span>
         </p>
         {%- endif %}

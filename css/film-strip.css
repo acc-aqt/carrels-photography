@@ -196,17 +196,6 @@
     stroke-linejoin: round;
 }
 
-.film-note-arrow {
-    flex: none;
-    width: 18px;
-    height: 24px;
-    stroke-width: 2;
-}
-
-.film-note[data-side="right"] .film-note-arrow {
-    transform: scaleY(-1);
-}
-
 .film-note-heart {
     width: 0.7em;
     height: 0.65em;
@@ -339,15 +328,6 @@
         bottom: auto;
         left: calc(100% + var(--rebate) + 7px);
         align-items: flex-start;
-    }
-
-    .film-note-arrow {
-        order: 1;
-        transform: rotate(90deg) scaleX(-1) rotate(-60deg);
-    }
-
-    .film-note[data-side="right"] .film-note-arrow {
-        transform: rotate(-150deg);
     }
 
     /* A 120 strip leaves no room beside it for notes: they show on wider screens only, though still describe their frame. */
