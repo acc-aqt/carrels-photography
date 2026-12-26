@@ -3,14 +3,8 @@ import { join } from "node:path";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { displayOrder, galleryLayout, photoLists } from "./site";
 
-const analogRolls = [
-  "Kodak Portra 160",
-  "Kodak Portra 400",
-  "Kodak Gold 200",
-  "Ilford FP4+",
-  "CineStill 800T",
-  "Ilford HP5+",
-];
+/** Analog's film stocks, one roll each, in the order each first appears in the photo list. */
+const analogRolls = [...new Set(photoLists.analog.map((photo) => photo.film!))];
 
 const blackAndWhiteStocks = ["Ilford FP4+", "Ilford HP5+"];
 
