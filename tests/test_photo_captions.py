@@ -33,6 +33,13 @@ class PhotoCaptionTest(unittest.TestCase):
                     with self.subTest(gallery=path.stem, photo=photo["full"]):
                         self.assertIn(photo["film"], names)
 
+    def test_every_format_is_35mm_or_120(self) -> None:
+        for path in sorted((SITE_ROOT / "_data" / "photos").glob("*.json")):
+            for photo in json.loads(path.read_text(encoding="utf-8")):
+                if "format" in photo:
+                    with self.subTest(gallery=path.stem, photo=photo["full"]):
+                        self.assertIn(photo["format"], photo_list.FILM_FORMATS)
+
 
 if __name__ == "__main__":
     unittest.main()
