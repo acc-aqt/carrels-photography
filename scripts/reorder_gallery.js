@@ -3,7 +3,10 @@
 
   const config = window.REORDER_GALLERY;
   const grid = document.querySelector(".p-grid-isotope");
-  const items = [...grid.querySelectorAll(".p-item")];
+  const sheet = document.querySelector(".film-sheet");
+  const container = grid || sheet;
+  const itemSelector = grid ? ".p-item" : ".film-frame";
+  const items = [...container.querySelectorAll(itemSelector)];
   let dragged = null;
   let unsaved = false;
   const COLUMN_CHOICES = [5, 4, 3, 2];
@@ -12,9 +15,11 @@
   toolbar.className = "reorder-toolbar";
   toolbar.innerHTML =
     '<span class="reorder-title">Reorder mode</span>' +
-    '<span class="reorder-columns" role="group" aria-label="Columns">' +
-    COLUMN_CHOICES.map((count) => `<button type="button" data-columns="${count}" aria-pressed="false">${count}</button>`).join("") +
-    "</span>" +
+    (grid
+      ? '<span class="reorder-columns" role="group" aria-label="Columns">' +
+        COLUMN_CHOICES.map((count) => `<button type="button" data-columns="${count}" aria-pressed="false">${count}</button>`).join("") +
+        "</span>"
+      : "") +
     '<button type="button" class="reorder-save">Save</button>' +
     '<span class="reorder-status" role="status"></span>';
   document.body.appendChild(toolbar);
@@ -42,17 +47,24 @@
   }
 
   function currentItems() {
-    return [...grid.querySelectorAll(".p-item")];
+    return [...container.querySelectorAll(itemSelector)];
   }
 
+  function currentRolls() {
+    return [...sheet.querySelectorAll(".film-roll")];
+  }
+
+  /** A photo's badge is its position in the photo list, or on a film strip its frame number on its roll. */
   function updateBadges() {
-    currentItems().forEach((item, index) => {
-      item.querySelector(".reorder-badge").textContent = String(index + 1);
-    });
+    for (const rollOrGrid of sheet ? currentRolls() : [grid]) {
+      rollOrGrid.querySelectorAll(itemSelector).forEach((item, index) => {
+        item.querySelector(".reorder-badge").textContent = String(index + 1);
+      });
+    }
   }
 
   function relayout() {
-    window.jQuery(grid).isotope("reloadItems").isotope({ sortBy: "original-order" });
+    if (grid) window.jQuery(grid).isotope("reloadItems").isotope({ sortBy: "original-order" });
   }
 
   function shownColumns() {
@@ -71,6 +83,11 @@
     document.body.dataset.reorderColumns = String(count);
     window.jQuery(grid).isotope("layout");
     markShownColumns();
+  }
+
+  /** Grid photos share one parent; a frame of film stays on its roll, as another roll is another film. */
+  function canMoveOnto(item, target) {
+    return item !== target && item.parentElement === target.parentElement;
   }
 
   function moveOnto(item, target) {
@@ -212,8 +229,66 @@
     }
   }
 
+  function fullNameOf(item, index) {
+    if (grid) return config.photos[index];
+    return decodeURIComponent(item.querySelector("a").getAttribute("href").split("/").pop());
+  }
+
+  function rollButton(roll, text, label, step) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = text;
+    button.setAttribute("aria-label", `Move ${roll.getAttribute("aria-label")} ${label}`);
+    button.addEventListener("click", () => {
+      moveRoll(roll, step);
+      const enabled = [...roll.querySelectorAll(".reorder-roll-bar button")].filter((other) => !other.disabled);
+      (enabled.includes(button) ? button : enabled[0])?.focus();
+    });
+    return button;
+  }
+
+  function addRollBar(roll) {
+    const bar = document.createElement("div");
+    bar.className = "reorder-roll-bar";
+    const label = document.createElement("span");
+    const frames = roll.querySelectorAll(itemSelector).length;
+    label.textContent = [roll.dataset.film || "No film", roll.dataset.format, frames === 1 ? "1 frame" : `${frames} frames`].join(" · ");
+    bar.append(label, rollButton(roll, "▲", "up", -1), rollButton(roll, "▼", "down", 1));
+    roll.prepend(bar);
+    shieldFromRollHandlers(bar);
+  }
+
+  function updateRollButtons() {
+    const rolls = currentRolls();
+    rolls.forEach((roll, index) => {
+      const [up, down] = roll.querySelectorAll(".reorder-roll-bar button");
+      up.disabled = index === 0;
+      down.disabled = index === rolls.length - 1;
+    });
+  }
+
+  function moveRoll(roll, step) {
+    const rolls = currentRolls();
+    const neighbour = rolls[rolls.indexOf(roll) + step];
+    if (!neighbour) return;
+    if (step < 0) {
+      neighbour.before(roll);
+    } else {
+      neighbour.after(roll);
+    }
+    updateRollButtons();
+    markUnsaved();
+  }
+
+  /** js/film-strip.js scrolls a roll on a mouse drag, moves between frames on arrow keys and cancels every drag inside a roll. */
+  function shieldFromRollHandlers(element) {
+    for (const type of ["pointerdown", "keydown", "dragstart"]) {
+      element.addEventListener(type, (event) => event.stopPropagation());
+    }
+  }
+
   function prepareItem(item, index) {
-    item.dataset.full = config.photos[index];
+    item.dataset.full = fullNameOf(item, index);
     item.draggable = true;
     item.querySelectorAll("a, img").forEach((element) => element.setAttribute("draggable", "false"));
     const badge = document.createElement("span");
@@ -253,18 +328,20 @@
       dragged = null;
     });
     item.addEventListener("dragover", (event) => {
-      if (dragged && dragged !== item) event.preventDefault();
+      if (dragged && canMoveOnto(dragged, item)) event.preventDefault();
     });
     item.addEventListener("drop", (event) => {
       event.preventDefault();
-      if (dragged && dragged !== item) moveOnto(dragged, item);
+      if (dragged && canMoveOnto(dragged, item)) moveOnto(dragged, item);
     });
+    if (sheet) shieldFromRollHandlers(item);
   }
 
   function loadAllImages() {
-    grid.querySelectorAll("img[data-src]").forEach((img) => {
+    container.querySelectorAll("img[data-src]").forEach((img) => {
       img.src = img.dataset.src;
       img.removeAttribute("data-src");
+      img.classList.add("is-loaded");
     });
   }
 
@@ -279,6 +356,10 @@
 
   document.body.classList.add("reorder-mode");
   items.forEach(prepareItem);
+  if (sheet) {
+    currentRolls().forEach(addRollBar);
+    updateRollButtons();
+  }
   updateBadges();
   updateSuggestions(titleSuggestions, titleField);
   updateSuggestions(dateSuggestions, dateField);
@@ -287,13 +368,15 @@
   columnButtons.forEach((button) => {
     button.addEventListener("click", () => showColumns(Number(button.dataset.columns)));
   });
-  markShownColumns();
-  window.addEventListener("resize", markShownColumns);
+  if (grid) {
+    markShownColumns();
+    window.addEventListener("resize", markShownColumns);
+  }
 
   document.addEventListener(
     "click",
     (event) => {
-      if (event.target.closest(".p-grid-isotope a")) {
+      if (container.contains(event.target) && event.target.closest("a")) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }

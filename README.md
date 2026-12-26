@@ -146,6 +146,14 @@ This builds the site into `_site/`, serves it at `http://127.0.0.1:4300/munich/`
 - **Save** writes the new order, the table choice, the titles and the dates to the photo list (an unticked photo gets `"table": false`, a ticked one loses the field; titles lose spaces at either end; a photo with an empty date gets no `date`) and rebuilds the site; reload the page to see the saved order. A save that would drop, add or duplicate a photo is refused, the page shows the error and the file stays unchanged. If the rebuild fails after the order was saved, the page says it was saved but not rebuilt.
 - Stop the server with Ctrl+C.
 
+On Analog (`layout: film-strip`) the same command edits the film rolls instead of a grid:
+
+- Each roll wraps onto several lines, like a cut contact sheet, so all of its frames show at once. The handwritten notes, the edge print and the negative zone are hidden, and there are no column buttons.
+- Drag a frame onto another frame of the same roll to move it there. A frame can't be dropped on another roll: its roll is its `film` and `format`, which you change in the photo list. Each frame shows its frame number on its roll.
+- A bar above each roll names its film, format and number of frames; its **▲** and **▼** buttons move the whole roll one place up or down.
+- The Show on table tick box and the title and date fields sit beneath each frame and work as above; Enter moves on through the roll and then to the next roll.
+- **Save** writes the photo list roll by roll, in the order shown. A list whose rolls were interleaved (photos added later go to its end) comes out grouped by roll, which changes nothing on the Analog page. As with any reorder, the analog prints lie differently on the table afterwards.
+
 `--port <n>` serves on another port, `--no-browser` doesn't open the browser.
 
 ## Removing unused images

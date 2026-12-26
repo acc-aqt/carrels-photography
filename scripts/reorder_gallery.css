@@ -178,3 +178,85 @@ body[data-reorder-columns="2"] .main-section {
 .reorder-off-table img {
   opacity: 0.4;
 }
+
+/* Film strips (layout: film-strip): each roll wraps like a cut contact sheet, so all of its frames show at once,
+   and a frame's controls sit beneath it rather than on it. */
+.reorder-mode .film-roll {
+  display: block;
+  overflow: visible;
+  cursor: default;
+}
+
+/* `body` lifts this over css/film-strip.css's room for notes above and below a roll. */
+body.reorder-mode .film-roll:has(.film-note) {
+  padding-block: 0;
+}
+
+.reorder-mode .film-strip {
+  flex-wrap: wrap;
+  row-gap: 24px;
+  width: auto;
+  min-width: 0;
+  padding-block: var(--frame-gap);
+}
+
+.reorder-mode .film-strip::before,
+.reorder-mode .film-edge,
+.reorder-mode .film-note,
+.reorder-mode .film-tail,
+.reorder-mode .negative-layer {
+  display: none;
+}
+
+.reorder-mode .film-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: auto;
+  cursor: grab;
+}
+
+.reorder-mode .film-frame.reorder-dragging {
+  opacity: 0.4;
+}
+
+.reorder-mode .film-frame-link {
+  flex: none;
+  height: var(--frame-h);
+}
+
+.film-frame .reorder-table,
+.film-frame .reorder-photo-field {
+  position: static;
+}
+
+.film-frame .reorder-table {
+  align-self: flex-start;
+}
+
+.film-frame .reorder-photo-field {
+  width: 100%;
+}
+
+.reorder-roll-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font: 600 14px/1.4 Poppins, sans-serif;
+}
+
+.reorder-roll-bar button {
+  min-width: 28px;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.reorder-roll-bar button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
