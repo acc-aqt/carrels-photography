@@ -291,7 +291,7 @@
     }
 
     /* The desktop strip turned a quarter clockwise: the top edge with the stock goes right, the numbered edge goes left.
-       Every glyph turns sideways with the line. */
+       Every glyph turns sideways with the line, or symbols like ▸ would stay upright and point across the strip. */
     .film-edge {
         top: 4px;
         writing-mode: vertical-rl;
